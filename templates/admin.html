@@ -1287,6 +1287,12 @@
             border-color: #dc3545;
             color: #fff;
         }
+        .media-act-spacer {
+            display: inline-block;
+            width: 30px;
+            height: 30px;
+            flex-shrink: 0;
+        }
         .media-cleanup-notice {
             margin-top: 14px;
             padding: 10px 14px;
@@ -2391,15 +2397,24 @@
                                     <button type="button" class="media-act-btn is-text"
                                             onclick="toggleGalleryEditor({{ item.id }})">Bilder ({{ img_c }})</button>
                                 {% endif %}
+                                <button type="button" class="media-act-btn"
+                                        onclick="openMediaPreview({{ item.id }})"
+                                        title="Vorschau anzeigen">👁</button>
                                 {% if item.filename %}
                                     <a href="{{ url_for('serve_upload', filename=item.filename) }}"
                                        download="{{ item.original_name }}"
                                        class="media-act-btn"
-                                       title="Herunterladen">↓</a>
+                                       title="Herunterladen"
+                                       aria-label="Herunterladen">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M12 3v12"></path>
+                                            <polyline points="7 10 12 15 17 10"></polyline>
+                                            <path d="M5 20h14"></path>
+                                        </svg>
+                                    </a>
+                                {% else %}
+                                    <span class="media-act-spacer" aria-hidden="true"></span>
                                 {% endif %}
-                                <button type="button" class="media-act-btn"
-                                        onclick="openMediaPreview({{ item.id }})"
-                                        title="Vorschau anzeigen">👁</button>
                                 <button type="button"
                                         class="media-act-btn is-protect {{ 'is-protected' if item.protected else '' }}"
                                         data-protect-btn="{{ item.id }}"
