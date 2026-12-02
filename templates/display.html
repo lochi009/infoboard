@@ -169,6 +169,54 @@
         body.layout-quad .zone-quad-1 { top: 0;   left: 50%; width: 50%; height: 50%; }
         body.layout-quad .zone-quad-2 { top: 50%; left: 0;   width: 50%; height: 50%; }
         body.layout-quad .zone-quad-3 { top: 50%; left: 50%; width: 50%; height: 50%; }
+
+        /* ===== Burn-In Protection ===== */
+        #display-stage {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            transition: transform 1.2s ease-in-out;
+            will-change: transform;
+        }
+        #burn-in-wash {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            pointer-events: none;
+            opacity: 0;
+            overflow: hidden;
+            background: #000;
+            transition: opacity 0.4s ease;
+        }
+        #burn-in-wash.active {
+            opacity: 1;
+        }
+        #burn-in-wash-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 240%;
+            height: 100%;
+            background: linear-gradient(
+                90deg,
+                #000000 0%,
+                #ffffff 18%,
+                #ff0000 36%,
+                #00ff00 54%,
+                #0000ff 72%,
+                #ffffff 88%,
+                #000000 100%
+            );
+            transform: translate3d(-100%, 0, 0);
+            will-change: transform;
+        }
+        #burn-in-wash.active #burn-in-wash-bar {
+            animation: burnInSweep 5.6s linear forwards;
+        }
+        @keyframes burnInSweep {
+            0%   { transform: translate3d(-100%, 0, 0); }
+            100% { transform: translate3d(50%, 0, 0); }
+        }
     </style>
 </head>
 <body class="layout-{{ layout_preset }}">
@@ -177,6 +225,7 @@
         <div id="ambient-vignette"></div>
     </div>
 
+    <div id="display-stage">
     {% for zi in range(zone_count) %}
     <div id="zone-{{ zi }}" class="zone zone-{{ layout_preset }}-{{ zi }}">
         <div class="zone-loading"><div class="spinner"></div>Wird geladen...</div>
@@ -193,6 +242,11 @@
         </div>
     </div>
     {% endfor %}
+    </div>
+
+    <div id="burn-in-wash" aria-hidden="true">
+        <div id="burn-in-wash-bar"></div>
+    </div>
 
     <script>
         var DISPLAY_SLUG = {{ slug | tojson }};
@@ -429,6 +483,9 @@
                     }
                     document.body.style.backgroundColor = data.background_color || '#ffffff';
                     self.ambientBgEnabled = !!data.ambient_bg;
+                    if (window.__burnInController) {
+                        window.__burnInController.configure(data.burn_in_mode || 'off', data.burn_in_interval || 60);
+                    }
                     var newIndicator = data.progress_indicator || 'progress';
                     var newKey = self.getStateKey(data);
 
@@ -446,6 +503,79 @@
                 })
                 .catch(function() { self.showError('Kein Inhalt verfügbar'); });
         };
+
+        // --- Burn-In Protection Controller (Pixel-Shift & Screen-Wash) ---
+        window.__burnInController = (function() {
+            var stageEl = document.getElementById('display-stage');
+            var washEl  = document.getElementById('burn-in-wash');
+            var washBar = document.getElementById('burn-in-wash-bar');
+            var SHIFT_PATH = [
+                [0, 0], [4, 0], [5, 4], [0, 5], [-4, 4], [-5, 0], [-4, -4], [0, -5], [4, -4]
+            ];
+            var SHIFT_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+            var WASH_DURATION_MS  = 6000;          // ~6 seconds
+
+            var currentMode = null;
+            var currentIntervalMin = null;
+            var shiftIndex = 0;
+            var shiftTimer = null;
+            var washTimer  = null;
+            var washEndTimer = null;
+
+            function stopTimers() {
+                if (shiftTimer)   { clearInterval(shiftTimer); shiftTimer = null; }
+                if (washTimer)    { clearInterval(washTimer);  washTimer = null; }
+                if (washEndTimer) { clearTimeout(washEndTimer); washEndTimer = null; }
+            }
+
+            function applyShift() {
+                shiftIndex = (shiftIndex + 1) % SHIFT_PATH.length;
+                var pt = SHIFT_PATH[shiftIndex];
+                if (stageEl) {
+                    stageEl.style.transform = 'translate3d(' + pt[0] + 'px, ' + pt[1] + 'px, 0)';
+                }
+            }
+
+            function runScreenWash() {
+                if (!washEl || !washBar) return;
+                washEl.classList.remove('active');
+                void washBar.offsetWidth; // restart CSS animation cleanly
+                washEl.classList.add('active');
+                if (washEndTimer) clearTimeout(washEndTimer);
+                washEndTimer = setTimeout(function() {
+                    washEl.classList.remove('active');
+                }, WASH_DURATION_MS);
+            }
+
+            return {
+                configure: function(mode, intervalMin) {
+                    mode = mode || 'off';
+                    intervalMin = Math.max(10, parseInt(intervalMin, 10) || 60);
+                    if (mode === currentMode && intervalMin === currentIntervalMin) return;
+
+                    currentMode = mode;
+                    currentIntervalMin = intervalMin;
+                    stopTimers();
+
+                    if (mode === 'off') {
+                        shiftIndex = 0;
+                        if (stageEl) stageEl.style.transform = 'translate3d(0, 0, 0)';
+                        if (washEl)  washEl.classList.remove('active');
+                        return;
+                    }
+
+                    // Pixel-Shift active for 'shift' and 'standard'
+                    shiftTimer = setInterval(applyShift, SHIFT_INTERVAL_MS);
+
+                    // Periodic Screen-Wash active for 'standard'
+                    if (mode === 'standard') {
+                        washTimer = setInterval(runScreenWash, intervalMin * 60 * 1000);
+                    } else if (washEl) {
+                        washEl.classList.remove('active');
+                    }
+                }
+            };
+        })();
 
         // --- Init ---
         var ambientBgEl  = document.getElementById('ambient-bg');
