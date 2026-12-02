@@ -18,7 +18,15 @@ CEC_DEVICE_LABELS = {opt['device']: opt['label'] for opt in CEC_DEVICE_OPTIONS}
 
 _TIME_RE = re.compile(r'^([01]?\d|2[0-3]):([0-5]\d)$')
 _PHYS_ADDR_RE = re.compile(r'Physical Address\s*:\s*([0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F])')
+_OSD_NAME_RE = re.compile(r'osd-name:\s*["\']?([^"\'\r\n]+?)["\']?\s*$', re.IGNORECASE | re.MULTILINE)
 _PWR_STATE_RE = re.compile(r'pwr-state:\s*([a-z0-9\-]+)\s*\(0x([0-9a-fA-F]{2})\)', re.IGNORECASE)
+_DRM_CONNECTOR_MAP = {
+    '/dev/cec0': 'HDMI-A-1',
+    '/dev/cec1': 'HDMI-A-2',
+}
+_probe_lock = threading.Lock()
+_probe_cache = None
+_probe_cache_ts = 0.0
 _WEEKDAYS_FULL = ('Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag')
 
 _PWR_STATE_MAP = {
@@ -178,7 +186,7 @@ def _run_cec(args, timeout=10):
 
 def _get_physical_address(device):
     """Read the HDMI physical address (e.g. '1.0.0.0') from cec-ctl status output."""
-    ok, output = _run_cec(['-d', device])
+    ok, output = _run_cec(['-d', device], timeout=3)
     if not ok or not output:
         return None
     match = _PHYS_ADDR_RE.search(output)
@@ -188,6 +196,95 @@ def _get_physical_address(device):
     if addr == 'f.f.f.f':
         return None
     return addr
+
+
+def _get_tv_osd_name(device):
+    """Query the connected TV's OSD name via CEC (best-effort, short timeout)."""
+    ok, output = _run_cec(['-d', device, '--to', '0', '--give-osd-name'], timeout=2)
+    if not ok or not output:
+        return ''
+    match = _OSD_NAME_RE.search(output)
+    if not match:
+        return ''
+    return match.group(1).strip()
+
+
+def _is_drm_hdmi_connected(device):
+    """Check Linux DRM connector status for Raspberry Pi HDMI ports (best-effort)."""
+    connector = _DRM_CONNECTOR_MAP.get(device)
+    if not connector:
+        return False
+    for path in glob.glob(f'/sys/class/drm/card*-{connector}/status'):
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                if f.read().strip().lower() == 'connected':
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def probe_cec_devices(force_refresh=False, cache_ttl=30):
+    """Inspect all known CEC ports and report whether a display is actually connected.
+
+    Returns {device: {'state': str, 'connected': bool, 'tv_name': str, 'status_text': str}}.
+    Results are cached for `cache_ttl` seconds to keep admin page loads fast.
+    """
+    global _probe_cache, _probe_cache_ts
+    now_ts = time.monotonic()
+    with _probe_lock:
+        if not force_refresh and _probe_cache is not None and (now_ts - _probe_cache_ts) < cache_ttl:
+            return {k: dict(v) for k, v in _probe_cache.items()}
+
+    cec_avail = is_cec_available()
+    result = {}
+    for opt in CEC_DEVICE_OPTIONS:
+        device = opt['device']
+        if not os.path.exists(device):
+            result[device] = {
+                'state': 'missing',
+                'connected': False,
+                'tv_name': '',
+                'status_text': 'nicht vorhanden',
+            }
+            continue
+
+        phys = _get_physical_address(device) if cec_avail else None
+        if phys:
+            tv_name = _get_tv_osd_name(device)
+            label = f'🟢 {tv_name} angeschlossen' if tv_name else '🟢 Gerät angeschlossen'
+            result[device] = {
+                'state': 'connected_cec',
+                'connected': True,
+                'tv_name': tv_name,
+                'status_text': label,
+            }
+        elif _is_drm_hdmi_connected(device):
+            result[device] = {
+                'state': 'connected_no_cec',
+                'connected': True,
+                'tv_name': '',
+                'status_text': '🟡 HDMI verbunden (kein CEC)',
+            }
+        elif cec_avail:
+            result[device] = {
+                'state': 'disconnected',
+                'connected': False,
+                'tv_name': '',
+                'status_text': '⚪ kein Gerät angeschlossen',
+            }
+        else:
+            result[device] = {
+                'state': 'present',
+                'connected': False,
+                'tv_name': '',
+                'status_text': 'vorhanden',
+            }
+
+    with _probe_lock:
+        _probe_cache = {k: dict(v) for k, v in result.items()}
+        _probe_cache_ts = time.monotonic()
+    return result
 
 
 def power_on(device):
