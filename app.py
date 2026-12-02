@@ -894,12 +894,22 @@ def admin():
         media_sort = 'date'
     media_dir = 'asc' if request.args.get('media_dir', 'desc').strip().lower() == 'asc' else 'desc'
 
+    today_weekday = datetime.now().weekday()
+    default_today_user_id = 0
+
     if is_admin:
         users = get_all_users()
         users_by_id = {u['id']: u for u in users}
-        view_user_id = request.args.get('view_user', 0, type=int)
-        if view_user_id not in users_by_id:
-            view_user_id = 0
+        if displays:
+            scheduled_today = get_scheduled_user_for_display(displays[0]['id'], today_weekday)
+            if scheduled_today in users_by_id:
+                default_today_user_id = scheduled_today
+        if 'view_user' in request.args:
+            view_user_id = request.args.get('view_user', 0, type=int)
+            if view_user_id not in users_by_id:
+                view_user_id = 0
+        else:
+            view_user_id = default_today_user_id
         target_user_id = view_user_id
 
         media_owner = request.args.get('media_owner', '').strip()
@@ -968,7 +978,6 @@ def admin():
     }
     display_power_statuses = cec_scheduler.get_power_statuses()
     cec_device_owners = {d['cec_device']: d for d in displays if d['cec_device']}
-    today_weekday = datetime.now().weekday()
     server_time_str = datetime.now().strftime('%H:%M')
     user_zone_perms = {
         u['id']: {d['id']: get_user_zone_permissions(u['id'], d['id']) for d in displays}
@@ -1063,6 +1072,7 @@ def admin():
         users=users,
         users_by_id=users_by_id,
         view_user_id=view_user_id,
+        default_today_user_id=default_today_user_id,
         target_user_id=target_user_id,
         weekdays=WEEKDAYS,
         weekdays_short=WEEKDAYS_SHORT,
