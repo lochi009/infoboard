@@ -63,6 +63,7 @@ from cec_control import (
     normalize_time_str,
     power_off as cec_power_off,
     power_on as cec_power_on,
+    probe_cec_devices,
 )
 
 cec_scheduler = CecPowerScheduler(get_all_displays, get_display_power_schedule)
@@ -1087,6 +1088,7 @@ def admin():
         cec_device_owners=cec_device_owners,
         cec_available=is_cec_available(),
         cec_detected_devices=get_detected_cec_devices(),
+        cec_device_probe=probe_cec_devices() if is_admin else {},
         cec_last_events=cec_scheduler.get_last_events(),
         user_zone_perms=user_zone_perms,
         target_zone_perms=target_zone_perms,
