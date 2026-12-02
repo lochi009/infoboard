@@ -59,7 +59,7 @@ python3 app.py  # Reinitializes database via models.init_db()
 
 - **`app.py`**: Main Flask application, routes, background PDF rendering, website proxy, authentication, and API endpoints.
 - **`models.py`**: SQLite database schema initialization (`init_db`) and CRUD operations with `get_db()` context manager.
-- **`migrate.py` & `migrations/`**: Numbered migration scripts (`0001_...` through `0007_cec_power_schedule.py`) applied during updates via `./update.sh`.
+- **`migrate.py` & `migrations/`**: Numbered migration scripts (`0001_...` through `0009_media_protection.py`) applied during updates via `./update.sh`.
 - **`cec_control.py`**: HDMI-CEC display power control (`cec-ctl` from `v4l-utils`) and background scheduler with startup recovery.
 - **`config.py`**: Loads configuration from `config.json`.
 - **`templates/admin.html`**: Role-aware management UI (displays, playlists, media library, user & schedule management).
@@ -100,9 +100,9 @@ python3 app.py  # Reinitializes database via models.init_db()
 
 ### Database Schema (`models.py`)
 
-- `displays`: `id`, `name`, `slug`, `width`, `height`, `selected_media_id`, `cycle_interval`, `background_color`, `progress_indicator`, `video_fit`, `ambient_bg`, `layout_preset`
+- `displays`: `id`, `name`, `slug`, `width`, `height`, `selected_media_id`, `cycle_interval`, `background_color`, `progress_indicator`, `video_fit`, `ambient_bg`, `layout_preset`, `cec_device`, `burn_in_mode`, `burn_in_interval`
 - `zones`: `id`, `display_id`, `zone_index`, `selected_media_id`, `cycle_interval`
-- `media_items`: `id`, `content_type`, `filename`, `original_name`, `url`, `upload_date`, `file_size`, `scale_to_fit`, `user_id` (`0` = Admin)
+- `media_items`: `id`, `content_type`, `filename`, `original_name`, `url`, `upload_date`, `file_size`, `scale_to_fit`, `user_id` (`0` = Admin), `protected` (`0`/`1`)
 - `gallery_images`: `id`, `media_id`, `filename`, `original_name`, `file_size`, `position`
 - `pdf_renders` & `pdf_spread_renders`: pre-rendered page PNG references per `media_id` and `display_id`
 - `playlist_items`: `id`, `display_id`, `media_id`, `duration`, `position`, `spread_mode`, `user_id`
@@ -147,10 +147,10 @@ with get_db() as conn:
 **Authenticated Routes** (Users & Admin, scoped by ownership & zone permissions):
 - `GET /admin`: Management UI (role-filtered)
 - `GET /logout`: Logout
-- `GET /api/render-jobs`: Background PDF render status
+- `GET /api/render-jobs`, `GET /api/displays/power-status`, `GET /api/media/<id>/preview`
 - `POST /admin/upload`, `POST /admin/url`, `POST /admin/gallery/create`
 - `POST /admin/gallery/<id>/upload`, `.../image/<id>/remove`, `.../image/reorder`
-- `POST /admin/media/<id>/url-options`, `.../youtube-options`, `POST /admin/rename/<id>`, `POST /admin/delete/<id>`
+- `POST /admin/media/<id>/url-options`, `.../youtube-options`, `.../protect`, `POST /admin/rename/<id>`, `POST /admin/delete/<id>`
 - `POST /admin/display/<id>/playlist/*` and `POST /admin/zone/<id>/playlist/*`
 
 **Admin-Only Routes** (`@admin_required`):
