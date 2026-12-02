@@ -1267,12 +1267,17 @@ def playlist_add(display_id):
         return redirect(url_for('admin'))
     new_id = add_playlist_item(display_id, media_id, duration, user_id=target_uid)
     if is_ajax:
+        page_count = get_pdf_page_count(media_id, display_id) if media['content_type'] == 'pdf' else 0
+        image_count = len(get_gallery_images(media_id)) if media['content_type'] == 'gallery' else 0
         return jsonify({
             'ok': True,
             'id': new_id,
+            'media_id': media_id,
             'original_name': media['original_name'],
             'content_type': media['content_type'],
             'duration': duration,
+            'page_count': page_count,
+            'image_count': image_count,
         })
     flash('Inhalt zur Playlist hinzugefügt', 'success')
     return redirect(url_for('admin'))
@@ -1684,11 +1689,16 @@ def zone_playlist_add(zone_id):
         return redirect(url_for('admin'))
     new_id = add_zone_playlist_item(zone_id, media_id, duration, user_id=target_uid)
     if is_ajax:
+        page_count = get_pdf_page_count(media_id, zone['display_id']) if media['content_type'] == 'pdf' else 0
+        image_count = len(get_gallery_images(media_id)) if media['content_type'] == 'gallery' else 0
         return jsonify({
             'ok': True, 'id': new_id,
+            'media_id': media_id,
             'original_name': media['original_name'],
             'content_type': media['content_type'],
             'duration': duration,
+            'page_count': page_count,
+            'image_count': image_count,
         })
     flash('Inhalt zur Zone-Playlist hinzugefügt', 'success')
     return redirect(url_for('admin'))
