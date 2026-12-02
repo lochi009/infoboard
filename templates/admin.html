@@ -311,8 +311,9 @@
             color: #555;
             display: flex;
             align-items: center;
-            gap: 14px;
+            gap: 6px;
             flex-wrap: wrap;
+            line-height: 1.5;
         }
         .power-state-badge {
             display: inline-flex;
@@ -532,6 +533,7 @@
                 {% if d.cec_device %}
                 {% set pstatus = display_power_statuses.get(d.id) %}
                 {% set pnext = display_power_next.get(d.id, {}) %}
+                {% set pevents = pnext.get('events', []) %}
                 {% set pstate = pstatus.state if pstatus else 'unknown' %}
                 {% set plabel = pstatus.label if pstatus else 'Wird geprüft…' %}
                 <div class="display-power-bar" data-power-display="{{ d.id }}">
@@ -539,13 +541,14 @@
                         <span class="power-dot state-{{ pstate }}" data-power-dot></span>
                         <span data-power-label>{{ plabel }}</span>
                     </span>
-                    <span class="power-sched-item">
-                        Einschalten geplant:
-                        <strong data-power-next-on>{{ pnext.next_on or 'nicht geplant' }}</strong>
-                    </span>
-                    <span class="power-sched-item">
-                        Ausschalten geplant:
-                        <strong data-power-next-off>{{ pnext.next_off or 'nicht geplant' }}</strong>
+                    <span class="power-sched-list" data-power-events>
+                        {% if pevents %}
+                            {% for ev in pevents %}
+                            <span class="power-sched-item">, {{ ev.prefix }} <strong>{{ ev.formatted }}</strong></span>
+                            {% endfor %}
+                        {% else %}
+                            <span class="power-sched-item">, keine Schaltzeiten geplant</span>
+                        {% endif %}
                     </span>
                     <button type="button" class="power-refresh-btn" onclick="refreshPowerStatuses(true)" title="Bildschirmstatus jetzt über CEC abfragen">
                         ↻ Status prüfen
@@ -1925,13 +1928,20 @@
             var dot = bar.querySelector('[data-power-dot]');
             var label = bar.querySelector('[data-power-label]');
             var badge = bar.querySelector('.power-state-badge');
-            var nextOn = bar.querySelector('[data-power-next-on]');
-            var nextOff = bar.querySelector('[data-power-next-off]');
+            var eventsEl = bar.querySelector('[data-power-events]');
             if (dot) dot.className = 'power-dot state-' + (info.state || 'unknown');
             if (label) label.textContent = info.label || 'Status unbekannt';
             if (badge) badge.title = info.detail || info.cec_device || '';
-            if (nextOn) nextOn.textContent = info.next_on || 'nicht geplant';
-            if (nextOff) nextOff.textContent = info.next_off || 'nicht geplant';
+            if (eventsEl) {
+                var events = info.events || [];
+                if (events.length > 0) {
+                    eventsEl.innerHTML = events.map(function(ev) {
+                        return '<span class="power-sched-item">, ' + escHtml(ev.prefix) + ' <strong>' + escHtml(ev.formatted) + '</strong></span>';
+                    }).join('');
+                } else {
+                    eventsEl.innerHTML = '<span class="power-sched-item">, keine Schaltzeiten geplant</span>';
+                }
+            }
         });
     }
 
