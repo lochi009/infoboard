@@ -15,6 +15,7 @@ Self-hosted digital signage that runs in any modern browser. No dedicated player
 - **Admin panel** — upload, rename, delete media; manage playlists; collapsible per-display settings and weekday schedule drawers; layout previews
 - **Multi-user support** — create additional user accounts (`Benutzer` tab) with isolated media libraries and playlists; users only see and manage their own uploads and permitted zones
 - **Weekday scheduling & zone permissions** — assign weekdays (Monday–Sunday) per display to specific users and grant per-zone checkboxes matching the active layout; unpermitted zones and empty user playlists automatically fall back to the administrator's content
+- **HDMI-CEC display power scheduling** — configure daily power-on and power-off times per display via `v4l-utils` (`cec-ctl`), select the Raspberry Pi HDMI port (`/dev/cec0` / `/dev/cec1`), automatically wake & switch input after unplanned reboots, and monitor live screen status in the overview
 - **Authentication** — admin account (`config.json`) and database user accounts with bcrypt-hashed passwords
 - **Auto-updating display** — polls for changes every 10 seconds; content, layout changes and new app versions are picked up without a manual refresh
 - **Progress indicator** — per display: progress bar, subtle bar, countdown (default, lowest CPU use) or none
@@ -26,6 +27,7 @@ Self-hosted digital signage that runs in any modern browser. No dedicated player
 - **Authentication**: Flask-Login + bcrypt
 - **Database**: SQLite
 - **PDF Rendering**: poppler-utils (`pdftoppm`)
+- **HDMI-CEC Power Control**: v4l-utils (`cec-ctl`, optional)
 - **Frontend**: Vanilla JS + [SortableJS](https://sortablejs.github.io/Sortable/) for drag-and-drop
 
 ## Quick Start
@@ -67,6 +69,7 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for systemd service setup and update procedur
 
 - Python 3.8+
 - `poppler-utils` for PDF rendering: `apt install poppler-utils`
+- `v4l-utils` (optional, for HDMI-CEC display power scheduling on Raspberry Pi): `apt install v4l-utils` (service user needs membership in the `video` group, e.g. `SupplementaryGroups=video`)
 - `ttf-mscorefonts-installer` recommended: `apt install ttf-mscorefonts-installer` — without it, PDFs using non-embedded Arial/Times New Roman/etc. render with a substitute font that can look visibly different from other PDF viewers
 - `fonts-crosextra-carlito` and `fonts-crosextra-caladea` recommended: `apt install fonts-crosextra-carlito fonts-crosextra-caladea` — metric-compatible substitutes for non-embedded Calibri/Cambria (not covered by mscorefonts)
 
@@ -104,6 +107,7 @@ The display polls for updates every 10 seconds. No refresh needed when you chang
 ```
 infoboard/
 ├── app.py                      # All routes and business logic
+├── cec_control.py              # HDMI-CEC power control & scheduler (cec-ctl)
 ├── models.py                   # Database operations
 ├── migrate.py                  # Migration runner
 ├── config.py                   # Configuration loader
