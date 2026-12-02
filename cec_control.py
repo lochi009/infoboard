@@ -126,13 +126,13 @@ def get_next_power_times(power_schedule, now=None):
     if on_dt is not None:
         candidates.append((on_dt, 0, {
             'action': 'on',
-            'prefix': 'nächstes Einschalten geplant für:',
+            'prefix': 'Nächstes Einschalten:',
             'formatted': next_on,
         }))
     if off_dt is not None:
         candidates.append((off_dt, 1, {
             'action': 'off',
-            'prefix': 'nächstes Ausschalten geplant für:',
+            'prefix': 'Nächstes Ausschalten:',
             'formatted': next_off,
         }))
     candidates.sort(key=lambda item: (item[0], item[1]))
