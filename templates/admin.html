@@ -124,13 +124,53 @@
             border: 1px solid #ddd; border-radius: 8px; overflow: hidden;
         }
         .display-card-header {
-            padding: 14px 16px; background: #f8f9fa;
-            display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+            padding: 14px 18px; background: #f8f9fa;
+            display: flex; justify-content: space-between; align-items: center; gap: 16px;
+            flex-wrap: wrap;
         }
-        .display-card-header .display-name { font-weight: 700; font-size: 16px; color: #333; }
-        .display-card-header .display-meta { font-size: 12px; color: #777; margin-top: 3px; }
+        .display-header-main {
+            flex: 1 1 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-width: 0;
+        }
+        .display-card-header .display-name { font-weight: 700; font-size: 17px; color: #222; }
+        .display-card-header .display-meta { font-size: 12.5px; color: #6c757d; margin-top: 3px; }
         .display-card-header .display-meta a { color: #667eea; text-decoration: none; }
         .display-card-header .display-meta a:hover { text-decoration: underline; }
+        .drawer-tabs {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .drawer-toggle-btn {
+            padding: 6px 12px;
+            font-size: 12.5px;
+            font-weight: 600;
+            background: #fff;
+            color: #495057;
+            border: 1px solid #d5dce6;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s, color 0.15s;
+        }
+        .drawer-toggle-btn:hover {
+            background: #eef2ff;
+            border-color: #b6c2f5;
+            color: #3f51b5;
+        }
+        .drawer-toggle-btn.active {
+            background: #667eea;
+            border-color: #667eea;
+            color: #fff;
+        }
+        .drawer-toggle-btn.active:hover {
+            background: #5568d3;
+            border-color: #5568d3;
+            color: #fff;
+        }
         .display-card-body { padding: 12px 16px; border-top: 1px solid #eee; }
         .display-card-body .now-playing { font-size: 13px; color: #555; margin-bottom: 10px; line-height: 1.6; }
         .display-card-body .now-playing strong { color: #333; font-size: 15px; display: block; }
@@ -138,21 +178,91 @@
 
         /* Display settings drawer */
         .display-settings-drawer {
-            padding: 16px 20px; background: #fafafa;
-            border-top: 1px solid #eee; border-bottom: 1px solid #eee;
+            padding: 16px 18px;
+            background: #f4f6fa;
+            border-top: 2px solid #667eea;
+            border-bottom: 1px solid #dce3ee;
         }
         .display-settings-drawer h3 {
-            font-size: 13px; font-weight: 600; color: #888; text-transform: uppercase;
-            letter-spacing: 0.05em; margin-bottom: 12px;
+            font-size: 13px; font-weight: 700; color: #334155; text-transform: uppercase;
+            letter-spacing: 0.04em; margin-bottom: 12px;
         }
-        .display-settings-drawer .form-row { margin-bottom: 10px; }
+        .display-settings-drawer .form-row { margin-bottom: 12px; }
+        .settings-subcard {
+            background: #fff;
+            border: 1px solid #dde3ec;
+            border-radius: 8px;
+            padding: 14px 16px;
+            margin-bottom: 12px;
+        }
+        .settings-subcard:last-child { margin-bottom: 0; }
+        .settings-subcard-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-bottom: 12px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #eef1f5;
+        }
+        .color-picker-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            min-height: 38px;
+        }
+        .color-picker-wrap input[type="color"] {
+            width: 44px;
+            height: 36px;
+            padding: 2px;
+            border: 1px solid #d5dce6;
+            border-radius: 6px;
+            cursor: pointer;
+            background: #fff;
+            flex-shrink: 0;
+        }
+        .color-hex-label {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12.5px;
+            color: #64748b;
+            min-width: 60px;
+        }
+        .ambient-check-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin: 0;
+            padding: 6px 10px;
+            border: 1px solid #dde3ec;
+            border-radius: 6px;
+            background: #f8f9fc;
+            font-size: 13px;
+            font-weight: 500;
+            color: #334155;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .ambient-check-label input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+        }
+        .settings-split-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            align-items: end;
+        }
+        @media (max-width: 760px) {
+            .settings-split-grid { grid-template-columns: 1fr; }
+        }
 
         .card-col-playlist {
             padding: 14px 16px; background: #fff; border-top: 1px solid #eee;
         }
         .card-col-playlist h3 { font-size: 13px; font-weight: 600; color: #888; text-transform: uppercase;
                                 letter-spacing: 0.05em; margin-bottom: 12px; }
-        .toggle-settings-btn.active, .toggle-schedule-btn.active { background: #495057; }
 
         /* User & schedule cards */
         .user-card { border: 1px solid #ddd; border-radius: 8px; overflow: hidden; margin-bottom: 20px; }
@@ -804,37 +914,29 @@
             {% set cec_event = cec_last_events.get(d.id) %}
             <div class="display-card">
                 <div class="display-card-header">
-                    <div>
-                        <div class="display-name">{{ d.name }}</div>
-                        <div class="display-meta">
-                            {{ d.width }}×{{ d.height }} px &nbsp;|&nbsp;
-                            <a href="{{ url_for('display_by_slug', slug=d.slug) }}" target="_blank">/display/{{ d.slug }}</a>
-                            {% if is_admin and d.cec_device %}
-                                &nbsp;|&nbsp;
-                                <span class="cec-status-pill" title="HDMI-CEC aktiv">⚡ {{ d.cec_device }}</span>
-                            {% endif %}
+                    <div class="display-header-main">
+                        <div>
+                            <div class="display-name">{{ d.name }}</div>
+                            <div class="display-meta">
+                                {{ d.width }}×{{ d.height }} px &nbsp;|&nbsp;
+                                <a href="{{ url_for('display_by_slug', slug=d.slug) }}" target="_blank">/display/{{ d.slug }}</a>
+                                {% if is_admin and d.cec_device %}
+                                    &nbsp;|&nbsp;
+                                    <span class="cec-status-pill" title="HDMI-CEC aktiv">⚡ {{ d.cec_device }}</span>
+                                {% endif %}
+                            </div>
                         </div>
-                    </div>
-                    {% if is_admin %}
-                    <div class="actions">
-                        <button type="button" class="btn-sm btn-secondary toggle-settings-btn" id="btn-toggle-settings-{{ d.id }}"
-                                onclick="toggleDisplaySettings({{ d.id }})">⚙ Einstellungen ▾</button>
-                        <button type="button" class="btn-sm btn-secondary toggle-schedule-btn" id="btn-toggle-schedule-{{ d.id }}"
-                                onclick="toggleDisplaySchedule({{ d.id }})">📅 Wochenplan ▾</button>
-                        <button type="button" class="btn-sm btn-secondary toggle-power-btn" id="btn-toggle-power-{{ d.id }}"
-                                onclick="toggleDisplayPower({{ d.id }})">⚡ Strom / CEC ▾</button>
-                        <form method="POST" action="{{ url_for('regenerate_renders', display_id=d.id) }}"
-                              onsubmit="return confirm('Alle PDFs für dieses Display neu rendern?');">
-                            <button type="submit" class="btn-sm btn-secondary">PDFs neu rendern</button>
-                        </form>
-                        {% if displays|length > 1 %}
-                        <form method="POST" action="{{ url_for('delete_display_route', display_id=d.id) }}"
-                              onsubmit="return confirm('Display &quot;{{ d.name }}&quot; wirklich löschen?');">
-                            <button type="submit" class="btn-sm btn-danger">Löschen</button>
-                        </form>
+                        {% if is_admin %}
+                        <div class="drawer-tabs">
+                            <button type="button" class="drawer-toggle-btn toggle-settings-btn" id="btn-toggle-settings-{{ d.id }}"
+                                    onclick="toggleDisplaySettings({{ d.id }})">⚙ Einstellungen ▾</button>
+                            <button type="button" class="drawer-toggle-btn toggle-schedule-btn" id="btn-toggle-schedule-{{ d.id }}"
+                                    onclick="toggleDisplaySchedule({{ d.id }})">📅 Wochenplan ▾</button>
+                            <button type="button" class="drawer-toggle-btn toggle-power-btn" id="btn-toggle-power-{{ d.id }}"
+                                    onclick="toggleDisplayPower({{ d.id }})">⚡ Strom / CEC ▾</button>
+                        </div>
                         {% endif %}
                     </div>
-                    {% endif %}
                     {% set preset_info = layout_presets.get(d.layout_preset or 'fullscreen', layout_presets['fullscreen']) %}
                     {% set d_zones = display_zones.get(d.id, []) %}
                     <div class="display-preview">
@@ -927,10 +1029,10 @@
                     <span class="power-sched-list" data-power-events>
                         {% if pevents %}
                             {% for ev in pevents %}
-                            <span class="power-sched-item">, {{ ev.prefix }} <strong>{{ ev.formatted }}</strong></span>
+                            <span class="power-sched-item"> · {{ ev.prefix }} <strong>{{ ev.formatted }}</strong></span>
                             {% endfor %}
                         {% else %}
-                            <span class="power-sched-item">, keine Schaltzeiten geplant</span>
+                            <span class="power-sched-item"> · keine Schaltzeiten geplant</span>
                         {% endif %}
                     </span>
                     <button type="button" class="power-refresh-btn" onclick="refreshPowerStatuses(true)" title="Bildschirmstatus jetzt über CEC abfragen">
@@ -944,93 +1046,113 @@
                 <div class="display-settings-drawer" id="display-settings-{{ d.id }}" style="display: none;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                         <h3 style="margin-bottom:0;">Display-Einstellungen</h3>
-                        <button type="button" class="btn-sm btn-secondary" onclick="toggleDisplaySettings({{ d.id }})" style="padding: 2px 8px; font-size: 11px;">✕ Schließen</button>
+                        <button type="button" class="btn-sm btn-secondary" onclick="toggleDisplaySettings({{ d.id }})" style="padding: 3px 10px; font-size: 11px;">✕ Schließen</button>
                     </div>
-                    <form method="POST" action="{{ url_for('update_display_settings', display_id=d.id) }}">
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label>Name</label>
-                                <input type="text" name="name" value="{{ d.name }}" required>
-                            </div>
-                            <div class="form-group form-group-sm">
-                                <label>Breite (px)</label>
-                                <input type="number" name="width" value="{{ d.width }}" min="1" required>
-                            </div>
-                            <div class="form-group form-group-sm">
-                                <label>Höhe (px)</label>
-                                <input type="number" name="height" value="{{ d.height }}" min="1" required>
-                            </div>
-                            <div class="form-group form-group-sm">
-                                <label>Standard-Dauer (s)</label>
-                                <input type="number" name="cycle_interval" value="{{ d.cycle_interval }}" min="1" required>
-                            </div>
-                        </div>
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label>Hintergrundfarbe</label>
-                                <input type="color" name="background_color" value="{{ d.background_color }}" required>
-                            </div>
-                            <div class="form-group">
-                                <label>Fortschrittsanzeige</label>
-                                <select name="progress_indicator" required>
-                                    <option value="progress"  {% if d.progress_indicator == 'progress'  %}selected{% endif %}>Fortschrittsbalken</option>
-                                    <option value="subtle"    {% if d.progress_indicator == 'subtle'    %}selected{% endif %}>Dezenter Balken</option>
-                                    <option value="countdown" {% if d.progress_indicator == 'countdown' %}selected{% endif %}>Countdown</option>
-                                    <option value="none"      {% if d.progress_indicator == 'none'      %}selected{% endif %}>Keine</option>
-                                </select>
-                            </div>
-                            <div class="form-group" style="flex:0;white-space:nowrap;">
-                                <label>Hintergrund</label>
-                                <label style="display:flex;align-items:center;gap:6px;margin-top:9px;cursor:pointer;font-weight:400;">
-                                    <input type="checkbox" name="ambient_bg" {% if d.ambient_bg %}checked{% endif %}
-                                           style="width:auto;margin:0;">
-                                    Dynamisch (Foto)
-                                </label>
-                            </div>
-                        </div>
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label>Burn-In-Schutz (Geisterbilder)</label>
-                                <select name="burn_in_mode" onchange="toggleBurnInInterval({{ d.id }}, this.value)">
-                                    <option value="off"      {% if (d.burn_in_mode or 'off') == 'off'      %}selected{% endif %}>Aus</option>
-                                    <option value="shift"    {% if d.burn_in_mode == 'shift'    %}selected{% endif %}>Sanft (nur Pixel-Shift ±5 px)</option>
-                                    <option value="standard" {% if d.burn_in_mode == 'standard' %}selected{% endif %}>Standard (Pixel-Shift + Screen-Wash)</option>
-                                </select>
-                            </div>
-                            <div class="form-group" id="burn-in-interval-wrap-{{ d.id }}"
-                                 style="{% if d.burn_in_mode != 'standard' %}opacity:0.5;{% endif %}">
-                                <label>Screen-Wash Intervall</label>
-                                <select name="burn_in_interval">
-                                    {% set bi = d.burn_in_interval or 60 %}
-                                    <option value="30"  {% if bi == 30  %}selected{% endif %}>Alle 30 Minuten (~6 s)</option>
-                                    <option value="60"  {% if bi == 60  %}selected{% endif %}>Alle 60 Minuten (~6 s)</option>
-                                    <option value="120" {% if bi == 120 %}selected{% endif %}>Alle 120 Minuten (~6 s)</option>
-                                    <option value="180" {% if bi == 180 %}selected{% endif %}>Alle 180 Minuten (~6 s)</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div style="display:flex;align-items:center;gap:10px;margin-top:10px;">
-                            <button type="submit" class="btn-success">Speichern</button>
-                            <small style="color:#999;">Auflösungsänderung rendert alle PDFs neu.</small>
-                        </div>
-                    </form>
 
-                    <hr style="margin:14px 0;border:none;border-top:1px solid #e1e1e1;">
-                    <h3 style="margin-bottom:10px;">Layout</h3>
-                    <form method="POST" action="{{ url_for('update_display_layout', display_id=d.id) }}">
-                        <div class="form-row">
-                            <div class="form-group" style="max-width:320px;">
-                                <select name="layout_preset" required>
-                                    {% for key, preset in layout_presets.items() %}
-                                    <option value="{{ key }}" {% if d.layout_preset == key %}selected{% endif %}>{{ preset.label }}</option>
-                                    {% endfor %}
-                                </select>
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title">Allgemein &amp; Darstellung</div>
+                        <form method="POST" action="{{ url_for('update_display_settings', display_id=d.id) }}">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Name</label>
+                                    <input type="text" name="name" value="{{ d.name }}" required>
+                                </div>
+                                <div class="form-group form-group-sm">
+                                    <label>Breite (px)</label>
+                                    <input type="number" name="width" value="{{ d.width }}" min="1" required>
+                                </div>
+                                <div class="form-group form-group-sm">
+                                    <label>Höhe (px)</label>
+                                    <input type="number" name="height" value="{{ d.height }}" min="1" required>
+                                </div>
+                                <div class="form-group form-group-sm">
+                                    <label>Standard-Dauer (s)</label>
+                                    <input type="number" name="cycle_interval" value="{{ d.cycle_interval }}" min="1" required>
+                                </div>
                             </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Hintergrund</label>
+                                    <div class="color-picker-wrap">
+                                        <input type="color" name="background_color" value="{{ d.background_color }}" required
+                                               title="Hintergrundfarbe wählen"
+                                               oninput="document.getElementById('bg-hex-{{ d.id }}').textContent = this.value.toUpperCase()">
+                                        <span class="color-hex-label" id="bg-hex-{{ d.id }}">{{ d.background_color|upper }}</span>
+                                        <label class="ambient-check-label" title="Zeigt bei Fotos einen weichgezeichneten Hintergrund statt der festen Farbe">
+                                            <input type="checkbox" name="ambient_bg" {% if d.ambient_bg %}checked{% endif %}>
+                                            Dynamisch (Foto)
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Fortschrittsanzeige</label>
+                                    <select name="progress_indicator" required>
+                                        <option value="progress"  {% if d.progress_indicator == 'progress'  %}selected{% endif %}>Fortschrittsbalken</option>
+                                        <option value="subtle"    {% if d.progress_indicator == 'subtle'    %}selected{% endif %}>Dezenter Balken</option>
+                                        <option value="countdown" {% if d.progress_indicator == 'countdown' %}selected{% endif %}>Countdown</option>
+                                        <option value="none"      {% if d.progress_indicator == 'none'      %}selected{% endif %}>Keine</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Burn-In-Schutz (Geisterbilder)</label>
+                                    <select name="burn_in_mode" onchange="toggleBurnInInterval({{ d.id }}, this.value)">
+                                        <option value="off"      {% if (d.burn_in_mode or 'off') == 'off'      %}selected{% endif %}>Aus</option>
+                                        <option value="shift"    {% if d.burn_in_mode == 'shift'    %}selected{% endif %}>Sanft (nur Pixel-Shift ±5 px)</option>
+                                        <option value="standard" {% if d.burn_in_mode == 'standard' %}selected{% endif %}>Standard (Pixel-Shift + Screen-Wash)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" id="burn-in-interval-wrap-{{ d.id }}"
+                                     style="{% if d.burn_in_mode != 'standard' %}opacity:0.5;{% endif %}">
+                                    <label>Screen-Wash Intervall</label>
+                                    <select name="burn_in_interval">
+                                        {% set bi = d.burn_in_interval or 60 %}
+                                        <option value="30"  {% if bi == 30  %}selected{% endif %}>Alle 30 Minuten (~6 s)</option>
+                                        <option value="60"  {% if bi == 60  %}selected{% endif %}>Alle 60 Minuten (~6 s)</option>
+                                        <option value="120" {% if bi == 120 %}selected{% endif %}>Alle 120 Minuten (~6 s)</option>
+                                        <option value="180" {% if bi == 180 %}selected{% endif %}>Alle 180 Minuten (~6 s)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;">
+                                <button type="submit" class="btn-success">Einstellungen speichern</button>
+                                <small style="color:#888;">Eine Auflösungsänderung rendert alle PDFs automatisch neu.</small>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title">Layout &amp; Wartung</div>
+                        <div class="settings-split-grid">
+                            <form method="POST" action="{{ url_for('update_display_layout', display_id=d.id) }}">
+                                <label>Display-Layout</label>
+                                <div style="display:flex;gap:8px;align-items:center;">
+                                    <select name="layout_preset" required style="flex:1;">
+                                        {% for key, preset in layout_presets.items() %}
+                                        <option value="{{ key }}" {% if d.layout_preset == key %}selected{% endif %}>{{ preset.label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" class="btn-secondary" style="white-space:nowrap;">Anwenden</button>
+                                </div>
+                            </form>
                             <div>
-                                <button type="submit" class="btn-secondary">Anwenden</button>
+                                <label>Wartung</label>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                                    <form method="POST" action="{{ url_for('regenerate_renders', display_id=d.id) }}"
+                                          onsubmit="return confirm('Alle PDFs für dieses Display neu rendern?');">
+                                        <button type="submit" class="btn-secondary">↻ PDFs neu rendern</button>
+                                    </form>
+                                    {% if displays|length > 1 %}
+                                    <form method="POST" action="{{ url_for('delete_display_route', display_id=d.id) }}"
+                                          onsubmit="return confirm('Display &quot;{{ d.name }}&quot; wirklich löschen?');">
+                                        <button type="submit" class="btn-danger">Display löschen</button>
+                                    </form>
+                                    {% endif %}
+                                </div>
                             </div>
                         </div>
-                    </form>
+                    </div>
                 </div>
 
                 <!-- Schedule drawer (hidden by default) -->
@@ -1161,8 +1283,7 @@
                     <div class="zone-panel">
                         <div class="zone-panel-header">
                             <div class="zone-panel-title">
-                                <span class="zone-num-badge">1</span>
-                                <span>Vollbild-Playlist</span>
+                                <span>Playlist – Vollbild</span>
                             </div>
                             <span class="zone-summary" data-summary-display="{{ d.id }}" data-empty-label="{{ 'Leer · Admin-Fallback aktiv' if target_user_id > 0 else 'Leer · Neueste automatisch' }}">
                                 {% if pl %}
@@ -1251,16 +1372,6 @@
                     </div>
                 </div>
                 {% endif %}
-                {% else %}
-                <div class="card-col-playlist" style="background:#fdfdfe;padding:12px 16px;border-top:1px solid #eee;">
-                    <div style="display:flex;align-items:center;gap:10px;color:#495057;font-size:13px;background:#f0f4ff;padding:10px 14px;border-radius:6px;border:1px solid #dbe4ff;">
-                        <span style="font-size:17px;line-height:1;">ℹ️</span>
-                        <div>
-                            <strong>Mehr-Zonen-Layout aktiv ({{ layout_presets.get(d.layout_preset, {}).label }}):</strong>
-                            Die Inhalte dieses Displays werden über die Zonen-Playlists unten gesteuert.{% if is_admin %} Die Vollbild-Playlist pausiert.{% endif %}
-                        </div>
-                    </div>
-                </div>
                 {% endif %}
 
                 {% if d.layout_preset and d.layout_preset != 'fullscreen' %}
@@ -1284,7 +1395,7 @@
                                 </span>
                                 {% endif %}
                                 <span class="zone-num-badge">{{ zone.zone_index + 1 }}</span>
-                                <span>Zone {{ zone.zone_index + 1 }}: {{ zone_label }}</span>
+                                <span>Playlist – {{ zone_label }}</span>
                             </div>
                             <span class="zone-summary" data-summary-zone="{{ zone.id }}" data-empty-label="{{ 'Leer · Admin-Fallback aktiv' if target_user_id > 0 else 'Leer · Neueste automatisch' }}">
                                 {% if zpl %}
@@ -1349,7 +1460,7 @@
                             <form class="zone-playlist-add-form" data-zone="{{ zone.id }}">
                                 <div class="playlist-add-row">
                                     <select name="media_id" required aria-label="Inhalt auswählen">
-                                        <option value="" disabled selected>+ Inhalt zu Zone {{ zone.zone_index + 1 }} hinzufügen…</option>
+                                        <option value="" disabled selected>+ Inhalt zur Playlist „{{ zone_label }}“ hinzufügen…</option>
                                         {% for item in all_media %}
                                         <option value="{{ item.id }}">{{ item.original_name }} ({{ type_labels.get(item.content_type, item.content_type) }})</option>
                                         {% endfor %}
@@ -1375,7 +1486,7 @@
                         </span>
                         {% endif %}
                         <span class="zone-num-badge">{{ zone.zone_index + 1 }}</span>
-                        <span><strong style="color:#495057;">Zone {{ zone.zone_index + 1 }}: {{ zone_label }}</strong> &mdash; 🔒 Wird vom Administrator verwaltet</span>
+                        <span><strong style="color:#495057;">{{ zone_label }}</strong> &mdash; 🔒 Wird vom Administrator verwaltet</span>
                     </div>
                     {% endif %}
                     {% endfor %}
@@ -1962,54 +2073,51 @@
         }
     })();
 
-    // Generic collapsible display drawer helper (used for settings and schedule)
-    function _toggleDrawer(prefix, btnPrefix, labelText, storageKey, id) {
-        var panel = document.getElementById(prefix + id);
-        var btn = document.getElementById(btnPrefix + id);
-        if (!panel) return;
-        var isHidden = panel.style.display === 'none';
-        panel.style.display = isHidden ? 'block' : 'none';
-        var openPanels = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
-        if (isHidden) {
-            if (btn) {
-                btn.classList.add('active');
-                btn.innerHTML = labelText + ' ▴';
-            }
-            if (openPanels.indexOf(id) === -1) openPanels.push(id);
-        } else {
-            if (btn) {
-                btn.classList.remove('active');
-                btn.innerHTML = labelText + ' ▾';
-            }
-            openPanels = openPanels.filter(function(openId) { return openId !== id; });
+    // Accordion display drawer helper (only one drawer open per display at a time)
+    var DISPLAY_DRAWERS = {
+        settings: { prefix: 'display-settings-', btnPrefix: 'btn-toggle-settings-', label: '⚙ Einstellungen' },
+        schedule: { prefix: 'display-schedule-', btnPrefix: 'btn-toggle-schedule-', label: '📅 Wochenplan' },
+        power:    { prefix: 'display-power-',    btnPrefix: 'btn-toggle-power-',    label: '⚡ Strom / CEC' }
+    };
+
+    function _setDrawerState(kind, id, open) {
+        var cfg = DISPLAY_DRAWERS[kind];
+        if (!cfg) return;
+        var panel = document.getElementById(cfg.prefix + id);
+        var btn = document.getElementById(cfg.btnPrefix + id);
+        if (panel) panel.style.display = open ? 'block' : 'none';
+        if (btn) {
+            btn.classList.toggle('active', open);
+            btn.innerHTML = cfg.label + (open ? ' ▴' : ' ▾');
         }
-        sessionStorage.setItem(storageKey, JSON.stringify(openPanels));
     }
 
-    function _restoreDrawers(prefix, btnPrefix, labelText, storageKey) {
-        var openPanels = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
-        openPanels.forEach(function(id) {
-            var panel = document.getElementById(prefix + id);
-            var btn = document.getElementById(btnPrefix + id);
-            if (panel) {
-                panel.style.display = 'block';
-                if (btn) {
-                    btn.classList.add('active');
-                    btn.innerHTML = labelText + ' ▴';
-                }
-            }
+    function _toggleAccordionDrawer(kind, id) {
+        var cfg = DISPLAY_DRAWERS[kind];
+        var panel = cfg ? document.getElementById(cfg.prefix + id) : null;
+        if (!panel) return;
+        var shouldOpen = panel.style.display === 'none';
+        Object.keys(DISPLAY_DRAWERS).forEach(function(k) {
+            _setDrawerState(k, id, shouldOpen && k === kind);
+        });
+        var state = {};
+        try { state = JSON.parse(sessionStorage.getItem('openDisplayDrawers') || '{}'); } catch (e) {}
+        if (shouldOpen) state[id] = kind;
+        else delete state[id];
+        sessionStorage.setItem('openDisplayDrawers', JSON.stringify(state));
+    }
+
+    function _restoreAccordionDrawers() {
+        var state = {};
+        try { state = JSON.parse(sessionStorage.getItem('openDisplayDrawers') || '{}'); } catch (e) {}
+        Object.keys(state).forEach(function(id) {
+            if (DISPLAY_DRAWERS[state[id]]) _setDrawerState(state[id], id, true);
         });
     }
 
-    function toggleDisplaySettings(id) {
-        _toggleDrawer('display-settings-', 'btn-toggle-settings-', '⚙ Einstellungen', 'openDisplaySettings', id);
-    }
-    function toggleDisplaySchedule(id) {
-        _toggleDrawer('display-schedule-', 'btn-toggle-schedule-', '📅 Wochenplan', 'openDisplaySchedules', id);
-    }
-    function toggleDisplayPower(id) {
-        _toggleDrawer('display-power-', 'btn-toggle-power-', '⚡ Strom / CEC', 'openDisplayPower', id);
-    }
+    function toggleDisplaySettings(id) { _toggleAccordionDrawer('settings', id); }
+    function toggleDisplaySchedule(id) { _toggleAccordionDrawer('schedule', id); }
+    function toggleDisplayPower(id)    { _toggleAccordionDrawer('power', id); }
 
     function toggleBurnInInterval(displayId, mode) {
         var wrap = document.getElementById('burn-in-interval-wrap-' + displayId);
@@ -2029,9 +2137,7 @@
         }
     }
 
-    _restoreDrawers('display-settings-', 'btn-toggle-settings-', '⚙ Einstellungen', 'openDisplaySettings');
-    _restoreDrawers('display-schedule-', 'btn-toggle-schedule-', '📅 Wochenplan', 'openDisplaySchedules');
-    _restoreDrawers('display-power-', 'btn-toggle-power-', '⚡ Strom / CEC', 'openDisplayPower');
+    _restoreAccordionDrawers();
 
     // Toggle new display form
     function toggleNewDisplayForm() {
@@ -2563,10 +2669,10 @@
                 var events = info.events || [];
                 if (events.length > 0) {
                     eventsEl.innerHTML = events.map(function(ev) {
-                        return '<span class="power-sched-item">, ' + escHtml(ev.prefix) + ' <strong>' + escHtml(ev.formatted) + '</strong></span>';
+                        return '<span class="power-sched-item"> · ' + escHtml(ev.prefix) + ' <strong>' + escHtml(ev.formatted) + '</strong></span>';
                     }).join('');
                 } else {
-                    eventsEl.innerHTML = '<span class="power-sched-item">, keine Schaltzeiten geplant</span>';
+                    eventsEl.innerHTML = '<span class="power-sched-item"> · keine Schaltzeiten geplant</span>';
                 }
             }
         });
