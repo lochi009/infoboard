@@ -555,10 +555,53 @@
             padding: 10px 14px;
             display: flex;
             align-items: center;
+            flex-wrap: wrap;
             gap: 10px;
             color: #6c757d;
             font-size: 13px;
             box-shadow: none;
+        }
+        .zone-locked-action {
+            margin-left: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #3f51b5;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background 0.15s, border-color 0.15s, color 0.15s;
+        }
+        .zone-locked-action:hover {
+            background: #eef2ff;
+            border-color: #818cf8;
+            color: #312e81;
+        }
+        .toolbar-switch-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 32px;
+            padding: 0 11px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #334155;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background 0.15s, border-color 0.15s, color 0.15s;
+        }
+        .toolbar-switch-btn:hover {
+            background: #eef2ff;
+            border-color: #818cf8;
+            color: #3f51b5;
         }
         .zone-panel-header {
             display: flex;
@@ -1549,20 +1592,34 @@
             gap: 12px;
             flex-wrap: wrap;
         }
+        .header-title-group h1 {
+            line-height: 1.1;
+        }
         .theme-toggle-btn {
             display: inline-flex;
             align-items: center;
+            justify-content: center;
             gap: 6px;
-            padding: 5px 11px;
+            height: 28px;
+            padding: 0 11px;
+            margin-top: 2px;
             background: #f8f9fb;
             color: #475569;
             border: 1px solid #d5dce6;
             border-radius: 999px;
             font-size: 12.5px;
             font-weight: 600;
-            line-height: 1.2;
+            line-height: 1;
             cursor: pointer;
             transition: background 0.15s, border-color 0.15s, color 0.15s;
+        }
+        .theme-toggle-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 14px;
+            height: 14px;
+            flex-shrink: 0;
         }
         .theme-toggle-btn:hover {
             background: #eef2ff;
@@ -1730,9 +1787,28 @@
         html[data-theme="dark"] .media-library-card,
         html[data-theme="dark"] .zone-panel,
         html[data-theme="dark"] .schedule-day-row,
+        html[data-theme="dark"] .user-card,
+        html[data-theme="dark"] .user-card-body,
         html[data-theme="dark"] .preview-modal {
             background: #1e293b;
             border-color: #334155;
+        }
+        html[data-theme="dark"] .user-card-header,
+        html[data-theme="dark"] .access-display-box {
+            background: #162032;
+            border-color: #334155;
+        }
+        html[data-theme="dark"] .user-card-header strong {
+            color: #f1f5f9 !important;
+        }
+        html[data-theme="dark"] .user-card-header span,
+        html[data-theme="dark"] .user-card-body div[style*="color:#666"],
+        html[data-theme="dark"] .access-display-title span,
+        html[data-theme="dark"] .checkbox-pill .hint {
+            color: #94a3b8 !important;
+        }
+        html[data-theme="dark"] .user-card-body form {
+            border-bottom-color: #334155 !important;
         }
         html[data-theme="dark"] .settings-subcard-title,
         html[data-theme="dark"] .settings-subcard-footer,
@@ -1754,6 +1830,21 @@
             background: #162032;
             border-left-color: #475569;
             color: #94a3b8;
+        }
+        html[data-theme="dark"] .zone-panel.zone-locked strong {
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="dark"] .zone-locked-action,
+        html[data-theme="dark"] .toolbar-switch-btn {
+            background: #1e293b;
+            border-color: #3b4a62;
+            color: #c7d2fe !important;
+        }
+        html[data-theme="dark"] .zone-locked-action:hover,
+        html[data-theme="dark"] .toolbar-switch-btn:hover {
+            background: #283652;
+            border-color: #667eea;
+            color: #fff !important;
         }
         html[data-theme="dark"] .zone-panel-header,
         html[data-theme="dark"] .zone-panel-footer,
@@ -1958,7 +2049,7 @@
                     onclick="cycleTheme()"
                     title="Darstellung wechseln: System / Hell / Dunkel"
                     aria-label="Darstellung wechseln">
-                <span id="theme-toggle-icon" aria-hidden="true">🖥</span>
+                <span class="theme-toggle-icon" id="theme-toggle-icon" aria-hidden="true"></span>
                 <span id="theme-toggle-label">System</span>
             </button>
         </div>
@@ -1996,7 +2087,9 @@
                     {% endfor %}
                 </select>
                 {% if view_user_id > 0 %}
-                <a href="{{ url_for('admin', view_user=0) }}" style="font-size: 12px; color: #667eea; text-decoration: none;">Zurück zu Standard</a>
+                <a href="{{ url_for('admin', view_user=0) }}" class="toolbar-switch-btn" title="Zur Standard- &amp; Fallback-Ansicht des Administrators wechseln">🛡 Admin-Standard öffnen</a>
+                {% elif default_today_user_id > 0 and default_today_user_id in users_by_id %}
+                <a href="{{ url_for('admin', view_user=default_today_user_id) }}" class="toolbar-switch-btn" title="Zur heute geplanten Playlist wechseln">📅 Zu Heute ({{ users_by_id[default_today_user_id].display_name }})</a>
                 {% endif %}
             </form>
             {% else %}
@@ -2544,6 +2637,9 @@
                     <div class="zone-panel zone-locked">
                         <span class="zone-num-badge">1</span>
                         <span><strong>Vollbild-Bereich</strong> &mdash; 🔒 Wird vom Administrator verwaltet</span>
+                        {% if is_admin %}
+                        <a href="{{ url_for('admin', view_user=0) }}" class="zone-locked-action" title="Zur Administrator-Ansicht wechseln, um diese Playlist zu bearbeiten">Admin-Playlist bearbeiten →</a>
+                        {% endif %}
                     </div>
                 </div>
                 {% endif %}
@@ -2662,6 +2758,9 @@
                         {% endif %}
                         <span class="zone-num-badge">{{ zone.zone_index + 1 }}</span>
                         <span><strong style="color:#495057;">{{ zone_label }}</strong> &mdash; 🔒 Wird vom Administrator verwaltet</span>
+                        {% if is_admin %}
+                        <a href="{{ url_for('admin', view_user=0) }}" class="zone-locked-action" title="Zur Administrator-Ansicht wechseln, um diese Playlist zu bearbeiten">Admin-Playlist bearbeiten →</a>
+                        {% endif %}
                     </div>
                     {% endif %}
                     {% endfor %}
@@ -2780,7 +2879,7 @@
     {% macro media_nav_url(p=1, sort=media_sort, direction=media_dir) -%}
         {{ url_for('admin',
             page=p,
-            view_user=view_user_id if (is_admin and view_user_id) else None,
+            view_user=view_user_id if is_admin else None,
             media_q=media_q or None,
             media_type=media_type or None,
             media_owner=media_owner if (is_admin and media_owner != '') else None,
@@ -2815,7 +2914,7 @@
 
         <div class="media-library-card">
         <form method="GET" action="{{ url_for('admin') }}" class="media-filter-bar" id="media-filter-form">
-            {% if is_admin and view_user_id %}
+            {% if is_admin %}
             <input type="hidden" name="view_user" value="{{ view_user_id }}">
             {% endif %}
             <input type="hidden" name="media_sort" value="{{ media_sort }}">
@@ -2847,7 +2946,7 @@
             </select>
             <button type="submit" class="btn-filter-submit">Filtern</button>
             {% if media_filters_active %}
-            <a href="{{ url_for('admin', view_user=view_user_id if (is_admin and view_user_id) else None, media_sort=media_sort if media_sort != 'date' else None, media_dir=media_dir if media_dir != 'desc' else None) }}"
+            <a href="{{ url_for('admin', view_user=view_user_id if is_admin else None, media_sort=media_sort if media_sort != 'date' else None, media_dir=media_dir if media_dir != 'desc' else None) }}"
                class="btn-outline btn-filter-reset">Zurücksetzen</a>
             {% endif %}
         </form>
@@ -4213,9 +4312,21 @@
 (function() {
     var THEME_ORDER = ['system', 'light', 'dark'];
     var THEME_META = {
-        system: { icon: '🖥', label: 'System', title: 'Darstellung: System-Einstellungen folgen (klicken für Hell)' },
-        light:  { icon: '☀',  label: 'Hell',   title: 'Darstellung: Hell (klicken für Dunkel)' },
-        dark:   { icon: '🌙', label: 'Dunkel', title: 'Darstellung: Dunkel (klicken für System)' }
+        system: {
+            svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+            label: 'System',
+            title: 'Darstellung: System-Einstellungen folgen (klicken für Hell)'
+        },
+        light: {
+            svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+            label: 'Hell',
+            title: 'Darstellung: Hell (klicken für Dunkel)'
+        },
+        dark: {
+            svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+            label: 'Dunkel',
+            title: 'Darstellung: Dunkel (klicken für System)'
+        }
     };
     var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
@@ -4235,7 +4346,7 @@
         var iconEl = document.getElementById('theme-toggle-icon');
         var labelEl = document.getElementById('theme-toggle-label');
         var meta = THEME_META[mode] || THEME_META.system;
-        if (iconEl) iconEl.textContent = meta.icon;
+        if (iconEl) iconEl.innerHTML = meta.svg;
         if (labelEl) labelEl.textContent = meta.label;
         if (btn) btn.title = meta.title;
     }
