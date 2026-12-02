@@ -26,21 +26,29 @@ Before deploying Infoboard, ensure the target machine has:
 
 ### Installing Prerequisites
 
-**Debian/Ubuntu:**
+**Debian/Ubuntu/Raspberry Pi OS:**
 ```bash
 sudo apt update
-sudo apt install python3 python3-pip git poppler-utils
+sudo apt install python3 python3-pip git poppler-utils v4l-utils
 ```
 
 **Arch/CachyOS:**
 ```bash
-sudo pacman -S python python-pip git poppler
+sudo pacman -S python python-pip git poppler v4l-utils
 ```
 
 **RHEL/Fedora:**
 ```bash
-sudo dnf install python3 python3-pip git poppler-utils
+sudo dnf install python3 python3-pip git poppler-utils v4l-utils
 ```
+
+### HDMI-CEC Display Power Control (Optional)
+
+Infoboard can automatically turn connected displays on/off on a daily schedule and query their live power status via `cec-ctl` from the **`v4l-utils`** package:
+
+- Each display can be assigned a Raspberry Pi HDMI CEC adapter (`/dev/cec0` for HDMI-0, `/dev/cec1` for HDMI-1) in the admin panel under **⚡ Strom / CEC**.
+- Access to `/dev/cec*` requires membership in the `video` group. `deploy.sh` and `infoboard.service` automatically add `SupplementaryGroups=video` under `[Service]`.
+- On existing installations, ensure `SupplementaryGroups=video` is present in `/etc/systemd/system/infoboard.service` and run `sudo systemctl daemon-reload && sudo systemctl restart infoboard`.
 
 ### Font Rendering (Recommended)
 
