@@ -56,6 +56,7 @@ from cec_control import (
     CecPowerScheduler,
     format_cec_device_label,
     get_detected_cec_devices,
+    get_next_power_times,
     is_cec_available,
     normalize_time_str,
     power_off as cec_power_off,
@@ -902,6 +903,11 @@ def admin():
 
     display_schedules = {d['id']: get_display_schedule(d['id']) for d in displays}
     display_power_schedules = {d['id']: get_display_power_schedule(d['id']) for d in displays}
+    display_power_next = {
+        d['id']: get_next_power_times(display_power_schedules[d['id']])
+        for d in displays
+    }
+    display_power_statuses = cec_scheduler.get_power_statuses()
     cec_device_owners = {d['cec_device']: d for d in displays if d['cec_device']}
     today_weekday = datetime.now().weekday()
     server_time_str = datetime.now().strftime('%H:%M')
@@ -1004,6 +1010,8 @@ def admin():
         server_time_str=server_time_str,
         display_schedules=display_schedules,
         display_power_schedules=display_power_schedules,
+        display_power_next=display_power_next,
+        display_power_statuses=display_power_statuses,
         cec_device_options=CEC_DEVICE_OPTIONS,
         cec_device_owners=cec_device_owners,
         cec_available=is_cec_available(),
@@ -1846,6 +1854,7 @@ def update_display_power_schedule_route(display_id):
     for wd, (on_val, off_val) in parsed_days.items():
         set_display_power_schedule(display_id, wd, on_val, off_val)
 
+    cec_scheduler.refresh_power_status(display_id, cec_device)
     flash(f'Ein-/Ausschaltzeiten (CEC) für "{display["name"]}" gespeichert', 'success')
     return redirect(url_for('admin'))
 
@@ -1873,8 +1882,37 @@ def trigger_display_power_action_route(display_id):
         return redirect(url_for('admin'))
 
     cec_scheduler.record_event(display_id, action, ok, msg, source='manual')
+    cec_scheduler.refresh_power_status(display_id, cec_device)
     flash(msg, 'success' if ok else 'error')
     return redirect(url_for('admin'))
+
+
+@app.route('/api/displays/power-status')
+@login_required
+def api_displays_power_status():
+    if request.args.get('refresh') == '1':
+        cec_scheduler.refresh_all_power_statuses()
+
+    statuses = cec_scheduler.get_power_statuses()
+    result = {}
+    for d in get_all_displays():
+        device = (d['cec_device'] or '').strip()
+        if not device:
+            continue
+        did = d['id']
+        sched = get_display_power_schedule(did)
+        next_times = get_next_power_times(sched)
+        st = statuses.get(did) or {'state': 'unknown', 'label': 'Wird geprüft…', 'detail': '', 'updated_at': ''}
+        result[str(did)] = {
+            'cec_device': device,
+            'state': st.get('state', 'unknown'),
+            'label': st.get('label', 'Status unbekannt'),
+            'detail': st.get('detail', ''),
+            'updated_at': st.get('updated_at', ''),
+            'next_on': next_times['next_on'],
+            'next_off': next_times['next_off'],
+        }
+    return jsonify(result)
 
 
 if __name__ == '__main__':
