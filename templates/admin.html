@@ -136,9 +136,37 @@
             min-width: 0;
         }
         .display-card-header .display-name { font-weight: 700; font-size: 17px; color: #222; }
-        .display-card-header .display-meta { font-size: 12.5px; color: #6c757d; margin-top: 3px; }
-        .display-card-header .display-meta a { color: #667eea; text-decoration: none; }
+        .display-card-header .display-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px 12px;
+            font-size: 12.5px;
+            color: #334155;
+            margin-top: 5px;
+            line-height: 1.5;
+        }
+        .display-meta .meta-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+        .display-meta .meta-label {
+            color: #7c8798;
+            font-weight: 500;
+        }
+        .display-card-header .display-meta a { color: #667eea; text-decoration: none; font-weight: 500; }
         .display-card-header .display-meta a:hover { text-decoration: underline; }
+        .burnin-status-pill {
+            display: inline-block;
+            font-size: 11px;
+            padding: 2px 7px;
+            border-radius: 10px;
+            background: #eef2ff;
+            color: #3f51b5;
+            font-weight: 600;
+        }
         .drawer-tabs {
             display: flex;
             gap: 6px;
@@ -918,11 +946,31 @@
                         <div>
                             <div class="display-name">{{ d.name }}</div>
                             <div class="display-meta">
-                                {{ d.width }}×{{ d.height }} px &nbsp;|&nbsp;
-                                <a href="{{ url_for('display_by_slug', slug=d.slug) }}" target="_blank">/display/{{ d.slug }}</a>
+                                <span class="meta-item">
+                                    <span class="meta-label">Auflösung:</span>
+                                    <span>{{ d.width }}×{{ d.height }} px</span>
+                                </span>
+                                <span class="meta-item">
+                                    <span class="meta-label">Aktuelle Anzeige:</span>
+                                    <a href="{{ url_for('display_by_slug', slug=d.slug) }}" target="_blank">/display/{{ d.slug }} ↗</a>
+                                </span>
                                 {% if is_admin and d.cec_device %}
-                                    &nbsp;|&nbsp;
-                                    <span class="cec-status-pill" title="HDMI-CEC aktiv">⚡ {{ d.cec_device }}</span>
+                                <span class="meta-item">
+                                    <span class="meta-label">HDMI-Port:</span>
+                                    <span class="cec-status-pill" style="margin-left:0;" title="HDMI-CEC aktiv">⚡ {{ cec_device_labels.get(d.cec_device, d.cec_device) }}</span>
+                                </span>
+                                {% endif %}
+                                {% if is_admin and d.burn_in_mode in ('shift', 'standard') %}
+                                <span class="meta-item">
+                                    <span class="meta-label">Burn-In-Schutz:</span>
+                                    <span class="burnin-status-pill" title="Schutz vor Geisterbildern aktiv">
+                                        {% if d.burn_in_mode == 'standard' %}
+                                            🛡 Standard ({{ d.burn_in_interval or 60 }} min)
+                                        {% else %}
+                                            🛡 Pixel-Shift
+                                        {% endif %}
+                                    </span>
+                                </span>
                                 {% endif %}
                             </div>
                         </div>
@@ -931,9 +979,9 @@
                             <button type="button" class="drawer-toggle-btn toggle-settings-btn" id="btn-toggle-settings-{{ d.id }}"
                                     onclick="toggleDisplaySettings({{ d.id }})">⚙ Einstellungen ▾</button>
                             <button type="button" class="drawer-toggle-btn toggle-schedule-btn" id="btn-toggle-schedule-{{ d.id }}"
-                                    onclick="toggleDisplaySchedule({{ d.id }})">📅 Wochenplan ▾</button>
+                                    onclick="toggleDisplaySchedule({{ d.id }})">📅 Anzeigeplan ▾</button>
                             <button type="button" class="drawer-toggle-btn toggle-power-btn" id="btn-toggle-power-{{ d.id }}"
-                                    onclick="toggleDisplayPower({{ d.id }})">⚡ Strom / CEC ▾</button>
+                                    onclick="toggleDisplayPower({{ d.id }})">⚡ Ein- und Ausschaltzeiten ▾</button>
                         </div>
                         {% endif %}
                     </div>
@@ -1158,7 +1206,7 @@
                 <!-- Schedule drawer (hidden by default) -->
                 <div class="display-settings-drawer" id="display-schedule-{{ d.id }}" style="display: none;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                        <h3 style="margin-bottom:0;">Wochenplan für „{{ d.name }}“</h3>
+                        <h3 style="margin-bottom:0;">Anzeigeplan für „{{ d.name }}“</h3>
                         <button type="button" class="btn-sm btn-secondary" onclick="toggleDisplaySchedule({{ d.id }})" style="padding: 2px 8px; font-size: 11px;">✕ Schließen</button>
                     </div>
                     <form method="POST" action="{{ url_for('update_display_schedule_route', display_id=d.id) }}">
@@ -1179,7 +1227,7 @@
                             {% endfor %}
                         </div>
                         <div style="display:flex;align-items:center;gap:10px;">
-                            <button type="submit" class="btn-success">Wochenplan speichern</button>
+                            <button type="submit" class="btn-success">Anzeigeplan speichern</button>
                             <small style="color:#888;">Nicht freigegebene Zonen und leere Nutzer-Playlists werden automatisch vom Administrator bespielt.</small>
                         </div>
                     </form>
@@ -1188,7 +1236,7 @@
                 <!-- CEC Power schedule drawer (hidden by default) -->
                 <div class="display-settings-drawer" id="display-power-{{ d.id }}" style="display: none;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap;">
-                        <h3 style="margin-bottom:0;">Ein-/Ausschaltzeiten (HDMI-CEC) für „{{ d.name }}“</h3>
+                        <h3 style="margin-bottom:0;">Ein- und Ausschaltzeiten (HDMI-CEC) für „{{ d.name }}“</h3>
                         <div style="display:flex; align-items:center; gap:10px;">
                             <small style="color:#777;">Server-Uhrzeit: <strong>{{ server_time_str }}</strong></small>
                             <button type="button" class="btn-sm btn-secondary" onclick="toggleDisplayPower({{ d.id }})" style="padding: 2px 8px; font-size: 11px;">✕ Schließen</button>
@@ -2076,8 +2124,8 @@
     // Accordion display drawer helper (only one drawer open per display at a time)
     var DISPLAY_DRAWERS = {
         settings: { prefix: 'display-settings-', btnPrefix: 'btn-toggle-settings-', label: '⚙ Einstellungen' },
-        schedule: { prefix: 'display-schedule-', btnPrefix: 'btn-toggle-schedule-', label: '📅 Wochenplan' },
-        power:    { prefix: 'display-power-',    btnPrefix: 'btn-toggle-power-',    label: '⚡ Strom / CEC' }
+        schedule: { prefix: 'display-schedule-', btnPrefix: 'btn-toggle-schedule-', label: '📅 Anzeigeplan' },
+        power:    { prefix: 'display-power-',    btnPrefix: 'btn-toggle-power-',    label: '⚡ Ein- und Ausschaltzeiten' }
     };
 
     function _setDrawerState(kind, id, open) {
