@@ -652,6 +652,8 @@ def display_api(slug):
         'ambient_bg': bool(display['ambient_bg']),
         'version': APP_VERSION,
         'layout_preset': display['layout_preset'] or 'fullscreen',
+        'burn_in_mode': display['burn_in_mode'] or 'off',
+        'burn_in_interval': display['burn_in_interval'] or 60,
     }
 
     # --- Playlist mode ---
@@ -704,6 +706,8 @@ def zone_api(slug, zone_index):
         'ambient_bg': bool(display['ambient_bg']),
         'version': APP_VERSION,
         'layout_preset': display['layout_preset'] or 'fullscreen',
+        'burn_in_mode': display['burn_in_mode'] or 'off',
+        'burn_in_interval': display['burn_in_interval'] or 60,
     }
 
     # Playlist mode
@@ -1100,6 +1104,8 @@ def update_display_settings(display_id):
     progress_indicator = request.form.get('progress_indicator', '').strip()
     ambient_bg = 1 if request.form.get('ambient_bg') else 0
     cycle_interval = request.form.get('cycle_interval', type=int)
+    burn_in_mode = request.form.get('burn_in_mode', 'off').strip()
+    burn_in_interval = request.form.get('burn_in_interval', 60, type=int)
 
     errors = []
     if not name:
@@ -1114,6 +1120,10 @@ def update_display_settings(display_id):
         errors.append('Ungültige Fortschrittsanzeige')
     if not cycle_interval or cycle_interval < 1:
         errors.append('Ungültige Standard-Dauer')
+    if burn_in_mode not in ('off', 'shift', 'standard'):
+        errors.append('Ungültiger Burn-In-Schutz-Modus')
+    if not burn_in_interval or burn_in_interval < 10 or burn_in_interval > 1440:
+        errors.append('Ungültiges Screen-Wash-Intervall (10–1440 Minuten)')
 
     if errors:
         for e in errors:
@@ -1126,7 +1136,9 @@ def update_display_settings(display_id):
                    background_color=background_color,
                    progress_indicator=progress_indicator,
                    ambient_bg=ambient_bg,
-                   cycle_interval=cycle_interval)
+                   cycle_interval=cycle_interval,
+                   burn_in_mode=burn_in_mode,
+                   burn_in_interval=burn_in_interval)
 
     if resolution_changed:
         display = get_display(display_id)
