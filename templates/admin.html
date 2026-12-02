@@ -2243,53 +2243,6 @@
                     </a>
                 </div>
 
-                {% set is_multizone = d.layout_preset and d.layout_preset != 'fullscreen' %}
-                {% set pl = display_playlists.get(d.id, []) %}
-                <div class="display-card-status">
-                    {% if is_admin %}
-                        {% set today_uid = sched.get(today_weekday, 0) %}
-                        {% set today_label = users_by_id[today_uid].display_name if today_uid in users_by_id else 'Administrator (Standard)' %}
-                        {% if today_uid != view_user_id %}
-                            <a href="{{ url_for('admin', view_user=today_uid) }}" class="today-schedule-pill" title="Klicken, um die Playlists von „{{ today_label }}“ zu bearbeiten">
-                                <span>📅 Heute ({{ weekdays[today_weekday] }}):</span>
-                                <strong>{{ today_label }}</strong>
-                                <span class="today-arrow">→</span>
-                            </a>
-                        {% else %}
-                            <span class="today-schedule-pill is-current-view" title="Aktuell angezeigte Playlist-Ansicht">
-                                <span>📅 Heute ({{ weekdays[today_weekday] }}):</span>
-                                <strong>{{ today_label }}</strong>
-                            </span>
-                        {% endif %}
-                        <span class="status-layout-info">
-                            {% if is_multizone %}
-                                {% set zones = display_zones.get(d.id, []) %}
-                                <span class="status-dot mode-playlist"></span>
-                                <span class="status-label">Layout:</span>
-                                <span class="status-name">{{ layout_presets.get(d.layout_preset, {}).label }} ({{ zones|length }} Zonen)</span>
-                            {% elif pl %}
-                                <span class="status-dot mode-playlist"></span>
-                                <span class="status-label">Playlist:</span>
-                                <span class="status-name">{{ pl|length }} {{ 'Eintrag' if pl|length == 1 else 'Einträge' }}</span>
-                            {% else %}
-                                <span class="status-dot"></span>
-                                <span class="status-label">{{ 'Admin-Fallback aktiv' if target_user_id > 0 else 'Neueste automatisch' }}</span>
-                            {% endif %}
-                        </span>
-                    {% else %}
-                        {% set my_days = user_display_weekdays.get(d.id, []) %}
-                        <span class="status-dot {{ 'mode-playlist' if my_days else '' }}"></span>
-                        <span class="status-label">Ihre Anzeigezeiten:</span>
-                        <span class="status-name">
-                            {% if my_days %}
-                                {% for wd in my_days %}{{ weekdays[wd] }}{% if not loop.last %}, {% endif %}{% endfor %}
-                            {% else %}
-                                Aktuell keine Wochentage zugewiesen
-                            {% endif %}
-                        </span>
-                    {% endif %}
-                </div>
-
                 {% if is_admin %}
                 <!-- Settings drawer (hidden by default) -->
                 <div class="display-settings-drawer" id="display-settings-{{ d.id }}" style="display: none;">
@@ -2543,6 +2496,53 @@
                     {% endif %}
                 </div>
                 {% endif %}
+
+                {% set is_multizone = d.layout_preset and d.layout_preset != 'fullscreen' %}
+                {% set pl = display_playlists.get(d.id, []) %}
+                <div class="display-card-status">
+                    {% if is_admin %}
+                        {% set today_uid = sched.get(today_weekday, 0) %}
+                        {% set today_label = users_by_id[today_uid].display_name if today_uid in users_by_id else 'Administrator (Standard)' %}
+                        {% if today_uid != view_user_id %}
+                            <a href="{{ url_for('admin', view_user=today_uid) }}" class="today-schedule-pill" title="Klicken, um die Playlists von „{{ today_label }}“ zu bearbeiten">
+                                <span>📅 Heute ({{ weekdays[today_weekday] }}):</span>
+                                <strong>{{ today_label }}</strong>
+                                <span class="today-arrow">→</span>
+                            </a>
+                        {% else %}
+                            <span class="today-schedule-pill is-current-view" title="Aktuell angezeigte Playlist-Ansicht">
+                                <span>📅 Heute ({{ weekdays[today_weekday] }}):</span>
+                                <strong>{{ today_label }}</strong>
+                            </span>
+                        {% endif %}
+                        <span class="status-layout-info">
+                            {% if is_multizone %}
+                                {% set zones = display_zones.get(d.id, []) %}
+                                <span class="status-dot mode-playlist"></span>
+                                <span class="status-label">Layout:</span>
+                                <span class="status-name">{{ layout_presets.get(d.layout_preset, {}).label }} ({{ zones|length }} Zonen)</span>
+                            {% elif pl %}
+                                <span class="status-dot mode-playlist"></span>
+                                <span class="status-label">Playlist:</span>
+                                <span class="status-name">{{ pl|length }} {{ 'Eintrag' if pl|length == 1 else 'Einträge' }}</span>
+                            {% else %}
+                                <span class="status-dot"></span>
+                                <span class="status-label">{{ 'Admin-Fallback aktiv' if target_user_id > 0 else 'Neueste automatisch' }}</span>
+                            {% endif %}
+                        </span>
+                    {% else %}
+                        {% set my_days = user_display_weekdays.get(d.id, []) %}
+                        <span class="status-dot {{ 'mode-playlist' if my_days else '' }}"></span>
+                        <span class="status-label">Ihre Anzeigezeiten:</span>
+                        <span class="status-name">
+                            {% if my_days %}
+                                {% for wd in my_days %}{{ weekdays[wd] }}{% if not loop.last %}, {% endif %}{% endfor %}
+                            {% else %}
+                                Aktuell keine Wochentage zugewiesen
+                            {% endif %}
+                        </span>
+                    {% endif %}
+                </div>
 
                 {% if not is_multizone %}
                 {% if 0 in permitted_zones %}
