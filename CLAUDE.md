@@ -59,7 +59,8 @@ python3 app.py  # Reinitializes database via models.init_db()
 
 - **`app.py`**: Main Flask application, routes, background PDF rendering, website proxy, authentication, and API endpoints.
 - **`models.py`**: SQLite database schema initialization (`init_db`) and CRUD operations with `get_db()` context manager.
-- **`migrate.py` & `migrations/`**: Numbered migration scripts (`0001_...` through `0006_multi_user.py`) applied during updates via `./update.sh`.
+- **`migrate.py` & `migrations/`**: Numbered migration scripts (`0001_...` through `0007_cec_power_schedule.py`) applied during updates via `./update.sh`.
+- **`cec_control.py`**: HDMI-CEC display power control (`cec-ctl` from `v4l-utils`) and background scheduler with startup recovery.
 - **`config.py`**: Loads configuration from `config.json`.
 - **`templates/admin.html`**: Role-aware management UI (displays, playlists, media library, user & schedule management).
 - **`templates/display.html`**: Fullscreen kiosk display client polling `/api/display/<slug>/zone/<zi>/current` every 10 seconds.
@@ -153,7 +154,7 @@ with get_db() as conn:
 - `POST /admin/display/<id>/playlist/*` and `POST /admin/zone/<id>/playlist/*`
 
 **Admin-Only Routes** (`@admin_required`):
-- `POST /admin/display/create`, `.../settings`, `.../delete`, `.../layout`, `.../regenerate`, `.../schedule`
+- `POST /admin/display/create`, `.../settings`, `.../delete`, `.../layout`, `.../regenerate`, `.../schedule`, `.../power-schedule`, `.../power-action`
 - `POST /admin/users/create`, `.../update`, `.../delete`, `.../access`
 - `POST /admin/settings`, `POST /admin/cleanup`
 
