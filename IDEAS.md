@@ -15,6 +15,9 @@ Diese Datei sammelt Ideen, Erweiterungswünsche und Konzepte für die Weiterentw
 - [ ] **Layouts um einen Tickerbalken unten ergänzen**  
   Die 2- und 3-Spalten-Ansicht (bzw. grundsätzlich alle Layout-Ansichten) um einen optionalen oder integrierten Tickerbalken am unteren Bildschirmrand erweitern.
 
+- [ ] **Uhrzeit-Anzeige ergänzen**  
+  Eine optionale, gut lesbare Uhrzeit- (und ggf. Datums-)Anzeige auf dem Display ergänzen (z. B. als dezentes Overlay oder im Tickerbalken).
+
 ---
 
 ## 🗓️ Als Nächstes geplant
@@ -33,4 +36,4 @@ Diese Datei sammelt Ideen, Erweiterungswünsche und Konzepte für die Weiterentw
 - [x] HDMI-CEC Ein-/Ausschaltzeiten pro Display & Wochentag inkl. HDMI-Port-Auswahl, Doppelbelegungsschutz, Neustart-Wiederherstellung und Live-Statusanzeige in der Displayübersicht (`cec_control.py`, `migrations/0007_cec_power_schedule.py`, `models.py`, `app.py`, `templates/admin.html`)
 - [x] Burn-In- / Geisterbild-Schutz pro Display mit Pixel-Shift (±5 px), periodischem Screen-Wash sowie manuellem „Screen-Wash testen“-Button (`migrations/0008_burn_in_protection.py`, `models.py`, `app.py`, `templates/admin.html`, `templates/display.html`)
 - [x] Medienbibliothek erweitert um Filter- & Sortierfunktionen, Löschschutz vor automatischer Bereinigung, Lightbox-Voransicht, `● Aktiv`-Verwendungs-Badge, Umbenennen über Stiftsymbol (`✎`) sowie kompakten Tabbed-Upload (`migrations/0009_media_protection.py`, `models.py`, `app.py`, `templates/admin.html`)
-- [x] UI/UX-Überarbeitung der Verwaltungs-Oberfläche: Display-Kopf mit vergrößerter Bezeichnung, Live-CEC-Status-Pill, kontextabhängigem Ein-/Ausschalt-Button (mit Sicherheitsabfrage, bei unklarem Status ausgeblendet), „Status prüfen“-Button, kompakten Schaltzeiten, beschrifteten Metadaten und prominentem „Heute“-Badge links in der Statusleiste; Accordion-Drawer (*Einstellungen*, *Anzeigeplan*, *Ein- und Ausschaltzeiten*) mit 5-Spalten-Wochentagsraster (Mo–Fr in einer Zeile); visuelles 7-Spalten-Layout-Grid und Zonenkarten mit Mini-Layout & Vorschau (`cec_control.py`, `app.py`, `templates/admin.html`)
+- [x] UI/UX-Überarbeitung der Verwaltungs-Oberfläche: Hell-/Dunkel-/System-Theme-Umschalter mit vollständigem Dark Mode; automatischer Admin-Start in der heute geplanten Playlist inkl. Schnellwechsel-Buttons (`Admin-Playlist bearbeiten`) in Toolbar und gesperrten Admin-Zonen; Display-Kopf mit vergrößerter Bezeichnung, Live-CEC-Status-Pill, kontextabhängigem Ein-/Ausschalt-Button (mit Sicherheitsabfrage, bei unklarem Status ausgeblendet), „Status prüfen“-Button, kompakten Schaltzeiten, beschrifteten Metadaten und prominentem „Heute“-Badge links in der Statusleiste; Accordion-Drawer (*Einstellungen*, *Anzeigeplan*, *Ein- und Ausschaltzeiten*) mit 5-Spalten-Wochentagsraster (Mo–Fr in einer Zeile); visuelles 7-Spalten-Layout-Grid, Zonenkarten mit Mini-Layout & Vorschau sowie klar abgegrenzte Upload- und Medienbibliothek-Karten (`cec_control.py`, `app.py`, `templates/admin.html`)
