@@ -605,6 +605,27 @@
                                 </label>
                             </div>
                         </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Burn-In-Schutz (Geisterbilder)</label>
+                                <select name="burn_in_mode" onchange="toggleBurnInInterval({{ d.id }}, this.value)">
+                                    <option value="off"      {% if (d.burn_in_mode or 'off') == 'off'      %}selected{% endif %}>Aus</option>
+                                    <option value="shift"    {% if d.burn_in_mode == 'shift'    %}selected{% endif %}>Sanft (nur Pixel-Shift ±5 px)</option>
+                                    <option value="standard" {% if d.burn_in_mode == 'standard' %}selected{% endif %}>Standard (Pixel-Shift + Screen-Wash)</option>
+                                </select>
+                            </div>
+                            <div class="form-group" id="burn-in-interval-wrap-{{ d.id }}"
+                                 style="{% if d.burn_in_mode != 'standard' %}opacity:0.5;{% endif %}">
+                                <label>Screen-Wash Intervall</label>
+                                <select name="burn_in_interval">
+                                    {% set bi = d.burn_in_interval or 60 %}
+                                    <option value="30"  {% if bi == 30  %}selected{% endif %}>Alle 30 Minuten (~6 s)</option>
+                                    <option value="60"  {% if bi == 60  %}selected{% endif %}>Alle 60 Minuten (~6 s)</option>
+                                    <option value="120" {% if bi == 120 %}selected{% endif %}>Alle 120 Minuten (~6 s)</option>
+                                    <option value="180" {% if bi == 180 %}selected{% endif %}>Alle 180 Minuten (~6 s)</option>
+                                </select>
+                            </div>
+                        </div>
                         <div style="display:flex;align-items:center;gap:10px;margin-top:10px;">
                             <button type="submit" class="btn-success">Speichern</button>
                             <small style="color:#999;">Auflösungsänderung rendert alle PDFs neu.</small>
@@ -1456,6 +1477,11 @@
     }
     function toggleDisplayPower(id) {
         _toggleDrawer('display-power-', 'btn-toggle-power-', '⚡ Strom / CEC', 'openDisplayPower', id);
+    }
+
+    function toggleBurnInInterval(displayId, mode) {
+        var wrap = document.getElementById('burn-in-interval-wrap-' + displayId);
+        if (wrap) wrap.style.opacity = (mode === 'standard') ? '1' : '0.5';
     }
 
     function copyMondayPowerTimes(displayId) {
