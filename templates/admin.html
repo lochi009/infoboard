@@ -795,10 +795,53 @@
         }
 
         /* Rename inline */
-        .original-name { cursor: pointer; color: #667eea; }
-        .original-name:hover { text-decoration: underline; }
+        .media-name-text {
+            color: #1e293b;
+            font-weight: 500;
+        }
+        .rename-trigger-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            margin-left: 5px;
+            padding: 0;
+            background: transparent;
+            color: #94a3b8;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            font-size: 13px;
+            line-height: 1;
+            vertical-align: middle;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s, color 0.15s;
+        }
+        tr:hover .rename-trigger-btn {
+            color: #64748b;
+        }
+        .rename-trigger-btn:hover {
+            background: #eef2ff;
+            border-color: #c7d2fe;
+            color: #3f51b5;
+        }
         .rename-form { display: none; }
-        .rename-form.active { display: flex; gap: 5px; margin-top: 5px; }
+        .rename-form.active {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 6px;
+        }
+        .rename-form input[type="text"] {
+            height: 30px;
+            padding: 0 8px;
+            font-size: 13px;
+        }
+        .rename-form button {
+            height: 30px;
+            padding: 0 10px;
+            font-size: 12px;
+        }
 
         /* Tabs */
         .tab-bar {
@@ -2287,7 +2330,8 @@
                     {% set usage_cnt = media_usage_counts.get(item.id, 0) %}
                     <tr data-media-id="{{ item.id }}">
                         <td>
-                            <span class="original-name" onclick="toggleRename({{ item.id }})">{{ item.original_name }}</span>
+                            <span class="media-name-text">{{ item.original_name }}</span>
+                            <button type="button" class="rename-trigger-btn" onclick="toggleRename({{ item.id }})" title="Umbenennen" aria-label="Umbenennen">✎</button>
                             {% if item.content_type == 'pdf' %}
                             {% set pc = pdf_media_page_counts.get(item.id, 0) %}
                             {% if pc > 1 %}<span class="media-meta-sub">{{ pc }} Seiten</span>{% endif %}
@@ -2298,9 +2342,10 @@
                             {% endif %}
                             <form method="POST" action="{{ url_for('rename_media', media_id=item.id) }}"
                                   class="rename-form" id="rename-{{ item.id }}">
-                                <input type="text" name="new_name" value="{{ item.original_name }}" required>
-                                <button type="submit" class="btn-sm">OK</button>
-                                <button type="button" class="btn-sm btn-danger" onclick="toggleRename({{ item.id }})">✕</button>
+                                <input type="text" name="new_name" value="{{ item.original_name }}" required
+                                       onkeydown="if (event.key === 'Escape') toggleRename({{ item.id }});">
+                                <button type="submit">OK</button>
+                                <button type="button" class="media-act-btn" onclick="toggleRename({{ item.id }})" title="Abbrechen">✕</button>
                             </form>
                         </td>
                         <td>
@@ -2872,7 +2917,16 @@
     })();
 
     function toggleRename(id) {
-        document.getElementById('rename-' + id).classList.toggle('active');
+        var form = document.getElementById('rename-' + id);
+        if (!form) return;
+        var isOpen = form.classList.toggle('active');
+        if (isOpen) {
+            var input = form.querySelector('input[name="new_name"]');
+            if (input) {
+                input.focus();
+                input.select();
+            }
+        }
     }
     function toggleUrlOpts(id) {
         var row = document.getElementById('url-opts-' + id);
