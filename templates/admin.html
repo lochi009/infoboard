@@ -259,6 +259,50 @@
             display: flex; align-items: center; justify-content: center;
             color: #bbb; font-size: 14px;
         }
+        .power-time-fields {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .power-time-fields label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 12px;
+            color: #555;
+            margin: 0;
+            font-weight: 400;
+        }
+        .power-time-fields input[type="time"] {
+            width: 105px;
+            padding: 4px 6px;
+            font-size: 13px;
+        }
+        .cec-status-pill {
+            display: inline-block;
+            font-size: 11px;
+            padding: 2px 7px;
+            border-radius: 10px;
+            background: #e8f5e9;
+            color: #2e7d32;
+            font-weight: 600;
+            margin-left: 4px;
+        }
+        .cec-event-box {
+            margin-top: 10px;
+            padding: 8px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            background: #f8f9fa;
+            border: 1px solid #e1e1e1;
+            color: #555;
+        }
+        .cec-event-box.is-error {
+            background: #fff5f5;
+            border-color: #f5c6cb;
+            color: #842029;
+        }
     </style>
 </head>
 <body>
@@ -324,6 +368,8 @@
             {% for d in displays %}
             {% set permitted_zones = target_zone_perms.get(d.id, []) %}
             {% set sched = display_schedules.get(d.id, {}) %}
+            {% set psched = display_power_schedules.get(d.id, {}) %}
+            {% set cec_event = cec_last_events.get(d.id) %}
             <div class="display-card">
                 <div class="display-card-header">
                     <div>
@@ -331,6 +377,10 @@
                         <div class="display-meta">
                             {{ d.width }}×{{ d.height }} px &nbsp;|&nbsp;
                             <a href="{{ url_for('display_by_slug', slug=d.slug) }}" target="_blank">/display/{{ d.slug }}</a>
+                            {% if is_admin and d.cec_device %}
+                                &nbsp;|&nbsp;
+                                <span class="cec-status-pill" title="HDMI-CEC aktiv">⚡ {{ d.cec_device }}</span>
+                            {% endif %}
                         </div>
                     </div>
                     {% if is_admin %}
@@ -339,6 +389,8 @@
                                 onclick="toggleDisplaySettings({{ d.id }})">⚙ Einstellungen ▾</button>
                         <button type="button" class="btn-sm btn-secondary toggle-schedule-btn" id="btn-toggle-schedule-{{ d.id }}"
                                 onclick="toggleDisplaySchedule({{ d.id }})">📅 Wochenplan ▾</button>
+                        <button type="button" class="btn-sm btn-secondary toggle-power-btn" id="btn-toggle-power-{{ d.id }}"
+                                onclick="toggleDisplayPower({{ d.id }})">⚡ Strom / CEC ▾</button>
                         <form method="POST" action="{{ url_for('regenerate_renders', display_id=d.id) }}"
                               onsubmit="return confirm('Alle PDFs für dieses Display neu rendern?');">
                             <button type="submit" class="btn-sm btn-secondary">PDFs neu rendern</button>
@@ -527,6 +579,95 @@
                             <small style="color:#888;">Nicht freigegebene Zonen und leere Nutzer-Playlists werden automatisch vom Administrator bespielt.</small>
                         </div>
                     </form>
+                </div>
+
+                <!-- CEC Power schedule drawer (hidden by default) -->
+                <div class="display-settings-drawer" id="display-power-{{ d.id }}" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap;">
+                        <h3 style="margin-bottom:0;">Ein-/Ausschaltzeiten (HDMI-CEC) für „{{ d.name }}“</h3>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <small style="color:#777;">Server-Uhrzeit: <strong>{{ server_time_str }}</strong></small>
+                            <button type="button" class="btn-sm btn-secondary" onclick="toggleDisplayPower({{ d.id }})" style="padding: 2px 8px; font-size: 11px;">✕ Schließen</button>
+                        </div>
+                    </div>
+
+                    {% if not cec_available %}
+                    <div class="cec-event-box is-error" style="margin-top:0; margin-bottom:12px;">
+                        Hinweis: <code>cec-ctl</code> (<code>v4l-utils</code>) wurde auf diesem System nicht gefunden. Zeitpläne können gespeichert werden, die CEC-Ausführung erfolgt erst auf einem System mit installierten <code>v4l-utils</code>.
+                    </div>
+                    {% endif %}
+
+                    <form method="POST" action="{{ url_for('update_display_power_schedule_route', display_id=d.id) }}" id="power-form-{{ d.id }}">
+                        <div class="form-row" style="margin-bottom: 14px; align-items: flex-end;">
+                            <div class="form-group" style="max-width: 420px;">
+                                <label>HDMI-Ausgang (Raspberry Pi CEC)</label>
+                                <select name="cec_device">
+                                    <option value="" {% if not d.cec_device %}selected{% endif %}>Deaktiviert (kein CEC)</option>
+                                    {% for opt in cec_device_options %}
+                                        {% set owner = cec_device_owners.get(opt.device) %}
+                                        {% set used_by_other = owner and owner.id != d.id %}
+                                        <option value="{{ opt.device }}"
+                                                {% if d.cec_device == opt.device %}selected{% endif %}
+                                                {% if used_by_other %}disabled{% endif %}>
+                                            {{ opt.label }}{% if used_by_other %} – bereits zugewiesen an „{{ owner.name }}“{% elif opt.device in cec_detected_devices %} (erkannt){% endif %}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div style="margin-bottom: 2px;">
+                                <button type="button" class="btn-sm btn-secondary" onclick="copyMondayPowerTimes({{ d.id }})">
+                                    Mo auf Di–Fr übernehmen
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="schedule-grid">
+                            {% for wd in range(7) %}
+                            {% set day_power = psched.get(wd, {}) %}
+                            <div class="schedule-day-row {{ 'is-today' if wd == today_weekday else '' }}">
+                                <label style="margin-bottom: 6px; font-weight: 600;">
+                                    {{ weekdays[wd] }}{% if wd == today_weekday %} <span style="color:#667eea;font-size:11px;">(Heute)</span>{% endif %}
+                                </label>
+                                <div class="power-time-fields">
+                                    <label>
+                                        <span>Ein:</span>
+                                        <input type="time" name="power_on_{{ wd }}" value="{{ day_power.power_on_time or '' }}">
+                                    </label>
+                                    <label>
+                                        <span>Aus:</span>
+                                        <input type="time" name="power_off_{{ wd }}" value="{{ day_power.power_off_time or '' }}">
+                                    </label>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;">
+                            <button type="submit" class="btn-success">CEC-Zeitplan speichern</button>
+                            <small style="color:#888;">Leere Felder = keine Aktion an diesem Tag. Nach einem ungeplanten Neustart wird das Display innerhalb aktiver Zeiten automatisch wieder eingeschaltet und der HDMI-Eingang aktiviert.</small>
+                        </div>
+                    </form>
+
+                    {% if d.cec_device %}
+                    <hr style="margin:14px 0;border:none;border-top:1px solid #e1e1e1;">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <span style="font-size:13px;font-weight:600;color:#444;">Manueller Test ({{ d.cec_device }}):</span>
+                        <form method="POST" action="{{ url_for('trigger_display_power_action_route', display_id=d.id) }}" style="display:inline;">
+                            <input type="hidden" name="action" value="on">
+                            <button type="submit" class="btn-sm btn-info">▶ Jetzt einschalten</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('trigger_display_power_action_route', display_id=d.id) }}" style="display:inline;">
+                            <input type="hidden" name="action" value="off">
+                            <button type="submit" class="btn-sm btn-secondary">⏹ Jetzt ausschalten</button>
+                        </form>
+                    </div>
+                    {% endif %}
+
+                    {% if cec_event %}
+                    <div class="cec-event-box {{ 'is-error' if not cec_event.ok else '' }}">
+                        <strong>Letzte CEC-Aktion ({{ cec_event.time }}):</strong> {{ cec_event.message }}
+                    </div>
+                    {% endif %}
                 </div>
                 {% endif %}
 
@@ -1235,9 +1376,26 @@
     function toggleDisplaySchedule(id) {
         _toggleDrawer('display-schedule-', 'btn-toggle-schedule-', '📅 Wochenplan', 'openDisplaySchedules', id);
     }
+    function toggleDisplayPower(id) {
+        _toggleDrawer('display-power-', 'btn-toggle-power-', '⚡ Strom / CEC', 'openDisplayPower', id);
+    }
+
+    function copyMondayPowerTimes(displayId) {
+        var form = document.getElementById('power-form-' + displayId);
+        if (!form) return;
+        var monOn = form.querySelector('input[name="power_on_0"]').value;
+        var monOff = form.querySelector('input[name="power_off_0"]').value;
+        for (var wd = 1; wd <= 4; wd++) {
+            var onInput = form.querySelector('input[name="power_on_' + wd + '"]');
+            var offInput = form.querySelector('input[name="power_off_' + wd + '"]');
+            if (onInput) onInput.value = monOn;
+            if (offInput) offInput.value = monOff;
+        }
+    }
 
     _restoreDrawers('display-settings-', 'btn-toggle-settings-', '⚙ Einstellungen', 'openDisplaySettings');
     _restoreDrawers('display-schedule-', 'btn-toggle-schedule-', '📅 Wochenplan', 'openDisplaySchedules');
+    _restoreDrawers('display-power-', 'btn-toggle-power-', '⚡ Strom / CEC', 'openDisplayPower');
 
     // Toggle new display form
     function toggleNewDisplayForm() {
