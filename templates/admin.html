@@ -303,6 +303,57 @@
             border-color: #f5c6cb;
             color: #842029;
         }
+        .display-power-bar {
+            padding: 8px 18px;
+            background: #fafbfc;
+            border-top: 1px solid #eceff4;
+            font-size: 12.5px;
+            color: #555;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .power-state-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+            color: #333;
+        }
+        .power-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            background: #adb5bd;
+        }
+        .power-dot.state-on { background: #28a745; box-shadow: 0 0 0 2px rgba(40, 167, 69, 0.2); }
+        .power-dot.state-standby { background: #6c757d; }
+        .power-dot.state-transition_on,
+        .power-dot.state-transition_off { background: #ffc107; }
+        .power-dot.state-unknown { background: #adb5bd; }
+        .power-sched-item {
+            color: #666;
+        }
+        .power-sched-item strong {
+            color: #333;
+            font-weight: 600;
+        }
+        .power-refresh-btn {
+            margin-left: auto;
+            background: none;
+            border: 1px solid #ddd;
+            color: #666;
+            border-radius: 4px;
+            padding: 2px 7px;
+            font-size: 11px;
+            cursor: pointer;
+        }
+        .power-refresh-btn:hover {
+            background: #eef1f5;
+            color: #333;
+        }
     </style>
 </head>
 <body>
@@ -477,6 +528,30 @@
                         </span>
                     {% endif %}
                 </div>
+
+                {% if d.cec_device %}
+                {% set pstatus = display_power_statuses.get(d.id) %}
+                {% set pnext = display_power_next.get(d.id, {}) %}
+                {% set pstate = pstatus.state if pstatus else 'unknown' %}
+                {% set plabel = pstatus.label if pstatus else 'Wird geprüft…' %}
+                <div class="display-power-bar" data-power-display="{{ d.id }}">
+                    <span class="power-state-badge" title="{{ pstatus.detail if pstatus and pstatus.detail else d.cec_device }}">
+                        <span class="power-dot state-{{ pstate }}" data-power-dot></span>
+                        <span data-power-label>{{ plabel }}</span>
+                    </span>
+                    <span class="power-sched-item">
+                        Einschalten geplant:
+                        <strong data-power-next-on>{{ pnext.next_on or 'nicht geplant' }}</strong>
+                    </span>
+                    <span class="power-sched-item">
+                        Ausschalten geplant:
+                        <strong data-power-next-off>{{ pnext.next_off or 'nicht geplant' }}</strong>
+                    </span>
+                    <button type="button" class="power-refresh-btn" onclick="refreshPowerStatuses(true)" title="Bildschirmstatus jetzt über CEC abfragen">
+                        ↻ Status prüfen
+                    </button>
+                </div>
+                {% endif %}
 
                 {% if is_admin %}
                 <!-- Settings drawer (hidden by default) -->
@@ -1837,6 +1912,41 @@
     // Start polling only if there are any PDF render-status elements on this page
     if (document.querySelector('.render-status')) {
         pollRenderJobs();
+    }
+})();
+</script>
+<script>
+(function() {
+    function applyPowerStatuses(data) {
+        Object.keys(data).forEach(function(did) {
+            var info = data[did];
+            var bar = document.querySelector('.display-power-bar[data-power-display="' + did + '"]');
+            if (!bar) return;
+            var dot = bar.querySelector('[data-power-dot]');
+            var label = bar.querySelector('[data-power-label]');
+            var badge = bar.querySelector('.power-state-badge');
+            var nextOn = bar.querySelector('[data-power-next-on]');
+            var nextOff = bar.querySelector('[data-power-next-off]');
+            if (dot) dot.className = 'power-dot state-' + (info.state || 'unknown');
+            if (label) label.textContent = info.label || 'Status unbekannt';
+            if (badge) badge.title = info.detail || info.cec_device || '';
+            if (nextOn) nextOn.textContent = info.next_on || 'nicht geplant';
+            if (nextOff) nextOff.textContent = info.next_off || 'nicht geplant';
+        });
+    }
+
+    window.refreshPowerStatuses = function(forceRefresh) {
+        var url = '{{ url_for("api_displays_power_status") }}' + (forceRefresh ? '?refresh=1' : '');
+        fetch(url)
+            .then(function(r) { return r.json(); })
+            .then(applyPowerStatuses)
+            .catch(function() { /* ignore transient network errors */ });
+    };
+
+    if (document.querySelector('.display-power-bar')) {
+        // Initial quick poll & periodic refresh every 30s
+        setTimeout(function() { window.refreshPowerStatuses(false); }, 1500);
+        setInterval(function() { window.refreshPowerStatuses(false); }, 30000);
     }
 })();
 </script>
