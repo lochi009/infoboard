@@ -26,7 +26,7 @@ from models import (
     get_all_displays, get_display, get_display_by_slug,
     create_display, update_display, delete_display,
     add_media, get_media, get_all_media, get_all_pdf_media,
-    get_media_count, get_newest_media, update_media_name, delete_media,
+    get_media_count, get_newest_media, update_media_name, set_media_protected, delete_media,
     add_pdf_render, get_pdf_renders, get_pdf_page_count, get_all_pdf_page_counts, delete_pdf_renders,
     delete_pdf_renders_for_display,
     add_pdf_spread_render, get_pdf_spread_renders,
@@ -868,12 +868,26 @@ def logout():
 @app.route('/admin')
 @login_required
 def admin():
-    page = request.args.get('page', 1, type=int)
+    page = max(1, request.args.get('page', 1, type=int))
     per_page = 10
-    offset = (page - 1) * per_page
 
     is_admin = current_user.is_admin
     displays = get_all_displays()
+
+    media_q = request.args.get('media_q', '').strip()
+    media_type = request.args.get('media_type', '').strip()
+    if media_type not in ('pdf', 'image', 'gallery', 'video', 'youtube', 'url'):
+        media_type = ''
+    media_protected = request.args.get('media_protected', '').strip()
+    if media_protected not in ('0', '1'):
+        media_protected = ''
+    protected_flag = True if media_protected == '1' else (False if media_protected == '0' else None)
+
+    valid_sorts = ('name', 'type', 'owner', 'date', 'size') if is_admin else ('name', 'type', 'date', 'size')
+    media_sort = request.args.get('media_sort', 'date').strip()
+    if media_sort not in valid_sorts:
+        media_sort = 'date'
+    media_dir = 'asc' if request.args.get('media_dir', 'desc').strip().lower() == 'asc' else 'desc'
 
     if is_admin:
         users = get_all_users()
@@ -882,19 +896,55 @@ def admin():
         if view_user_id not in users_by_id:
             view_user_id = 0
         target_user_id = view_user_id
-        media_list = get_all_media(limit=per_page, offset=offset)
-        total_media = get_media_count()
+
+        media_owner = request.args.get('media_owner', '').strip()
+        if media_owner == '0':
+            media_filter_user_id = 0
+        elif media_owner.isdigit() and int(media_owner) in users_by_id:
+            media_filter_user_id = int(media_owner)
+        else:
+            media_owner = ''
+            media_filter_user_id = None
+
+        total_media_unfiltered = get_media_count()
+        total_media = get_media_count(
+            user_id=media_filter_user_id, search=media_q,
+            content_type=media_type or None, protected=protected_flag
+        )
+        total_pages = max(1, (total_media + per_page - 1) // per_page) if total_media else 0
+        if total_pages and page > total_pages:
+            page = total_pages
+        offset = (page - 1) * per_page
+        media_list = get_all_media(
+            limit=per_page, offset=offset, user_id=media_filter_user_id,
+            search=media_q, content_type=media_type or None,
+            protected=protected_flag, sort_by=media_sort, sort_dir=media_dir
+        )
         all_media = get_all_media(user_id=target_user_id) if target_user_id > 0 else get_all_media()
     else:
         users = []
         users_by_id = {}
         view_user_id = current_user.db_id
         target_user_id = current_user.db_id
-        media_list = get_all_media(limit=per_page, offset=offset, user_id=current_user.db_id)
-        total_media = get_media_count(user_id=current_user.db_id)
+        media_owner = ''
+
+        total_media_unfiltered = get_media_count(user_id=current_user.db_id)
+        total_media = get_media_count(
+            user_id=current_user.db_id, search=media_q,
+            content_type=media_type or None, protected=protected_flag
+        )
+        total_pages = max(1, (total_media + per_page - 1) // per_page) if total_media else 0
+        if total_pages and page > total_pages:
+            page = total_pages
+        offset = (page - 1) * per_page
+        media_list = get_all_media(
+            limit=per_page, offset=offset, user_id=current_user.db_id,
+            search=media_q, content_type=media_type or None,
+            protected=protected_flag, sort_by=media_sort, sort_dir=media_dir
+        )
         all_media = get_all_media(user_id=current_user.db_id)
 
-    total_pages = (total_media + per_page - 1) // per_page
+    media_filters_active = bool(media_q or media_type or media_owner or media_protected)
 
     # For each display, resolve what's currently showing (Admin fallback)
     display_current = {}
@@ -1032,6 +1082,15 @@ def admin():
         media_list=media_list,
         page=page,
         total_pages=total_pages,
+        total_media=total_media,
+        total_media_unfiltered=total_media_unfiltered,
+        media_q=media_q,
+        media_type=media_type,
+        media_owner=media_owner,
+        media_protected=media_protected,
+        media_sort=media_sort,
+        media_dir=media_dir,
+        media_filters_active=media_filters_active,
         auto_cleanup_enabled=auto_cleanup_enabled,
         auto_cleanup_days=auto_cleanup_days,
         youtube_params=youtube_params,
@@ -1926,6 +1985,72 @@ def api_displays_power_status():
             'events': next_times['events'],
         }
     return jsonify(result)
+
+
+@app.route('/admin/media/<int:media_id>/protect', methods=['POST'])
+@login_required
+def toggle_media_protection(media_id):
+    media = get_media(media_id)
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    if not media or not _can_access_media(media):
+        if is_ajax:
+            return jsonify({'ok': False, 'error': 'Kein Zugriff auf dieses Medium'}), 403
+        flash('Medium nicht gefunden oder kein Zugriff', 'error')
+        return redirect(url_for('admin'))
+
+    new_protected = 0 if media['protected'] else 1
+    set_media_protected(media_id, new_protected)
+
+    if is_ajax:
+        return jsonify({'ok': True, 'protected': bool(new_protected)})
+
+    state_txt = 'vor automatischem Löschen geschützt' if new_protected else 'Löschschutz aufgehoben'
+    flash(f'"{media["original_name"]}": {state_txt}', 'success')
+    return redirect(url_for('admin'))
+
+
+@app.route('/api/media/<int:media_id>/preview')
+@login_required
+def api_media_preview(media_id):
+    media = get_media(media_id)
+    if not media or not _can_access_media(media):
+        return jsonify({'ok': False, 'error': 'Kein Zugriff auf dieses Medium'}), 403
+
+    ct = media['content_type']
+    payload = {
+        'ok': True,
+        'id': media['id'],
+        'original_name': media['original_name'],
+        'content_type': ct,
+        'protected': bool(media['protected']),
+    }
+
+    if ct == 'image':
+        payload['url'] = url_for('serve_upload', filename=media['filename'])
+    elif ct == 'video':
+        payload['url'] = url_for('serve_upload', filename=media['filename'])
+    elif ct == 'pdf':
+        pages = []
+        for d in get_all_displays():
+            renders = get_pdf_renders(media['id'], d['id'])
+            if renders:
+                pages = [
+                    url_for('serve_render', display_id=d['id'], filename=r['render_filename'])
+                    for r in renders
+                ]
+                break
+        payload['pages'] = pages
+        payload['download_url'] = url_for('serve_upload', filename=media['filename']) if media['filename'] else None
+    elif ct == 'gallery':
+        imgs = get_gallery_images(media['id'])
+        payload['pages'] = [url_for('serve_upload', filename=img['filename']) for img in imgs]
+    elif ct == 'youtube':
+        payload['embed_url'] = media['url']
+    elif ct == 'url':
+        payload['proxy_url'] = url_for('proxy', url=media['url'], scale='fit' if media['scale_to_fit'] else None)
+        payload['external_url'] = media['url']
+
+    return jsonify(payload)
 
 
 if __name__ == '__main__':
