@@ -12,10 +12,11 @@ Self-hosted digital signage that runs in any modern browser. No dedicated player
 - **PDF spread view** — side-by-side page pairs (book/magazine layout), configurable per playlist item
 - **Image galleries** — batch upload, sortable, shown as slideshow
 - **Website proxy** — embeds external pages by stripping X-Frame-Options/CSP headers
-- **Admin panel** — upload, rename, delete media; manage playlists; collapsible per-display settings and weekday schedule drawers; layout previews
+- **Admin panel** — upload, rename, preview (lightbox modal), protect against auto-cleanup (`🔒`), filter & sort, and delete media; manage playlists; collapsible per-display settings, weekday schedule, and CEC power drawers; layout previews
 - **Multi-user support** — create additional user accounts (`Benutzer` tab) with isolated media libraries and playlists; users only see and manage their own uploads and permitted zones
 - **Weekday scheduling & zone permissions** — assign weekdays (Monday–Sunday) per display to specific users and grant per-zone checkboxes matching the active layout; unpermitted zones and empty user playlists automatically fall back to the administrator's content
 - **HDMI-CEC display power scheduling** — configure daily power-on and power-off times per display via `v4l-utils` (`cec-ctl`), select the Raspberry Pi HDMI port (`/dev/cec0` / `/dev/cec1`), automatically wake & switch input after unplanned reboots, and monitor live screen status in the overview
+- **Burn-in / image-retention protection** — per-display configurable client-side Pixel-Shift (±5 px every 5 minutes) and periodic fullscreen RGB/white/black Screen-Wash (~6 s every 30–180 minutes), applied live without reloading the kiosk browser
 - **Authentication** — admin account (`config.json`) and database user accounts with bcrypt-hashed passwords
 - **Auto-updating display** — polls for changes every 10 seconds; content, layout changes and new app versions are picked up without a manual refresh
 - **Progress indicator** — per display: progress bar, subtle bar, countdown (default, lowest CPU use) or none
