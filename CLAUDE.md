@@ -89,9 +89,11 @@ python3 app.py  # Reinitializes database via models.init_db()
    - Unpermitted zones and empty user playlists automatically fall back to the Administrator's playlist (`user_id = 0`) or default content (`get_newest_media(user_id=0)`).
 
 4. **Admin UI Design (`templates/admin.html`)**:
-   - Collapsible drawers per display card (`⚙ Einstellungen ▾`, `📅 Wochenplan ▾`) and collapsible creation forms (`+ Neues Display`, `+ Neuer Benutzer`), with open drawer state persisted in `sessionStorage`.
-   - Display preview thumbnails (`240×136 px`) showing layout zones (`Admin` label on unpermitted zones when viewing as a user).
-   - In multi-zone layouts, the fullscreen playlist editor is hidden with an informational banner pointing to the zone playlists below.
+   - Single-open accordion drawers per display card (`⚙ Einstellungen ▾`, `📅 Anzeigeplan ▾`, `⚡ Ein- und Ausschaltzeiten ▾`) with open drawer state persisted in `sessionStorage` (`openDisplayDrawers`), plus collapsible creation forms (`+ Neues Display`, `+ Neuer Benutzer`).
+   - Display card header shows the live CEC power status pill and `↻ Status prüfen` button next to the display name, upcoming power events underneath, labeled metadata (resolution, live URL, HDMI port, burn-in status), a prominent `Heute (<Wochentag>): <User>` badge (clickable to jump to that user's playlists), and a clickable `240×136 px` live preview with zone number badges.
+   - Display settings are organized into two subcards (*Allgemein & Darstellung* with resolution quick-presets, compact color/ambient controls, and burn-in configuration; *Layout & Wartung* with a full-width 7-column visual preset grid and maintenance actions including on-demand `Screen-Wash testen`).
+   - Playlists are rendered as distinct `.zone-panel` cards with mini layout schematics, live item/duration summaries, preview/remove outline buttons, and an integrated add-item footer (fullscreen playlist is hidden in multi-zone layouts).
+   - The `Inhalte` tab features a compact tabbed upload card (`Datei`, `Galerie`, `Website / YouTube`), a media library with `● Aktiv` playlist-usage badges (`get_media_usage_counts()`), inline rename triggered via a pencil button (`✎`), German date & KB/MB formatting, aligned outline actions (`👁`, SVG download, `🔒/🔓`, `Löschen`), and a compact *Automatische Bereinigung* settings subcard.
    - Dedicated `Benutzer` tab (admin-only) to manage user labels, usernames, passwords, per-display zone checkboxes, and weekday assignments.
 
 5. **PDF Rendering**:
@@ -109,6 +111,7 @@ python3 app.py  # Reinitializes database via models.init_db()
 - `zone_playlist_items`: `id`, `zone_id`, `media_id`, `duration`, `position`, `spread_mode`, `user_id`
 - `users`: `id`, `username`, `password_hash`, `display_name`, `role`, `created_at`
 - `display_schedules`: `id`, `display_id`, `weekday` (`0`–`6`), `user_id` (`0` = Admin)
+- `display_power_schedules`: `id`, `display_id`, `weekday` (`0`–`6`), `power_on_time`, `power_off_time`
 - `user_zone_permissions`: `id`, `user_id`, `display_id`, `zone_index`
 - `settings`: global key/value settings (`auto_cleanup_enabled`, `auto_cleanup_days`)
 
@@ -154,7 +157,7 @@ with get_db() as conn:
 - `POST /admin/display/<id>/playlist/*` and `POST /admin/zone/<id>/playlist/*`
 
 **Admin-Only Routes** (`@admin_required`):
-- `POST /admin/display/create`, `.../settings`, `.../delete`, `.../layout`, `.../regenerate`, `.../schedule`, `.../power-schedule`, `.../power-action`
+- `POST /admin/display/create`, `.../settings`, `.../delete`, `.../layout`, `.../regenerate`, `.../schedule`, `.../power-schedule`, `.../power-action`, `.../screen-wash`
 - `POST /admin/users/create`, `.../update`, `.../delete`, `.../access`
 - `POST /admin/settings`, `POST /admin/cleanup`
 
