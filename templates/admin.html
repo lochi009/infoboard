@@ -2087,7 +2087,7 @@
                     {% endfor %}
                 </select>
                 {% if view_user_id > 0 %}
-                <a href="{{ url_for('admin', view_user=0) }}" class="toolbar-switch-btn" title="Zur Standard- &amp; Fallback-Ansicht des Administrators wechseln">🛡 Admin-Standard öffnen</a>
+                <a href="{{ url_for('admin', view_user=0) }}" class="toolbar-switch-btn" title="Zur Standard- &amp; Fallback-Ansicht des Administrators wechseln">🛡 Admin-Playlist bearbeiten</a>
                 {% elif default_today_user_id > 0 and default_today_user_id in users_by_id %}
                 <a href="{{ url_for('admin', view_user=default_today_user_id) }}" class="toolbar-switch-btn" title="Zur heute geplanten Playlist wechseln">📅 Zu Heute ({{ users_by_id[default_today_user_id].display_name }})</a>
                 {% endif %}
