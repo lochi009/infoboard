@@ -742,16 +742,38 @@
             background: #fff9e6;
             border-color: #f3d27a;
         }
-        .today-user-link {
-            color: #334155;
-            font-weight: 700;
-            text-decoration: underline;
-            text-decoration-style: dotted;
-            text-underline-offset: 2px;
+        .today-schedule-pill {
+            margin-left: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 11px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #312e81;
+            background: #eef2ff;
+            border: 1px solid #c7d2fe;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
         }
-        .today-user-link:hover {
-            color: #667eea;
-            text-decoration-style: solid;
+        a.today-schedule-pill:hover {
+            background: #e0e7ff;
+            border-color: #818cf8;
+            box-shadow: 0 1px 4px rgba(102, 126, 234, 0.2);
+        }
+        .today-schedule-pill.is-current-view {
+            background: #fef9c3;
+            border-color: #facc15;
+            color: #713f12;
+        }
+        .today-schedule-pill strong {
+            font-weight: 700;
+        }
+        .today-schedule-pill .today-arrow {
+            font-size: 12px;
+            opacity: 0.75;
         }
         .pz-num {
             position: absolute;
@@ -799,6 +821,8 @@
         }
         .tab-btn:hover { color: #333; background: none; }
         .tab-btn.active { color: #667eea; border-bottom-color: #667eea; }
+        .tab-btn:focus { outline: none; }
+        .tab-btn:focus-visible { outline: 2px solid #667eea; outline-offset: -2px; border-radius: 4px; }
 
         /* Display preview */
         .display-preview {
@@ -869,40 +893,72 @@
             border-color: #f5c6cb;
             color: #842029;
         }
-        .display-power-bar {
-            margin-top: 5px;
-            padding: 0;
-            background: transparent;
-            border: none;
-            font-size: 12.5px;
-            color: #475569;
+        .display-title-row {
             display: flex;
             align-items: center;
-            gap: 5px 8px;
             flex-wrap: wrap;
+            gap: 8px 10px;
+        }
+        .display-power-sched-line {
+            margin-top: 5px;
+            font-size: 12.5px;
+            color: #555;
             line-height: 1.45;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 2px 10px;
         }
         .power-state-badge {
             display: inline-flex;
             align-items: center;
             gap: 6px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px;
             font-weight: 600;
-            color: #222;
+            color: #334155;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+        .power-state-badge.state-on {
+            background: #eaf7ee;
+            border-color: #bfe6ca;
+            color: #1e6b34;
+        }
+        .power-state-badge.state-standby {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+            color: #475569;
+        }
+        .power-state-badge.state-transition_on,
+        .power-state-badge.state-transition_off {
+            background: #fff8e1;
+            border-color: #ffe082;
+            color: #856404;
         }
         .power-dot {
-            width: 9px;
-            height: 9px;
+            width: 8px;
+            height: 8px;
             border-radius: 50%;
             flex-shrink: 0;
             background: #adb5bd;
         }
-        .power-dot.state-on { background: #28a745; box-shadow: 0 0 0 2px rgba(40, 167, 69, 0.2); }
+        .power-dot.state-on { background: #28a745; box-shadow: 0 0 0 2px rgba(40, 167, 69, 0.22); }
         .power-dot.state-standby { background: #6c757d; }
         .power-dot.state-transition_on,
         .power-dot.state-transition_off { background: #ffc107; }
         .power-dot.state-unknown { background: #adb5bd; }
         .power-sched-item {
             color: #555;
+        }
+        .power-sched-item + .power-sched-item::before {
+            content: '·';
+            margin-right: 10px;
+            color: #cbd5e1;
+            font-weight: 700;
         }
         .power-sched-item strong {
             color: #222;
@@ -912,18 +968,121 @@
             background: #fff;
             border: 1px solid #d5dce6;
             color: #64748b;
-            border-radius: 4px;
-            padding: 2px 7px;
-            font-size: 11px;
+            border-radius: 5px;
+            padding: 3px 9px;
+            font-size: 11.5px;
             font-weight: 500;
             cursor: pointer;
+            line-height: 1.2;
+            white-space: nowrap;
         }
         .power-refresh-btn:hover {
             background: #eef1f5;
+            border-color: #b6c2d6;
             color: #222;
         }
 
-        /* Media library filter, sort, protection & preview */
+        /* Compact tabbed upload card */
+        .upload-card {
+            background: #fff;
+            border: 1px solid #dde3ec;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+        .upload-tab-bar {
+            display: flex;
+            gap: 4px;
+            padding: 8px 12px 0;
+            background: #f8f9fb;
+            border-bottom: 1px solid #e5e9f0;
+        }
+        .upload-tab-btn {
+            padding: 7px 14px;
+            background: transparent;
+            color: #64748b;
+            border: 1px solid transparent;
+            border-bottom: none;
+            border-radius: 6px 6px 0 0;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: -1px;
+            transition: color 0.15s, background 0.15s, border-color 0.15s;
+        }
+        .upload-tab-btn:hover {
+            color: #334155;
+            background: #eef2f7;
+        }
+        .upload-tab-btn.active {
+            background: #fff;
+            color: #3f51b5;
+            border-color: #e5e9f0;
+            border-bottom-color: #fff;
+        }
+        .upload-tab-btn:focus { outline: none; }
+        .upload-tab-btn:focus-visible { outline: 2px solid #667eea; outline-offset: -2px; }
+        .upload-card-body {
+            padding: 14px 16px;
+        }
+        .upload-card-body .form-row {
+            align-items: flex-end;
+        }
+        .upload-card-body input[type="text"],
+        .upload-card-body input[type="url"],
+        .upload-card-body button[type="submit"] {
+            height: 38px;
+        }
+        .upload-card-body input[type="file"] {
+            height: 38px;
+            padding: 4px 8px;
+            background: #fff;
+            border: 1px solid #d5dce6;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #475569;
+        }
+        .upload-card-body input[type="file"]::file-selector-button {
+            padding: 5px 12px;
+            margin-right: 10px;
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+        .upload-card-body input[type="file"]::file-selector-button:hover {
+            background: #e2e8f0;
+            border-color: #94a3b8;
+        }
+        .upload-hint {
+            display: block;
+            margin-top: 6px;
+            font-size: 12px;
+            color: #8a94a6;
+        }
+
+        /* Media library header, filter, sort, usage & actions */
+        .media-header-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .media-header-row h2 {
+            margin-bottom: 0;
+        }
+        .media-filter-count {
+            font-size: 12.5px;
+            color: #64748b;
+            font-weight: 500;
+            white-space: nowrap;
+        }
         .media-filter-bar {
             display: flex;
             flex-wrap: wrap;
@@ -931,26 +1090,51 @@
             gap: 8px;
             margin-bottom: 14px;
             padding: 10px 12px;
-            background: #f8f9fa;
-            border: 1px solid #e5e7eb;
-            border-radius: 6px;
+            background: #f8f9fb;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
         }
         .media-filter-bar input[type="search"] {
-            flex: 1 1 180px;
-            min-width: 150px;
-            padding: 6px 10px;
+            flex: 1 1 200px;
+            min-width: 160px;
+            height: 34px;
+            padding: 0 10px;
             font-size: 13px;
+            color: #334155;
+            background: #fff;
+            border: 1px solid #d5dce6;
+            border-radius: 6px;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .media-filter-bar input[type="search"]:focus,
+        .media-filter-bar select:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.16);
         }
         .media-filter-bar select {
             width: auto;
-            padding: 6px 8px;
+            height: 34px;
+            padding: 0 10px;
             font-size: 13px;
+            color: #334155;
+            background: #fff;
+            border: 1px solid #d5dce6;
+            border-radius: 6px;
         }
-        .media-filter-count {
-            margin-left: auto;
-            font-size: 12px;
-            color: #666;
-            white-space: nowrap;
+        .media-filter-bar .btn-filter-submit {
+            height: 34px;
+            padding: 0 14px;
+            font-size: 13px;
+            border-radius: 6px;
+        }
+        .media-filter-bar .btn-filter-reset {
+            height: 34px;
+            padding: 0 12px;
+            font-size: 12.5px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
         }
         th a.sort-link {
             color: inherit;
@@ -968,22 +1152,97 @@
             font-size: 10px;
             opacity: 0.7;
         }
-        .btn-protect {
-            background: #eef0f4;
-            color: #555;
-            border: 1px solid #d5d9e2;
+        .media-table th.col-actions,
+        .media-table td.col-actions {
+            text-align: right;
+            white-space: nowrap;
         }
-        .btn-protect:hover {
-            background: #e2e6ee;
-            color: #222;
+        .media-table .media-meta-sub {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-left: 6px;
+            white-space: nowrap;
         }
-        .btn-protect.is-protected {
-            background: #fff3cd;
-            color: #856404;
-            border-color: #ffe08a;
+        .media-usage-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-left: 6px;
+            padding: 1px 7px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #15803d;
+            background: #dcfce7;
+            border: 1px solid #bbf7d0;
+            border-radius: 10px;
+            white-space: nowrap;
+            vertical-align: middle;
         }
-        .btn-protect.is-protected:hover {
-            background: #ffe8a1;
+        .media-actions {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 5px;
+            flex-wrap: nowrap;
+        }
+        .media-actions form {
+            display: inline-flex;
+            margin: 0;
+        }
+        .media-act-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 30px;
+            min-width: 30px;
+            padding: 0 7px;
+            background: #fff;
+            color: #475569;
+            border: 1px solid #d5dce6;
+            border-radius: 5px;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s, color 0.15s;
+        }
+        .media-act-btn:hover {
+            background: #eef2ff;
+            border-color: #a5b4fc;
+            color: #3f51b5;
+        }
+        .media-act-btn.is-text {
+            padding: 0 10px;
+            font-size: 12px;
+        }
+        .media-act-btn.is-protect {
+            color: #94a3b8;
+        }
+        .media-act-btn.is-protect:hover {
+            background: #fefce8;
+            border-color: #facc15;
+            color: #854d0e;
+        }
+        .media-act-btn.is-protect.is-protected {
+            background: #fef9c3;
+            color: #854d0e;
+            border-color: #eab308;
+        }
+        .media-act-btn.is-protect.is-protected:hover {
+            background: #fef08a;
+            border-color: #ca8a04;
+        }
+        .media-act-btn.is-danger {
+            color: #dc3545;
+            border-color: #f1c0c5;
+            padding: 0 10px;
+            font-size: 12px;
+        }
+        .media-act-btn.is-danger:hover {
+            background: #dc3545;
+            border-color: #dc3545;
+            color: #fff;
         }
         .media-cleanup-notice {
             margin-top: 14px;
@@ -999,6 +1258,46 @@
             background: #f8f9fa;
             border-color: #e1e4e8;
             color: #666;
+        }
+
+        /* Global settings card */
+        .global-settings-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            gap: 12px;
+        }
+        .global-settings-row .form-group {
+            flex: 0 1 260px;
+            min-width: 200px;
+        }
+        .global-settings-row .form-group-days {
+            flex: 0 0 170px;
+            min-width: 150px;
+        }
+        .global-settings-row label {
+            white-space: nowrap;
+        }
+        .global-settings-row select,
+        .global-settings-row input[type="number"],
+        .global-settings-row button[type="submit"] {
+            height: 38px;
+        }
+        .global-settings-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #eef1f5;
+        }
+        .global-settings-hint {
+            font-size: 12.5px;
+            color: #64748b;
+            line-height: 1.45;
+            flex: 1 1 300px;
         }
 
         /* Preview lightbox modal */
@@ -1161,31 +1460,33 @@
             <div class="display-card">
                 <div class="display-card-header">
                     <div class="display-header-main">
-                        <div>
-                            <div class="display-name">{{ d.name }}</div>
-                            {% if d.cec_device %}
-                            {% set pstatus = display_power_statuses.get(d.id) %}
-                            {% set pnext = display_power_next.get(d.id, {}) %}
-                            {% set pevents = pnext.get('events', []) %}
-                            {% set pstate = pstatus.state if pstatus else 'unknown' %}
-                            {% set plabel = pstatus.label if pstatus else 'Wird geprüft…' %}
-                            <div class="display-power-bar" data-power-display="{{ d.id }}">
-                                <span class="power-state-badge" title="{{ pstatus.detail if pstatus and pstatus.detail else d.cec_device }}">
+                        <div {% if d.cec_device %}data-power-display="{{ d.id }}"{% endif %}>
+                            <div class="display-title-row">
+                                <div class="display-name">{{ d.name }}</div>
+                                {% if d.cec_device %}
+                                {% set pstatus = display_power_statuses.get(d.id) %}
+                                {% set pnext = display_power_next.get(d.id, {}) %}
+                                {% set pevents = pnext.get('events', []) %}
+                                {% set pstate = pstatus.state if pstatus else 'unknown' %}
+                                {% set plabel = pstatus.label if pstatus else 'Wird geprüft…' %}
+                                <span class="power-state-badge state-{{ pstate }}" title="{{ pstatus.detail if pstatus and pstatus.detail else d.cec_device }}">
                                     <span class="power-dot state-{{ pstate }}" data-power-dot></span>
                                     <span data-power-label>{{ plabel }}</span>
-                                </span>
-                                <span class="power-sched-list" data-power-events>
-                                    {% if pevents %}
-                                        {% for ev in pevents %}
-                                        <span class="power-sched-item"> · {{ ev.prefix }} <strong>{{ ev.formatted }}</strong></span>
-                                        {% endfor %}
-                                    {% else %}
-                                        <span class="power-sched-item"> · keine Schaltzeiten geplant</span>
-                                    {% endif %}
                                 </span>
                                 <button type="button" class="power-refresh-btn" onclick="refreshPowerStatuses(true)" title="Bildschirmstatus jetzt über CEC abfragen">
                                     ↻ Status prüfen
                                 </button>
+                                {% endif %}
+                            </div>
+                            {% if d.cec_device %}
+                            <div class="display-power-sched-line" data-power-events>
+                                {% if pevents %}
+                                    {% for ev in pevents %}
+                                    <span class="power-sched-item">{{ ev.prefix }} <strong>{{ ev.formatted }}</strong></span>
+                                    {% endfor %}
+                                {% else %}
+                                    <span class="power-sched-item">Keine Schaltzeiten geplant</span>
+                                {% endif %}
                             </div>
                             {% endif %}
                             <div class="display-meta">
@@ -1289,14 +1590,18 @@
                         {% endif %}
                         {% set today_uid = sched.get(today_weekday, 0) %}
                         {% set today_label = users_by_id[today_uid].display_name if today_uid in users_by_id else 'Administrator (Standard)' %}
-                        <span style="margin-left: auto; font-size: 12px; color: #555;">
-                            Heute ({{ weekdays[today_weekday] }}):
-                            {% if today_uid != view_user_id %}
-                                <a href="{{ url_for('admin', view_user=today_uid) }}" class="today-user-link" title="Klicken, um die Playlists von „{{ today_label }}“ zu bearbeiten">{{ today_label }}</a>
-                            {% else %}
+                        {% if today_uid != view_user_id %}
+                            <a href="{{ url_for('admin', view_user=today_uid) }}" class="today-schedule-pill" title="Klicken, um die Playlists von „{{ today_label }}“ zu bearbeiten">
+                                <span>📅 Heute ({{ weekdays[today_weekday] }}):</span>
                                 <strong>{{ today_label }}</strong>
-                            {% endif %}
-                        </span>
+                                <span class="today-arrow">→</span>
+                            </a>
+                        {% else %}
+                            <span class="today-schedule-pill is-current-view" title="Aktuell angezeigte Playlist-Ansicht">
+                                <span>📅 Heute ({{ weekdays[today_weekday] }}):</span>
+                                <strong>{{ today_label }}</strong>
+                            </span>
+                        {% endif %}
                     {% else %}
                         {% set my_days = user_display_weekdays.get(d.id, []) %}
                         <span class="status-dot {{ 'mode-playlist' if my_days else '' }}"></span>
@@ -1829,58 +2134,64 @@
     </div>{# end tab-displays #}
 
     <div id="tab-content" style="display:none">
-    <!-- ===== UPLOAD ===== -->
-    <div class="section">
-        <h2>Inhalt hochladen</h2>
-        <div class="form-bg">
-            <div class="form-bg-heading">Dateien</div>
-            <form method="POST" action="{{ url_for('upload_file') }}" enctype="multipart/form-data">
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Datei (PDF, Bild JPG/PNG/GIF/WebP, Video MP4/WebM/MOV)</label>
-                        <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.mp4,.webm,.mov" required>
-                    </div>
-                    <div>
-                        <label>&nbsp;</label>
-                        <button type="submit">Hochladen</button>
-                    </div>
+    <!-- ===== UPLOAD (COMPACT TABBED CARD) ===== -->
+    <div class="section" style="margin-bottom: 26px;">
+        <h2 style="margin-bottom: 12px;">Inhalt hinzufügen</h2>
+        <div class="upload-card">
+            <div class="upload-tab-bar" role="tablist">
+                <button type="button" class="upload-tab-btn active" data-upload-tab="file" onclick="switchUploadTab('file', this)">Datei hochladen</button>
+                <button type="button" class="upload-tab-btn" data-upload-tab="gallery" onclick="switchUploadTab('gallery', this)">Galerie erstellen</button>
+                <button type="button" class="upload-tab-btn" data-upload-tab="website" onclick="switchUploadTab('website', this)">Website / YouTube</button>
+            </div>
+            <div class="upload-card-body">
+                <div class="upload-pane" id="upload-pane-file">
+                    <form method="POST" action="{{ url_for('upload_file') }}" enctype="multipart/form-data">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Datei (PDF, Bild JPG/PNG/GIF/WebP, Video MP4/WebM/MOV)</label>
+                                <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.mp4,.webm,.mov" required>
+                            </div>
+                            <div>
+                                <label>&nbsp;</label>
+                                <button type="submit">Hochladen</button>
+                            </div>
+                        </div>
+                    </form>
                 </div>
-            </form>
-        </div>
-        <div class="form-bg">
-            <div class="form-bg-heading">Galerien</div>
-            <form method="POST" action="{{ url_for('gallery_create') }}">
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Name der Galerie</label>
-                        <input type="text" name="name" placeholder="z.B. Produktbilder" required>
-                    </div>
-                    <div>
-                        <label>&nbsp;</label>
-                        <button type="submit">Galerie erstellen</button>
-                    </div>
+                <div class="upload-pane" id="upload-pane-gallery" style="display:none;">
+                    <form method="POST" action="{{ url_for('gallery_create') }}">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Name der Galerie</label>
+                                <input type="text" name="name" placeholder="z.B. Produktbilder" required>
+                            </div>
+                            <div>
+                                <label>&nbsp;</label>
+                                <button type="submit">Galerie erstellen</button>
+                            </div>
+                        </div>
+                        <span class="upload-hint">Bilder werden nach dem Erstellen direkt über „Bilder“ in der Medienbibliothek hochgeladen.</span>
+                    </form>
                 </div>
-                <small style="color:#999;">Bilder werden nach dem Erstellen über den Bibliothek-Eintrag hochgeladen.</small>
-            </form>
-        </div>
-        <div class="form-bg">
-            <div class="form-bg-heading">Websites</div>
-            <form method="POST" action="{{ url_for('add_url') }}">
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Name</label>
-                        <input type="text" name="name" placeholder="z.B. Firmen-Website" required>
-                    </div>
-                    <div class="form-group" style="flex:2;">
-                        <label>URL oder YouTube-Link</label>
-                        <input type="url" name="url" placeholder="https://..." required>
-                    </div>
-                    <div>
-                        <label>&nbsp;</label>
-                        <button type="submit">Hinzufügen</button>
-                    </div>
+                <div class="upload-pane" id="upload-pane-website" style="display:none;">
+                    <form method="POST" action="{{ url_for('add_url') }}">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Name</label>
+                                <input type="text" name="name" placeholder="z.B. Firmen-Website" required>
+                            </div>
+                            <div class="form-group" style="flex:2;">
+                                <label>URL oder YouTube-Link</label>
+                                <input type="url" name="url" placeholder="https://..." required>
+                            </div>
+                            <div>
+                                <label>&nbsp;</label>
+                                <button type="submit">Hinzufügen</button>
+                            </div>
+                        </div>
+                    </form>
                 </div>
-            </form>
+            </div>
         </div>
     </div>
 
@@ -1910,7 +2221,16 @@
     {%- endmacro %}
 
     <div class="section">
-        <h2>{{ 'Medienbibliothek' if is_admin else 'Meine Medienbibliothek' }}</h2>
+        <div class="media-header-row">
+            <h2>{{ 'Medienbibliothek' if is_admin else 'Meine Medienbibliothek' }}</h2>
+            <span class="media-filter-count">
+                {% if media_filters_active %}
+                    {{ total_media }} von {{ total_media_unfiltered }} Einträgen
+                {% else %}
+                    {{ total_media }} {{ 'Eintrag' if total_media == 1 else 'Einträge' }}
+                {% endif %}
+            </span>
+        </div>
 
         <form method="GET" action="{{ url_for('admin') }}" class="media-filter-bar" id="media-filter-form">
             {% if is_admin and view_user_id %}
@@ -1943,22 +2263,15 @@
                 <option value="1" {% if media_protected == '1' %}selected{% endif %}>🔒 Geschützt</option>
                 <option value="0" {% if media_protected == '0' %}selected{% endif %}>🔓 Ungeschützt</option>
             </select>
-            <button type="submit" class="btn-sm">Filtern</button>
+            <button type="submit" class="btn-filter-submit">Filtern</button>
             {% if media_filters_active %}
             <a href="{{ url_for('admin', view_user=view_user_id if (is_admin and view_user_id) else None, media_sort=media_sort if media_sort != 'date' else None, media_dir=media_dir if media_dir != 'desc' else None) }}"
-               class="btn btn-sm btn-secondary">Zurücksetzen</a>
+               class="btn-outline btn-filter-reset">Zurücksetzen</a>
             {% endif %}
-            <span class="media-filter-count">
-                {% if media_filters_active %}
-                    {{ total_media }} von {{ total_media_unfiltered }} Einträgen
-                {% else %}
-                    {{ total_media }} {{ 'Eintrag' if total_media == 1 else 'Einträge' }}
-                {% endif %}
-            </span>
         </form>
 
         {% if media_list %}
-            <table>
+            <table class="media-table">
                 <thead>
                     <tr>
                         {{ sort_th('name', 'Name') }}
@@ -1966,18 +2279,22 @@
                         {% if is_admin %}{{ sort_th('owner', 'Besitzer') }}{% endif %}
                         {{ sort_th('date', 'Datum') }}
                         {{ sort_th('size', 'Größe') }}
-                        <th>Aktionen</th>
+                        <th class="col-actions">Aktionen</th>
                     </tr>
                 </thead>
                 <tbody>
                 {% for item in media_list %}
+                    {% set usage_cnt = media_usage_counts.get(item.id, 0) %}
                     <tr data-media-id="{{ item.id }}">
                         <td>
                             <span class="original-name" onclick="toggleRename({{ item.id }})">{{ item.original_name }}</span>
                             {% if item.content_type == 'pdf' %}
                             {% set pc = pdf_media_page_counts.get(item.id, 0) %}
-                            {% if pc > 1 %}<span style="font-size:11px;color:#aaa;margin-left:6px;">{{ pc }} Seiten</span>{% endif %}
+                            {% if pc > 1 %}<span class="media-meta-sub">{{ pc }} Seiten</span>{% endif %}
                             <span class="render-status" data-media-id="{{ item.id }}" style="display:none;font-size:11px;color:#888;margin-left:6px;">⏳ wird gerendert…</span>
+                            {% endif %}
+                            {% if usage_cnt > 0 %}
+                            <span class="media-usage-pill" title="Wird aktuell in {{ usage_cnt }} {{ 'Playlist-Eintrag' if usage_cnt == 1 else 'Playlist-Einträgen' }} verwendet und nie automatisch gelöscht">● {{ 'Aktiv' if usage_cnt == 1 else (usage_cnt ~ '× aktiv') }}</span>
                             {% endif %}
                             <form method="POST" action="{{ url_for('rename_media', media_id=item.id) }}"
                                   class="rename-form" id="rename-{{ item.id }}">
@@ -1996,49 +2313,59 @@
                             <span class="badge" style="background:{{ '#667eea' if item.user_id == 0 else '#6c757d' }};">{{ item.owner_name }}</span>
                         </td>
                         {% endif %}
-                        <td style="white-space:nowrap;">{{ item.upload_date[:10] }}</td>
                         <td style="white-space:nowrap;">
-                            {% if item.file_size > 0 %}
-                                {{ "%.1f"|format(item.file_size / 1024 / 1024) }} MB
+                            {% if item.upload_date and item.upload_date|length >= 10 %}
+                                {{ item.upload_date[8:10] }}.{{ item.upload_date[5:7] }}.{{ item.upload_date[:4] }}
+                            {% else %}
+                                {{ item.upload_date }}
+                            {% endif %}
+                        </td>
+                        <td style="white-space:nowrap;">
+                            {% if item.file_size >= 1048576 %}
+                                {{ "%.1f"|format(item.file_size / 1048576) }} MB
+                            {% elif item.file_size >= 1024 %}
+                                {{ (item.file_size / 1024)|round|int }} KB
+                            {% elif item.file_size > 0 %}
+                                {{ item.file_size }} B
                             {% else %}
                                 —
                             {% endif %}
                         </td>
-                        <td>
-                            <div class="actions">
-                                <button type="button" class="btn-sm btn-secondary"
+                        <td class="col-actions">
+                            <div class="media-actions">
+                                {% if item.content_type == 'url' %}
+                                    <button type="button" class="media-act-btn is-text"
+                                            onclick="toggleUrlOpts({{ item.id }})">Optionen</button>
+                                {% endif %}
+                                {% if item.content_type == 'youtube' %}
+                                    <button type="button" class="media-act-btn is-text"
+                                            onclick="toggleYtOpts({{ item.id }})">Optionen</button>
+                                {% endif %}
+                                {% if item.content_type == 'gallery' %}
+                                    {% set img_c = gallery_image_counts.get(item.id, 0) %}
+                                    <button type="button" class="media-act-btn is-text"
+                                            onclick="toggleGalleryEditor({{ item.id }})">Bilder ({{ img_c }})</button>
+                                {% endif %}
+                                {% if item.filename %}
+                                    <a href="{{ url_for('serve_upload', filename=item.filename) }}"
+                                       download="{{ item.original_name }}"
+                                       class="media-act-btn"
+                                       title="Herunterladen">↓</a>
+                                {% endif %}
+                                <button type="button" class="media-act-btn"
                                         onclick="openMediaPreview({{ item.id }})"
                                         title="Vorschau anzeigen">👁</button>
                                 <button type="button"
-                                        class="btn-sm btn-protect {{ 'is-protected' if item.protected else '' }}"
+                                        class="media-act-btn is-protect {{ 'is-protected' if item.protected else '' }}"
                                         data-protect-btn="{{ item.id }}"
                                         data-protected="{{ 1 if item.protected else 0 }}"
                                         onclick="toggleMediaProtect(this, {{ item.id }})"
                                         title="{{ 'Vor automatischem Löschen geschützt – klicken zum Aufheben' if item.protected else 'Vor automatischem Löschen schützen' }}">
                                     {{ '🔒' if item.protected else '🔓' }}
                                 </button>
-                                {% if item.filename %}
-                                    <a href="{{ url_for('serve_upload', filename=item.filename) }}"
-                                       download="{{ item.original_name }}"
-                                       class="btn btn-sm btn-info"
-                                       title="Herunterladen">↓</a>
-                                {% endif %}
-                                {% if item.content_type == 'url' %}
-                                    <button type="button" class="btn-sm btn-secondary"
-                                            onclick="toggleUrlOpts({{ item.id }})">Optionen</button>
-                                {% endif %}
-                                {% if item.content_type == 'youtube' %}
-                                    <button type="button" class="btn-sm btn-secondary"
-                                            onclick="toggleYtOpts({{ item.id }})">Optionen</button>
-                                {% endif %}
-                                {% if item.content_type == 'gallery' %}
-                                    {% set img_c = gallery_image_counts.get(item.id, 0) %}
-                                    <button type="button" class="btn-sm btn-info"
-                                            onclick="toggleGalleryEditor({{ item.id }})">Bilder ({{ img_c }})</button>
-                                {% endif %}
                                 <form method="POST" action="{{ url_for('delete_media_item', media_id=item.id) }}"
                                       onsubmit="return confirmMediaDelete({{ item.id }}, {{ item.original_name | tojson }});">
-                                    <button type="submit" class="btn-sm btn-danger">Löschen</button>
+                                    <button type="submit" class="media-act-btn is-danger">Löschen</button>
                                 </form>
                             </div>
                         </td>
@@ -2156,16 +2483,18 @@
             <p style="color:#999;">{{ 'Keine Inhalte passen zu den gewählten Filtern.' if media_filters_active else 'Noch keine Inhalte vorhanden.' }}</p>
         {% endif %}
 
-        {% if auto_cleanup_enabled == 'true' %}
-        <div class="media-cleanup-notice">
-            <strong>ℹ️ Automatische Bereinigung aktiv:</strong>
-            Ungeschützte Inhalte, die in keiner Playlist verwendet werden, werden nach <strong>{{ auto_cleanup_days }} {{ 'Tag' if auto_cleanup_days == 1 else 'Tagen' }}</strong> automatisch gelöscht.
-            Klicken Sie auf <strong>🔓 / 🔒</strong>, um wichtige Inhalte vor dem automatischen Löschen zu schützen.
-        </div>
-        {% else %}
-        <div class="media-cleanup-notice is-disabled">
-            <strong>ℹ️ Automatische Bereinigung:</strong> Derzeit deaktiviert. Inhalte können dennoch über <strong>🔓 / 🔒</strong> als geschützt markiert werden.
-        </div>
+        {% if not is_admin %}
+            {% if auto_cleanup_enabled == 'true' %}
+            <div class="media-cleanup-notice">
+                <strong>ℹ️ Automatische Bereinigung aktiv:</strong>
+                Ungeschützte Inhalte, die in keiner Playlist verwendet werden, werden nach <strong>{{ auto_cleanup_days }} {{ 'Tag' if auto_cleanup_days == 1 else 'Tagen' }}</strong> automatisch gelöscht.
+                Klicken Sie auf <strong>🔓 / 🔒</strong>, um wichtige Inhalte vor dem automatischen Löschen zu schützen.
+            </div>
+            {% else %}
+            <div class="media-cleanup-notice is-disabled">
+                <strong>ℹ️ Automatische Bereinigung:</strong> Derzeit deaktiviert. Inhalte können dennoch über <strong>🔓 / 🔒</strong> als geschützt markiert werden.
+            </div>
+            {% endif %}
         {% endif %}
     </div>
 
@@ -2173,9 +2502,10 @@
     <!-- ===== GLOBAL SETTINGS ===== -->
     <div class="section">
         <h2>Globale Einstellungen</h2>
-        <div class="form-bg">
+        <div class="settings-subcard">
+            <div class="settings-subcard-title">Automatische Bereinigung</div>
             <form method="POST" action="{{ url_for('update_global_settings') }}">
-                <div class="form-row">
+                <div class="global-settings-row">
                     <div class="form-group">
                         <label>Automatisches Löschen alter Dateien</label>
                         <select name="auto_cleanup_enabled" required>
@@ -2183,24 +2513,29 @@
                             <option value="false" {% if auto_cleanup_enabled == 'false' %}selected{% endif %}>Deaktiviert</option>
                         </select>
                     </div>
-                    <div class="form-group form-group-sm">
+                    <div class="form-group form-group-days">
                         <label>Aufbewahrung (Tage)</label>
                         <input type="number" name="auto_cleanup_days" value="{{ auto_cleanup_days }}" min="1" max="3650" required>
                     </div>
                     <div>
                         <label>&nbsp;</label>
-                        <button type="submit">Speichern</button>
+                        <button type="submit" class="btn-success">Speichern</button>
                     </div>
                 </div>
             </form>
-            <div style="margin-top:12px;padding-top:12px;border-top:1px solid #ddd;">
+            <div class="global-settings-footer">
+                <div class="global-settings-hint">
+                    {% if auto_cleanup_enabled == 'true' %}
+                        Ungeschützte, ungenutzte Inhalte älter als <strong>{{ auto_cleanup_days }} {{ 'Tag' if auto_cleanup_days == 1 else 'Tagen' }}</strong> werden automatisch gelöscht.
+                        Inhalte mit <strong>● Aktiv</strong> oder <strong>🔒</strong> bleiben dauerhaft erhalten.
+                    {% else %}
+                        Die automatische Bereinigung ist derzeit deaktiviert. Inhalte können dennoch über <strong>🔒</strong> geschützt werden.
+                    {% endif %}
+                </div>
                 <form method="POST" action="{{ url_for('manual_cleanup') }}"
-                      onsubmit="return confirm('Dateien älter als {{ auto_cleanup_days }} Tage löschen (aktive Inhalte bleiben erhalten)?');">
-                    <button type="submit" class="btn-info btn-sm">Jetzt aufräumen</button>
+                      onsubmit="return confirm('Ungeschützte, ungenutzte Dateien älter als {{ auto_cleanup_days }} Tage jetzt löschen?');">
+                    <button type="submit" class="btn-outline">Jetzt aufräumen</button>
                 </form>
-                <p style="margin-top:6px;font-size:12px;color:#999;">
-                    Aktive Inhalte werden nie automatisch gelöscht.
-                </p>
             </div>
         </div>
     </div>
@@ -2517,6 +2852,24 @@
             if (btn) btn.textContent = '+ Neuer Benutzer';
         }
     }
+
+    function switchUploadTab(mode, btn) {
+        document.querySelectorAll('.upload-pane').forEach(function(p) { p.style.display = 'none'; });
+        document.querySelectorAll('.upload-tab-btn').forEach(function(b) { b.classList.remove('active'); });
+        var pane = document.getElementById('upload-pane-' + mode);
+        if (pane) pane.style.display = '';
+        if (btn) btn.classList.add('active');
+        try { sessionStorage.setItem('infoboard_upload_tab', mode); } catch (e) {}
+    }
+    (function() {
+        try {
+            var saved = sessionStorage.getItem('infoboard_upload_tab');
+            if (saved && saved !== 'file') {
+                var btn = document.querySelector('.upload-tab-btn[data-upload-tab="' + saved + '"]');
+                if (btn) switchUploadTab(saved, btn);
+            }
+        } catch (e) {}
+    })();
 
     function toggleRename(id) {
         document.getElementById('rename-' + id).classList.toggle('active');
@@ -2997,23 +3350,27 @@
     function applyPowerStatuses(data) {
         Object.keys(data).forEach(function(did) {
             var info = data[did];
-            var bar = document.querySelector('.display-power-bar[data-power-display="' + did + '"]');
+            var bar = document.querySelector('[data-power-display="' + did + '"]');
             if (!bar) return;
+            var state = info.state || 'unknown';
             var dot = bar.querySelector('[data-power-dot]');
             var label = bar.querySelector('[data-power-label]');
             var badge = bar.querySelector('.power-state-badge');
             var eventsEl = bar.querySelector('[data-power-events]');
-            if (dot) dot.className = 'power-dot state-' + (info.state || 'unknown');
+            if (dot) dot.className = 'power-dot state-' + state;
             if (label) label.textContent = info.label || 'Status unbekannt';
-            if (badge) badge.title = info.detail || info.cec_device || '';
+            if (badge) {
+                badge.className = 'power-state-badge state-' + state;
+                badge.title = info.detail || info.cec_device || '';
+            }
             if (eventsEl) {
                 var events = info.events || [];
                 if (events.length > 0) {
                     eventsEl.innerHTML = events.map(function(ev) {
-                        return '<span class="power-sched-item"> · ' + escHtml(ev.prefix) + ' <strong>' + escHtml(ev.formatted) + '</strong></span>';
+                        return '<span class="power-sched-item">' + escHtml(ev.prefix) + ' <strong>' + escHtml(ev.formatted) + '</strong></span>';
                     }).join('');
                 } else {
-                    eventsEl.innerHTML = '<span class="power-sched-item"> · keine Schaltzeiten geplant</span>';
+                    eventsEl.innerHTML = '<span class="power-sched-item">Keine Schaltzeiten geplant</span>';
                 }
             }
         });
@@ -3027,7 +3384,7 @@
             .catch(function() { /* ignore transient network errors */ });
     };
 
-    if (document.querySelector('.display-power-bar')) {
+    if (document.querySelector('[data-power-display]')) {
         // Initial quick poll & periodic refresh every 30s
         setTimeout(function() { window.refreshPowerStatuses(false); }, 1500);
         setInterval(function() { window.refreshPowerStatuses(false); }, 30000);
