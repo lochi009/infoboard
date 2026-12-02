@@ -1,5 +1,6 @@
 import os
 import re
+import sqlite3
 import uuid
 import math
 import glob as glob_module
@@ -47,7 +48,21 @@ from models import (
     get_display_schedule, get_scheduled_user_for_display,
     set_display_schedule, get_user_weekdays_for_display,
     get_user_zone_permissions, has_user_zone_permission, set_user_zone_permissions,
+    get_display_by_cec_device, get_display_power_schedule, set_display_power_schedule,
 )
+from cec_control import (
+    CEC_DEVICE_OPTIONS,
+    ALLOWED_CEC_DEVICES,
+    CecPowerScheduler,
+    format_cec_device_label,
+    get_detected_cec_devices,
+    is_cec_available,
+    normalize_time_str,
+    power_off as cec_power_off,
+    power_on as cec_power_on,
+)
+
+cec_scheduler = CecPowerScheduler(get_all_displays, get_display_power_schedule)
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = config.secret_key
@@ -886,7 +901,10 @@ def admin():
     auto_cleanup_days = int(get_setting('auto_cleanup_days', '180'))
 
     display_schedules = {d['id']: get_display_schedule(d['id']) for d in displays}
+    display_power_schedules = {d['id']: get_display_power_schedule(d['id']) for d in displays}
+    cec_device_owners = {d['cec_device']: d for d in displays if d['cec_device']}
     today_weekday = datetime.now().weekday()
+    server_time_str = datetime.now().strftime('%H:%M')
     user_zone_perms = {
         u['id']: {d['id']: get_user_zone_permissions(u['id'], d['id']) for d in displays}
         for u in users
@@ -983,7 +1001,14 @@ def admin():
         weekdays=WEEKDAYS,
         weekdays_short=WEEKDAYS_SHORT,
         today_weekday=today_weekday,
+        server_time_str=server_time_str,
         display_schedules=display_schedules,
+        display_power_schedules=display_power_schedules,
+        cec_device_options=CEC_DEVICE_OPTIONS,
+        cec_device_owners=cec_device_owners,
+        cec_available=is_cec_available(),
+        cec_detected_devices=get_detected_cec_devices(),
+        cec_last_events=cec_scheduler.get_last_events(),
         user_zone_perms=user_zone_perms,
         target_zone_perms=target_zone_perms,
         user_display_weekdays=user_display_weekdays,
@@ -1774,8 +1799,87 @@ def update_display_schedule_route(display_id):
     return redirect(url_for('admin'))
 
 
+@app.route('/admin/display/<int:display_id>/power-schedule', methods=['POST'])
+@admin_required
+def update_display_power_schedule_route(display_id):
+    display = get_display(display_id)
+    if not display:
+        flash('Display nicht gefunden', 'error')
+        return redirect(url_for('admin'))
+
+    cec_device = request.form.get('cec_device', '').strip()
+    if cec_device and cec_device not in ALLOWED_CEC_DEVICES:
+        flash(f'Ungültiger HDMI-Ausgang: "{cec_device}"', 'error')
+        return redirect(url_for('admin'))
+
+    if cec_device:
+        conflict = get_display_by_cec_device(cec_device, exclude_display_id=display_id)
+        if conflict:
+            flash(
+                f'HDMI-Port {format_cec_device_label(cec_device)} ist bereits dem Display '
+                f'"{conflict["name"]}" zugewiesen.',
+                'error'
+            )
+            return redirect(url_for('admin'))
+
+    parsed_days = {}
+    try:
+        for wd in range(7):
+            on_val = normalize_time_str(request.form.get(f'power_on_{wd}', ''))
+            off_val = normalize_time_str(request.form.get(f'power_off_{wd}', ''))
+            parsed_days[wd] = (on_val, off_val)
+    except ValueError as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('admin'))
+
+    try:
+        update_display(display_id, cec_device=cec_device)
+    except sqlite3.IntegrityError:
+        conflict = get_display_by_cec_device(cec_device, exclude_display_id=display_id)
+        owner = f'"{conflict["name"]}"' if conflict else 'einem anderen Display'
+        flash(
+            f'HDMI-Port {format_cec_device_label(cec_device)} ist bereits dem Display {owner} zugewiesen.',
+            'error'
+        )
+        return redirect(url_for('admin'))
+
+    for wd, (on_val, off_val) in parsed_days.items():
+        set_display_power_schedule(display_id, wd, on_val, off_val)
+
+    flash(f'Ein-/Ausschaltzeiten (CEC) für "{display["name"]}" gespeichert', 'success')
+    return redirect(url_for('admin'))
+
+
+@app.route('/admin/display/<int:display_id>/power-action', methods=['POST'])
+@admin_required
+def trigger_display_power_action_route(display_id):
+    display = get_display(display_id)
+    if not display:
+        flash('Display nicht gefunden', 'error')
+        return redirect(url_for('admin'))
+
+    cec_device = (display['cec_device'] or '').strip()
+    if not cec_device:
+        flash(f'Für "{display["name"]}" ist kein HDMI-Ausgang (CEC) konfiguriert.', 'error')
+        return redirect(url_for('admin'))
+
+    action = request.form.get('action', '').strip()
+    if action == 'on':
+        ok, msg = cec_power_on(cec_device)
+    elif action == 'off':
+        ok, msg = cec_power_off(cec_device)
+    else:
+        flash('Unbekannte CEC-Aktion', 'error')
+        return redirect(url_for('admin'))
+
+    cec_scheduler.record_event(display_id, action, ok, msg, source='manual')
+    flash(msg, 'success' if ok else 'error')
+    return redirect(url_for('admin'))
+
+
 if __name__ == '__main__':
     from waitress import serve
+    cec_scheduler.start()
     print(f'Starting Infoboard on {config.host}:{config.port}')
     print(f'Admin: http://{config.host}:{config.port}/admin')
     for d in get_all_displays():
