@@ -536,15 +536,64 @@
             text-align: right;
             white-space: nowrap;
         }
-        .pl-actions-cell .btn-sm {
-            padding: 4px 8px;
-            line-height: 1.2;
+        .pl-icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            padding: 0;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 5px;
+            background: #fff;
+            color: #64748b;
+            border: 1px solid #d5dce6;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s, color 0.15s;
+        }
+        .pl-icon-btn.is-preview:hover {
+            background: #e6f6f9;
+            border-color: #17a2b8;
+            color: #0e7c8d;
+        }
+        .pl-icon-btn.is-remove:hover {
+            background: #fdecec;
+            border-color: #dc3545;
+            color: #c82333;
+        }
+        .displays-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 10px 14px;
+            margin-bottom: 16px;
+            background: #f8f9fa;
+            border: 1px solid #e5e9f0;
+            border-radius: 8px;
+        }
+        .displays-toolbar.is-user-view {
+            background: #fff9e6;
+            border-color: #f3d27a;
+        }
+        .today-user-link {
+            color: #334155;
+            font-weight: 700;
+            text-decoration: underline;
+            text-decoration-style: dotted;
+            text-underline-offset: 2px;
+        }
+        .today-user-link:hover {
+            color: #667eea;
+            text-decoration-style: solid;
         }
         .pz-num {
             position: absolute;
-            top: 3px;
+            bottom: 4px;
             left: 4px;
-            background: rgba(15, 23, 42, 0.65);
+            background: rgba(15, 23, 42, 0.72);
             color: #fff;
             font-size: 10px;
             font-weight: 700;
@@ -589,9 +638,16 @@
 
         /* Display preview */
         .display-preview {
+            display: block;
             position: relative; width: 240px; height: 136px;
             border: 1px solid #ddd; border-radius: 6px;
             overflow: hidden; flex-shrink: 0; background: #e9ecef;
+            text-decoration: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .display-preview:hover {
+            border-color: #667eea;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.25);
         }
         .display-preview .pz {
             position: absolute; overflow: hidden;
@@ -903,34 +959,31 @@
     <div id="tab-displays">
     <!-- ===== DISPLAYS ===== -->
     <div class="section">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-            <h2 style="margin-bottom: 0;">{{ 'Displays' if is_admin else 'Meine Displays' }}</h2>
-            {% if is_admin %}
-            <button type="button" class="btn btn-sm btn-success" id="btn-new-display-top" onclick="toggleNewDisplayForm()">
-                + Neues Display
-            </button>
-            {% endif %}
-        </div>
-
-        {% if is_admin and users %}
-        <div class="form-bg" style="padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-            <div style="font-size: 13px; color: #555;">
-                <strong>Playlist-Ansicht:</strong>
-                {% if view_user_id == 0 %}
-                    Administrator (Standard &amp; Fallback)
-                {% else %}
-                    Inhalte von <strong>{{ users_by_id[view_user_id].display_name }}</strong>
-                {% endif %}
-            </div>
-            <form method="GET" action="{{ url_for('admin') }}" style="display: flex; align-items: center; gap: 8px;">
-                <label for="view-user-select" style="margin: 0; white-space: nowrap;">Playlists bearbeiten für:</label>
-                <select id="view-user-select" name="view_user" onchange="this.form.submit()" style="width: auto; padding: 6px 10px; font-size: 13px;">
+        {% if is_admin %}
+        <div class="displays-toolbar {{ 'is-user-view' if view_user_id > 0 else '' }}">
+            {% if users %}
+            <form method="GET" action="{{ url_for('admin') }}" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label for="view-user-select" style="margin: 0; white-space: nowrap; font-weight: 600; color: #334155;">Playlists bearbeiten für:</label>
+                <select id="view-user-select" name="view_user" onchange="this.form.submit()" style="width: auto; padding: 6px 10px; font-size: 13px; background: #fff;">
                     <option value="0" {% if view_user_id == 0 %}selected{% endif %}>Administrator (Standard &amp; Fallback)</option>
                     {% for u in users %}
                     <option value="{{ u.id }}" {% if view_user_id == u.id %}selected{% endif %}>{{ u.display_name }} (@{{ u.username }})</option>
                     {% endfor %}
                 </select>
+                {% if view_user_id > 0 %}
+                <a href="{{ url_for('admin', view_user=0) }}" style="font-size: 12px; color: #667eea; text-decoration: none;">Zurück zu Standard</a>
+                {% endif %}
             </form>
+            {% else %}
+            <span style="font-size: 14px; font-weight: 600; color: #334155;">Displays</span>
+            {% endif %}
+            <button type="button" class="btn btn-sm btn-success" id="btn-new-display-top" onclick="toggleNewDisplayForm()">
+                + Neues Display
+            </button>
+        </div>
+        {% else %}
+        <div style="margin-bottom: 14px;">
+            <h2 style="margin-bottom: 0;">Meine Displays</h2>
         </div>
         {% endif %}
 
@@ -965,9 +1018,9 @@
                                     <span class="meta-label">Burn-In-Schutz:</span>
                                     <span class="burnin-status-pill" title="Schutz vor Geisterbildern aktiv">
                                         {% if d.burn_in_mode == 'standard' %}
-                                            🛡 Standard ({{ d.burn_in_interval or 60 }} min)
+                                            Standard ({{ d.burn_in_interval or 60 }} min)
                                         {% else %}
-                                            🛡 Pixel-Shift
+                                            Pixel-Shift
                                         {% endif %}
                                     </span>
                                 </span>
@@ -987,7 +1040,7 @@
                     </div>
                     {% set preset_info = layout_presets.get(d.layout_preset or 'fullscreen', layout_presets['fullscreen']) %}
                     {% set d_zones = display_zones.get(d.id, []) %}
-                    <div class="display-preview">
+                    <a href="{{ url_for('display_by_slug', slug=d.slug) }}" target="_blank" class="display-preview" title="Live-Anzeige /display/{{ d.slug }} in neuem Tab öffnen ↗">
                         {% for geo in preset_info.preview %}
                             {% set zi = loop.index0 %}
                             {% set zone_allowed = (zi in permitted_zones) %}
@@ -1024,7 +1077,7 @@
                                 {% endif %}
                             </div>
                         {% endfor %}
-                    </div>
+                    </a>
                 </div>
 
                 {% set is_multizone = d.layout_preset and d.layout_preset != 'fullscreen' %}
@@ -1045,9 +1098,14 @@
                             <span class="status-label">{{ 'Admin-Fallback aktiv' if target_user_id > 0 else 'Neueste automatisch' }}</span>
                         {% endif %}
                         {% set today_uid = sched.get(today_weekday, 0) %}
+                        {% set today_label = users_by_id[today_uid].display_name if today_uid in users_by_id else 'Administrator (Standard)' %}
                         <span style="margin-left: auto; font-size: 12px; color: #555;">
                             Heute ({{ weekdays[today_weekday] }}):
-                            <strong>{{ users_by_id[today_uid].display_name if today_uid in users_by_id else 'Administrator (Standard)' }}</strong>
+                            {% if today_uid != view_user_id %}
+                                <a href="{{ url_for('admin', view_user=today_uid) }}" class="today-user-link" title="Klicken, um die Playlists von „{{ today_label }}“ zu bearbeiten">{{ today_label }}</a>
+                            {% else %}
+                                <strong>{{ today_label }}</strong>
+                            {% endif %}
                         </span>
                     {% else %}
                         {% set my_days = user_display_weekdays.get(d.id, []) %}
@@ -1383,8 +1441,8 @@
                                         {% endif %}
                                     </td>
                                     <td class="pl-actions-cell">
-                                        <button type="button" class="btn btn-sm btn-info" onclick="openMediaPreview({{ pi.media_id }})" title="Vorschau anzeigen">👁</button>
-                                        <button type="button" class="btn btn-sm btn-danger remove-item"
+                                        <button type="button" class="pl-icon-btn is-preview" onclick="openMediaPreview({{ pi.media_id }})" title="Vorschau anzeigen">👁</button>
+                                        <button type="button" class="pl-icon-btn is-remove remove-item"
                                                 data-display="{{ d.id }}" data-item="{{ pi.id }}" title="Aus Playlist entfernen">✕</button>
                                     </td>
                                 </tr>
@@ -1495,8 +1553,8 @@
                                         {% endif %}
                                     </td>
                                     <td class="pl-actions-cell">
-                                        <button type="button" class="btn btn-sm btn-info" onclick="openMediaPreview({{ pi.media_id }})" title="Vorschau anzeigen">👁</button>
-                                        <button type="button" class="btn btn-sm btn-danger zone-remove-item"
+                                        <button type="button" class="pl-icon-btn is-preview" onclick="openMediaPreview({{ pi.media_id }})" title="Vorschau anzeigen">👁</button>
+                                        <button type="button" class="pl-icon-btn is-remove zone-remove-item"
                                                 data-zone="{{ zone.id }}" data-item="{{ pi.id }}" title="Aus Playlist entfernen">✕</button>
                                     </td>
                                 </tr>
@@ -2427,7 +2485,7 @@
         }
 
         var previewBtn = item.media_id
-            ? '<button type="button" class="btn btn-sm btn-info" onclick="openMediaPreview(' + item.media_id + ')" title="Vorschau anzeigen">👁</button> '
+            ? '<button type="button" class="pl-icon-btn is-preview" onclick="openMediaPreview(' + item.media_id + ')" title="Vorschau anzeigen">👁</button> '
             : '';
 
         var tr = document.createElement('tr');
@@ -2448,7 +2506,7 @@
             '</td>' +
             '<td class="pl-actions-cell">' +
                 previewBtn +
-                '<button type="button" class="btn btn-sm btn-danger ' + rmCls + '" ' + ownerAttr + ' data-item="' + item.id + '" title="Aus Playlist entfernen">✕</button>' +
+                '<button type="button" class="pl-icon-btn is-remove ' + rmCls + '" ' + ownerAttr + ' data-item="' + item.id + '" title="Aus Playlist entfernen">✕</button>' +
             '</td>';
         return tr;
     }
