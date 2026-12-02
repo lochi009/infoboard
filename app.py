@@ -51,6 +51,7 @@ from models import (
     get_display_by_cec_device, get_display_power_schedule, set_display_power_schedule,
 )
 from cec_control import (
+    CEC_DEVICE_LABELS,
     CEC_DEVICE_OPTIONS,
     ALLOWED_CEC_DEVICES,
     CecPowerScheduler,
@@ -1067,6 +1068,7 @@ def admin():
         display_power_next=display_power_next,
         display_power_statuses=display_power_statuses,
         cec_device_options=CEC_DEVICE_OPTIONS,
+        cec_device_labels=CEC_DEVICE_LABELS,
         cec_device_owners=cec_device_owners,
         cec_available=is_cec_available(),
         cec_detected_devices=get_detected_cec_devices(),
