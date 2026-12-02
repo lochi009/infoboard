@@ -77,7 +77,7 @@ python3 app.py  # Reinitializes database via models.init_db()
 2. **Multi-User Roles & Permissions**:
    - **Administrator** (`config.json` credentials, `db_id = 0`, `is_admin = True`):
      - Full access to display settings, layout presets, global cleanup settings, user management, weekday schedules, and all media/playlists.
-     - Can inspect/edit any user's playlists via `?view_user=<id>`.
+     - Opens `/admin` directly in today's scheduled user's playlist view (`default_today_user_id` of the first display) when no explicit `?view_user=` parameter is provided; can switch between `?view_user=0` (Admin) and any user via the toolbar dropdown, quick-switch buttons (`🛡 Admin-Playlist bearbeiten` / `📅 Zu Heute (...)`), or direct links inside locked admin zones.
    - **Standard Users** (`users` table, `role = 'user'`, `db_id > 0`):
      - Isolated media library (`media_items.user_id = current_user.db_id`).
      - Can only view and edit playlists for zones explicitly permitted in `user_zone_permissions`.
@@ -89,12 +89,13 @@ python3 app.py  # Reinitializes database via models.init_db()
    - Unpermitted zones and empty user playlists automatically fall back to the Administrator's playlist (`user_id = 0`) or default content (`get_newest_media(user_id=0)`).
 
 4. **Admin UI Design (`templates/admin.html`)**:
+   - Header includes a Light / Dark / System theme toggle (`localStorage` key `infoboard_theme`, flash-free early init in `<head>`, live `prefers-color-scheme` listener, full `html[data-theme="dark"]` styling across all tabs including user management).
    - Single-open accordion drawers per display card (`⚙ Einstellungen ▾`, `📅 Anzeigeplan ▾`, `⚡ Ein- und Ausschaltzeiten ▾`) with open drawer state persisted in `sessionStorage` (`openDisplayDrawers`), plus collapsible creation forms (`+ Neues Display`, `+ Neuer Benutzer`).
    - Display card header shows the enlarged display name (`20 px`), live CEC power status pill, context-sensitive power toggle button (`⏻ Ausschalten` / `⏻ Einschalten` with confirmation dialog, hidden when status is unknown/transitioning), and `↻ Status prüfen` button in the title row, with upcoming power events underneath, labeled metadata (resolution, live URL, HDMI port, burn-in status), a prominent `Heute (<Wochentag>): <User>` badge on the left of the status bar (clickable to jump to that user's playlists) paired with the layout info on the right, and a clickable `240×136 px` live preview with zone number badges.
    - Weekly schedule grids (`.schedule-grid` in *Anzeigeplan* and *Ein- und Ausschaltzeiten*) use a 5-column desktop layout so Monday–Friday appear in one row with Saturday–Sunday below.
    - Display settings are organized into two subcards (*Allgemein & Darstellung* with resolution quick-presets, compact color/ambient controls, and burn-in configuration; *Layout & Wartung* with a full-width 7-column visual preset grid and maintenance actions including on-demand `Screen-Wash testen`).
-   - Playlists are rendered as distinct `.zone-panel` cards with mini layout schematics, live item/duration summaries, preview/remove outline buttons, and an integrated add-item footer (fullscreen playlist is hidden in multi-zone layouts).
-   - The `Inhalte` tab features a compact tabbed upload card (`Datei`, `Galerie`, `Website / YouTube`), a media library with `● Aktiv` playlist-usage badges (`get_media_usage_counts()`), inline rename triggered via a pencil button (`✎`), German date & KB/MB formatting, aligned outline actions (`👁`, SVG download, `🔒/🔓`, `Löschen`), and a compact *Automatische Bereinigung* settings subcard.
+   - Playlists are rendered as distinct `.zone-panel` cards with mini layout schematics, live item/duration summaries, preview/remove outline buttons, and an integrated add-item footer (fullscreen playlist is hidden in multi-zone layouts; locked admin zones include a direct `Admin-Playlist bearbeiten →` link for admins).
+   - The `Inhalte` tab visually separates a blue-accented tabbed upload card (`Datei`, `Galerie`, `Website / YouTube`) from a framed `.media-library-card` (integrated filter toolbar, `● Aktiv` playlist-usage badges via `get_media_usage_counts()`, inline rename via pencil button `✎`, German date & KB/MB formatting, aligned outline actions `👁`, SVG download, `🔒/🔓`, `Löschen`) and a compact *Automatische Bereinigung* settings subcard.
    - Dedicated `Benutzer` tab (admin-only) to manage user labels, usernames, passwords, per-display zone checkboxes, and weekday assignments.
 
 5. **PDF Rendering**:
