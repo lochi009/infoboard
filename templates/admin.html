@@ -2471,17 +2471,18 @@
 
                     <form method="POST" action="{{ url_for('update_display_power_schedule_route', display_id=d.id) }}" id="power-form-{{ d.id }}">
                         <div class="form-row" style="margin-bottom: 14px; align-items: flex-end;">
-                            <div class="form-group" style="max-width: 420px;">
+                            <div class="form-group" style="max-width: 480px;">
                                 <label>HDMI-Ausgang (Raspberry Pi CEC)</label>
                                 <select name="cec_device">
                                     <option value="" {% if not d.cec_device %}selected{% endif %}>Deaktiviert (kein CEC)</option>
                                     {% for opt in cec_device_options %}
                                         {% set owner = cec_device_owners.get(opt.device) %}
                                         {% set used_by_other = owner and owner.id != d.id %}
+                                        {% set probe_info = cec_device_probe.get(opt.device) %}
                                         <option value="{{ opt.device }}"
                                                 {% if d.cec_device == opt.device %}selected{% endif %}
                                                 {% if used_by_other %}disabled{% endif %}>
-                                            {{ opt.label }}{% if used_by_other %} – bereits zugewiesen an „{{ owner.name }}“{% elif opt.device in cec_detected_devices %} (erkannt){% endif %}
+                                            {{ opt.label }}{% if used_by_other %} – bereits zugewiesen an „{{ owner.name }}“{% elif probe_info %} – {{ probe_info.status_text }}{% endif %}
                                         </option>
                                     {% endfor %}
                                 </select>
