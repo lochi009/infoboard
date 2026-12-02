@@ -1911,6 +1911,7 @@ def api_displays_power_status():
             'updated_at': st.get('updated_at', ''),
             'next_on': next_times['next_on'],
             'next_off': next_times['next_off'],
+            'events': next_times['events'],
         }
     return jsonify(result)
 
