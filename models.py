@@ -90,13 +90,20 @@ def init_db():
                 upload_date TIMESTAMP NOT NULL,
                 file_size INTEGER NOT NULL DEFAULT 0,
                 scale_to_fit INTEGER NOT NULL DEFAULT 0,
-                user_id INTEGER NOT NULL DEFAULT 0
+                user_id INTEGER NOT NULL DEFAULT 0,
+                protected INTEGER NOT NULL DEFAULT 0
             )
         ''')
 
         # Migrate: add scale_to_fit column if upgrading from older schema
         try:
             conn.execute("ALTER TABLE media_items ADD COLUMN scale_to_fit INTEGER NOT NULL DEFAULT 0")
+        except Exception:
+            pass  # Column already exists
+
+        # Migrate: add protected column if upgrading from older schema
+        try:
+            conn.execute("ALTER TABLE media_items ADD COLUMN protected INTEGER NOT NULL DEFAULT 0")
         except Exception:
             pass  # Column already exists
 
@@ -398,15 +405,47 @@ def get_media(media_id):
         ).fetchone()
 
 
-def get_all_media(limit=None, offset=0, user_id=None):
+_MEDIA_SORT_COLUMNS = {
+    'name': 'm.original_name COLLATE NOCASE',
+    'type': 'm.content_type',
+    'owner': 'owner_name COLLATE NOCASE',
+    'date': 'm.upload_date',
+    'size': 'm.file_size',
+}
+
+
+def _build_media_where(user_id=None, search=None, content_type=None, protected=None):
+    clauses = []
+    params = []
+    if user_id is not None:
+        clauses.append('m.user_id = ?')
+        params.append(user_id)
+    if search:
+        clauses.append('LOWER(m.original_name) LIKE ?')
+        params.append(f'%{search.lower()}%')
+    if content_type:
+        clauses.append('m.content_type = ?')
+        params.append(content_type)
+    if protected is not None:
+        clauses.append('COALESCE(m.protected, 0) = ?')
+        params.append(1 if protected else 0)
+    where = ('WHERE ' + ' AND '.join(clauses)) if clauses else ''
+    return where, params
+
+
+def get_all_media(limit=None, offset=0, user_id=None, search=None, content_type=None,
+                  protected=None, sort_by='date', sort_dir='desc'):
+    where, params = _build_media_where(
+        user_id=user_id, search=search, content_type=content_type, protected=protected
+    )
+    sort_col = _MEDIA_SORT_COLUMNS.get(sort_by, _MEDIA_SORT_COLUMNS['date'])
+    direction = 'ASC' if str(sort_dir).lower() == 'asc' else 'DESC'
     with get_db() as conn:
-        where = 'WHERE m.user_id = ?' if user_id is not None else ''
-        params = [user_id] if user_id is not None else []
         sql = f'''SELECT m.*, COALESCE(u.display_name, 'Admin') AS owner_name
                   FROM media_items m
                   LEFT JOIN users u ON m.user_id = u.id
                   {where}
-                  ORDER BY m.upload_date DESC'''
+                  ORDER BY {sort_col} {direction}, m.id DESC'''
         if limit:
             sql += ' LIMIT ? OFFSET ?'
             params.extend([limit, offset])
@@ -428,11 +467,14 @@ def get_all_pdf_media():
         ).fetchall()
 
 
-def get_media_count(user_id=None):
+def get_media_count(user_id=None, search=None, content_type=None, protected=None):
+    where, params = _build_media_where(
+        user_id=user_id, search=search, content_type=content_type, protected=protected
+    )
     with get_db() as conn:
-        if user_id is not None:
-            return conn.execute('SELECT COUNT(*) FROM media_items WHERE user_id = ?', (user_id,)).fetchone()[0]
-        return conn.execute('SELECT COUNT(*) FROM media_items').fetchone()[0]
+        return conn.execute(
+            f'SELECT COUNT(*) FROM media_items m {where}', params
+        ).fetchone()[0]
 
 
 def get_newest_media(user_id=None):
@@ -465,6 +507,14 @@ def update_media_name(media_id, new_name):
         conn.execute(
             'UPDATE media_items SET original_name = ? WHERE id = ?',
             (new_name, media_id)
+        )
+
+
+def set_media_protected(media_id, protected):
+    with get_db() as conn:
+        conn.execute(
+            'UPDATE media_items SET protected = ? WHERE id = ?',
+            (1 if protected else 0, media_id)
         )
 
 
@@ -676,13 +726,16 @@ def cleanup_old_media(upload_folder):
                 f'''SELECT * FROM media_items
                     WHERE upload_date < ?
                     AND filename IS NOT NULL
+                    AND COALESCE(protected, 0) = 0
                     AND id NOT IN ({placeholders})''',
                 [cutoff_date, *active_ids]
             ).fetchall()
         else:
             old_items = conn.execute(
                 '''SELECT * FROM media_items
-                   WHERE upload_date < ? AND filename IS NOT NULL''',
+                   WHERE upload_date < ?
+                   AND filename IS NOT NULL
+                   AND COALESCE(protected, 0) = 0''',
                 (cutoff_date,)
             ).fetchall()
 
