@@ -204,14 +204,222 @@
         .gallery-drag-handle:active { cursor: grabbing; }
         .gallery-thumb { width: 60px; height: 40px; object-fit: cover; border-radius: 3px; vertical-align: middle; margin-right: 6px; }
 
-        /* Playlist table */
-        .playlist-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 13px; }
-        .playlist-table td { padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: middle; }
+        /* Playlist table & zone cards */
+        .zone-panels {
+            background: #f1f4f9;
+            padding: 14px 16px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .zone-panel {
+            background: #fff;
+            border: 1px solid #d5dce6;
+            border-left: 4px solid #667eea;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+        .zone-panel.zone-locked {
+            border-left-color: #adb5bd;
+            background: #f8f9fa;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #6c757d;
+            font-size: 13px;
+            box-shadow: none;
+        }
+        .zone-panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 9px 14px;
+            background: #f8f9fc;
+            border-bottom: 1px solid #e6ebf2;
+        }
+        .zone-panel-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #2c3e50;
+            letter-spacing: 0.02em;
+        }
+        .zone-num-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 20px;
+            height: 20px;
+            padding: 0 6px;
+            border-radius: 4px;
+            background: #667eea;
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .zone-locked .zone-num-badge {
+            background: #adb5bd;
+        }
+        .zone-mini-layout {
+            position: relative;
+            width: 28px;
+            height: 18px;
+            border: 1px solid #cbd5e1;
+            border-radius: 3px;
+            background: #e9eef5;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .zone-mini-layout .zml-cell {
+            position: absolute;
+            background: #dde3ec;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+        }
+        .zone-mini-layout .zml-cell.is-active {
+            background: #667eea;
+        }
+        .zone-summary {
+            font-size: 12px;
+            color: #64748b;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+        .zone-panel-body {
+            padding: 6px 14px;
+            background: #fff;
+        }
+        .zone-panel-empty {
+            color: #8a94a6;
+            font-size: 13px;
+            margin: 8px 0;
+        }
+        .zone-panel-footer {
+            padding: 10px 14px;
+            background: #f8f9fa;
+            border-top: 1px dashed #d8dee9;
+        }
+        .playlist-add-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .playlist-add-row select {
+            flex: 1 1 240px;
+            min-width: 180px;
+            height: 34px;
+            padding: 5px 10px;
+            font-size: 13px;
+            background: #fff;
+        }
+        .playlist-add-dur {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            color: #555;
+            white-space: nowrap;
+        }
+        .playlist-add-dur input[type="number"] {
+            width: 68px;
+            height: 34px;
+            padding: 5px 8px;
+            font-size: 13px;
+            background: #fff;
+        }
+        .playlist-add-row button[type="submit"] {
+            height: 34px;
+            padding: 0 14px;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+        .playlist-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            margin-bottom: 0;
+            font-size: 13px;
+        }
+        .playlist-table td {
+            padding: 7px 6px;
+            border-bottom: 1px solid #eef1f5;
+            vertical-align: middle;
+        }
         .playlist-table tr:last-child td { border-bottom: none; }
-        .drag-handle { cursor: grab; color: #bbb; width: 20px; user-select: none; }
+        .drag-handle { cursor: grab; color: #bbb; width: 26px; text-align: center; user-select: none; }
         .drag-handle:active { cursor: grabbing; }
-        .dur-input { width: 60px !important; padding: 4px 6px; font-size: 13px; border: 1px solid #ddd; border-radius: 4px; transition: border-color 0.4s; }
-        .dur-cell { white-space: nowrap; }
+        .pl-name-cell {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .pl-name-text {
+            margin-left: 5px;
+            color: #222;
+        }
+        .dur-cell {
+            width: 265px;
+            white-space: nowrap;
+        }
+        .dur-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .dur-input {
+            width: 62px !important;
+            height: 30px;
+            padding: 4px 6px;
+            font-size: 13px;
+            border: 1px solid #d5dce6;
+            border-radius: 4px;
+            transition: border-color 0.4s;
+        }
+        .spread-select, .zone-spread-select {
+            height: 30px;
+            padding: 3px 8px !important;
+            font-size: 12px !important;
+            width: auto !important;
+            max-width: 175px;
+            border: 1px solid #d5dce6;
+            border-radius: 4px;
+            background: #fff;
+        }
+        .pl-actions-cell {
+            width: 78px;
+            text-align: right;
+            white-space: nowrap;
+        }
+        .pl-actions-cell .btn-sm {
+            padding: 4px 8px;
+            line-height: 1.2;
+        }
+        .pz-num {
+            position: absolute;
+            top: 3px;
+            left: 4px;
+            background: rgba(15, 23, 42, 0.65);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 700;
+            line-height: 1;
+            padding: 2px 5px;
+            border-radius: 3px;
+            pointer-events: none;
+        }
+        @media (max-width: 760px) {
+            .playlist-table { table-layout: auto; }
+            .dur-cell { width: auto; }
+            .dur-row { flex-wrap: wrap; }
+        }
 
         /* Rename inline */
         .original-name { cursor: pointer; color: #667eea; }
@@ -650,6 +858,9 @@
                                 {% set first_ct = none %}
                             {% endif %}
                             <div class="pz" style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};">
+                                {% if preset_info.preview|length > 1 %}
+                                <span class="pz-num">{{ zi + 1 }}</span>
+                                {% endif %}
                                 {% if not zone_allowed %}
                                     <div class="pz-empty" style="background:#cfd4da;color:#666;font-size:10px;font-weight:600;">Admin</div>
                                 {% elif thumb %}
@@ -945,84 +1156,107 @@
                 {% if not is_multizone %}
                 {% if 0 in permitted_zones %}
                 <!-- Playlist column (Vollbild) -->
-                <div class="card-col-playlist">
-                        <h3>Playlist</h3>
-                        {% if not pl %}
-                        <p style="color:#999;font-size:13px;margin-bottom:12px;" class="playlist-empty-{{ d.id }}">
-                            {{ 'Leer — an Ihren Tagen wird automatisch der Administrator-Standard angezeigt.' if target_user_id > 0 else 'Leer — neuester Inhalt wird automatisch angezeigt.' }}
-                        </p>
-                        {% endif %}
-                        <table class="playlist-table" {% if not pl %}style="display:none;"{% endif %}>
-                            <tbody class="playlist-sortable" data-display="{{ d.id }}">
-                            {% for pi in pl %}
-                            <tr data-id="{{ pi.id }}">
-                                <td class="drag-handle">☰</td>
-                                <td>
-                                    <span class="badge badge-{{ pi.content_type }}" style="font-size:10px;">{{ type_labels.get(pi.content_type, pi.content_type) }}</span>
-                                    {{ pi.original_name }}
-                                </td>
-                                <td class="dur-cell">
-                                    <input type="number" class="dur-input" data-display="{{ d.id }}" data-item="{{ pi.id }}"
-                                           value="{{ pi.duration }}" min="1">
-                                    <span style="font-size:12px;color:#999;">s</span>
-                                    {% if pi.content_type == 'pdf' %}
-                                        {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
-                                        {% if page_count > 1 %}
-                                        <span class="per-unit-info" data-count="{{ page_count }}" data-plural="Seiten" data-singular="Seite" style="font-size:11px;color:#aaa;display:block;">{{ page_count }} Seiten · ~{{ (pi.duration // page_count) }}s/Seite</span>
+                {% set pl_total_dur = pl | map(attribute='duration') | sum %}
+                <div class="zone-panels">
+                    <div class="zone-panel">
+                        <div class="zone-panel-header">
+                            <div class="zone-panel-title">
+                                <span class="zone-num-badge">1</span>
+                                <span>Vollbild-Playlist</span>
+                            </div>
+                            <span class="zone-summary" data-summary-display="{{ d.id }}" data-empty-label="{{ 'Leer · Admin-Fallback aktiv' if target_user_id > 0 else 'Leer · Neueste automatisch' }}">
+                                {% if pl %}
+                                    {{ pl|length }} {{ 'Eintrag' if pl|length == 1 else 'Einträge' }} · {{ pl_total_dur }} s gesamt
+                                {% else %}
+                                    {{ 'Leer · Admin-Fallback aktiv' if target_user_id > 0 else 'Leer · Neueste automatisch' }}
+                                {% endif %}
+                            </span>
+                        </div>
+                        <div class="zone-panel-body">
+                            <p class="zone-panel-empty playlist-empty-{{ d.id }}" {% if pl %}style="display:none;"{% endif %}>
+                                {{ 'Leer — an Ihren Tagen wird automatisch der Administrator-Standard angezeigt.' if target_user_id > 0 else 'Leer — neuester Inhalt wird automatisch angezeigt.' }}
+                            </p>
+                            <table class="playlist-table" {% if not pl %}style="display:none;"{% endif %}>
+                                <tbody class="playlist-sortable" data-display="{{ d.id }}">
+                                {% for pi in pl %}
+                                <tr data-id="{{ pi.id }}">
+                                    <td class="drag-handle" title="Ziehen zum Sortieren">☰</td>
+                                    <td class="pl-name-cell" title="{{ pi.original_name }}">
+                                        <span class="badge badge-{{ pi.content_type }}" style="font-size:10px;">{{ type_labels.get(pi.content_type, pi.content_type) }}</span>
+                                        <span class="pl-name-text">{{ pi.original_name }}</span>
+                                    </td>
+                                    <td class="dur-cell">
+                                        <div class="dur-row">
+                                            <input type="number" class="dur-input" data-display="{{ d.id }}" data-item="{{ pi.id }}"
+                                                   value="{{ pi.duration }}" min="1" title="Anzeigedauer in Sekunden">
+                                            <span style="font-size:12px;color:#888;">s</span>
+                                            {% if pi.content_type == 'pdf' %}
+                                                {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
+                                                {% if page_count > 1 %}
+                                                <select class="spread-select" data-display="{{ d.id }}" data-item="{{ pi.id }}" title="PDF-Seitenansicht">
+                                                    <option value="none"   {% if pi.spread_mode == 'none'   %}selected{% endif %}>Einzelseiten</option>
+                                                    <option value="paired" {% if pi.spread_mode == 'paired' %}selected{% endif %}>Doppelseiten (1+2, 3+4…)</option>
+                                                    <option value="book"   {% if pi.spread_mode == 'book'   %}selected{% endif %}>Buchansicht (1, 2+3…)</option>
+                                                </select>
+                                                {% endif %}
+                                            {% endif %}
+                                        </div>
+                                        {% if pi.content_type == 'pdf' %}
+                                            {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
+                                            {% if page_count > 1 %}
+                                            <span class="per-unit-info" data-count="{{ page_count }}" data-plural="Seiten" data-singular="Seite" style="font-size:11px;color:#94a3b8;display:block;margin-top:2px;">{{ page_count }} Seiten · ~{{ (pi.duration // page_count) }}s/Seite</span>
+                                            {% endif %}
+                                        {% elif pi.content_type == 'gallery' %}
+                                            {% set img_count = gallery_image_counts.get(pi.media_id, 0) %}
+                                            {% if img_count > 0 %}
+                                            <span class="per-unit-info" data-count="{{ img_count }}" data-plural="Bilder" data-singular="Bild" style="font-size:11px;color:#94a3b8;display:block;margin-top:2px;">{{ img_count }} Bilder · ~{{ (pi.duration // img_count) }}s/Bild</span>
+                                            {% endif %}
                                         {% endif %}
-                                        <select class="spread-select" data-display="{{ d.id }}" data-item="{{ pi.id }}"
-                                                style="font-size:11px;margin-top:4px;width:auto;">
-                                            <option value="none"   {% if pi.spread_mode == 'none'   %}selected{% endif %}>Einzelseiten</option>
-                                            <option value="paired" {% if pi.spread_mode == 'paired' %}selected{% endif %}>Doppelseiten (1+2, 3+4…)</option>
-                                            <option value="book"   {% if pi.spread_mode == 'book'   %}selected{% endif %}>Buchansicht (1, 2+3…)</option>
-                                        </select>
-                                    {% elif pi.content_type == 'gallery' %}
-                                        {% set img_count = gallery_image_counts.get(pi.media_id, 0) %}
-                                        {% if img_count > 0 %}
-                                        <span class="per-unit-info" data-count="{{ img_count }}" data-plural="Bilder" data-singular="Bild" style="font-size:11px;color:#aaa;display:block;">{{ img_count }} Bilder · ~{{ (pi.duration // img_count) }}s/Bild</span>
-                                        {% endif %}
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <button class="btn btn-sm btn-danger remove-item"
-                                            data-display="{{ d.id }}" data-item="{{ pi.id }}">✕</button>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                            </tbody>
-                        </table>
-                        <form class="playlist-add-form" data-display="{{ d.id }}" style="margin-top:8px;">
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label>Inhalt</label>
-                                    <select name="media_id" required>
+                                    </td>
+                                    <td class="pl-actions-cell">
+                                        <button type="button" class="btn btn-sm btn-info" onclick="openMediaPreview({{ pi.media_id }})" title="Vorschau anzeigen">👁</button>
+                                        <button type="button" class="btn btn-sm btn-danger remove-item"
+                                                data-display="{{ d.id }}" data-item="{{ pi.id }}" title="Aus Playlist entfernen">✕</button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="zone-panel-footer">
+                            <form class="playlist-add-form" data-display="{{ d.id }}">
+                                <div class="playlist-add-row">
+                                    <select name="media_id" required aria-label="Inhalt auswählen">
+                                        <option value="" disabled selected>+ Inhalt zur Playlist hinzufügen…</option>
                                         {% for item in all_media %}
                                         <option value="{{ item.id }}">{{ item.original_name }} ({{ type_labels.get(item.content_type, item.content_type) }})</option>
                                         {% endfor %}
                                     </select>
+                                    <span class="playlist-add-dur">
+                                        <span>Dauer:</span>
+                                        <input type="number" name="duration" value="{{ d.cycle_interval }}" min="1" required aria-label="Dauer in Sekunden">
+                                        <span>s</span>
+                                    </span>
+                                    <button type="submit">+ Hinzufügen</button>
                                 </div>
-                                <div class="form-group form-group-sm">
-                                    <label>Dauer (s)</label>
-                                    <input type="number" name="duration" value="{{ d.cycle_interval }}" min="1" required>
-                                </div>
-                                <div>
-                                    <label>&nbsp;</label>
-                                    <button type="submit">Hinzufügen</button>
-                                </div>
-                            </div>
-                        </form>
+                            </form>
+                        </div>
                     </div>
+                </div>
                 {% else %}
-                <div class="card-col-playlist" style="background:#fafafa;padding:14px 16px;color:#777;font-size:13px;border-top:1px solid #eee;">
-                    🔒 <strong>Vollbild-Bereich:</strong> Dieser Bereich wird vom Administrator verwaltet.
+                <div class="zone-panels">
+                    <div class="zone-panel zone-locked">
+                        <span class="zone-num-badge">1</span>
+                        <span><strong>Vollbild-Bereich</strong> &mdash; 🔒 Wird vom Administrator verwaltet</span>
+                    </div>
                 </div>
                 {% endif %}
                 {% else %}
-                <div class="card-col-playlist" style="background:#fdfdfe;padding:14px 16px;border-top:1px solid #eee;">
-                    <div style="display:flex;align-items:center;gap:10px;color:#495057;font-size:13px;background:#f0f4ff;padding:11px 14px;border-radius:6px;border:1px solid #dbe4ff;">
-                        <span style="font-size:18px;line-height:1;">ℹ️</span>
+                <div class="card-col-playlist" style="background:#fdfdfe;padding:12px 16px;border-top:1px solid #eee;">
+                    <div style="display:flex;align-items:center;gap:10px;color:#495057;font-size:13px;background:#f0f4ff;padding:10px 14px;border-radius:6px;border:1px solid #dbe4ff;">
+                        <span style="font-size:17px;line-height:1;">ℹ️</span>
                         <div>
-                            <strong>Mehr-Zonen-Layout aktiv ({{ layout_presets.get(d.layout_preset, {}).label }}):</strong><br>
+                            <strong>Mehr-Zonen-Layout aktiv ({{ layout_presets.get(d.layout_preset, {}).label }}):</strong>
                             Die Inhalte dieses Displays werden über die Zonen-Playlists unten gesteuert.{% if is_admin %} Die Vollbild-Playlist pausiert.{% endif %}
                         </div>
                     </div>
@@ -1032,83 +1266,116 @@
                 {% if d.layout_preset and d.layout_preset != 'fullscreen' %}
                 {% set zones = display_zones.get(d.id, []) %}
                 {% set preset_info = layout_presets.get(d.layout_preset, {}) %}
-                <div class="zone-panels" style="border-top:1px solid #eee;">
+                <div class="zone-panels">
                     {% for zone in zones %}
                     {% set zone_label = preset_info.zone_labels[zone.zone_index] if zone.zone_index < (preset_info.zone_labels|length) else ('Zone ' ~ (zone.zone_index + 1)) %}
                     {% if zone.zone_index in permitted_zones %}
                     {% set zpl = zone_playlists.get(zone.id, []) %}
-                    <div class="zone-panel" style="border-bottom:1px solid #f0f0f0;padding:12px 16px;">
-                        <div style="font-size:13px;font-weight:700;color:#667eea;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.05em;">
-                            Zone {{ zone.zone_index + 1 }}: {{ zone_label }}
+                    {% set zpl_total_dur = zpl | map(attribute='duration') | sum %}
+                    <div class="zone-panel">
+                        <div class="zone-panel-header">
+                            <div class="zone-panel-title">
+                                {% if preset_info.preview %}
+                                <span class="zone-mini-layout" title="Position von Zone {{ zone.zone_index + 1 }} im Layout">
+                                    {% for geo in preset_info.preview %}
+                                    <span class="zml-cell {{ 'is-active' if loop.index0 == zone.zone_index else '' }}"
+                                          style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};"></span>
+                                    {% endfor %}
+                                </span>
+                                {% endif %}
+                                <span class="zone-num-badge">{{ zone.zone_index + 1 }}</span>
+                                <span>Zone {{ zone.zone_index + 1 }}: {{ zone_label }}</span>
+                            </div>
+                            <span class="zone-summary" data-summary-zone="{{ zone.id }}" data-empty-label="{{ 'Leer · Admin-Fallback aktiv' if target_user_id > 0 else 'Leer · Neueste automatisch' }}">
+                                {% if zpl %}
+                                    {{ zpl|length }} {{ 'Eintrag' if zpl|length == 1 else 'Einträge' }} · {{ zpl_total_dur }} s gesamt
+                                {% else %}
+                                    {{ 'Leer · Admin-Fallback aktiv' if target_user_id > 0 else 'Leer · Neueste automatisch' }}
+                                {% endif %}
+                            </span>
                         </div>
-                        {% if not zpl %}
-                        <p style="color:#999;font-size:13px;margin-bottom:12px;" class="zone-playlist-empty-{{ zone.id }}">
-                            {{ 'Leer — an Ihren Tagen wird automatisch der Administrator-Standard angezeigt.' if target_user_id > 0 else 'Leer — neuester Inhalt wird automatisch angezeigt.' }}
-                        </p>
-                        {% endif %}
-                        <table class="playlist-table" {% if not zpl %}style="display:none;"{% endif %}>
-                            <tbody class="zone-playlist-sortable" data-zone="{{ zone.id }}">
-                            {% for pi in zpl %}
-                            <tr data-id="{{ pi.id }}">
-                                <td class="drag-handle">☰</td>
-                                <td>
-                                    <span class="badge badge-{{ pi.content_type }}" style="font-size:10px;">{{ type_labels.get(pi.content_type, pi.content_type) }}</span>
-                                    {{ pi.original_name }}
-                                </td>
-                                <td class="dur-cell">
-                                    <input type="number" class="dur-input zone-dur-input" data-zone="{{ zone.id }}" data-item="{{ pi.id }}"
-                                           value="{{ pi.duration }}" min="1">
-                                    <span style="font-size:12px;color:#999;">s</span>
-                                    {% if pi.content_type == 'pdf' %}
-                                        {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
-                                        {% if page_count > 1 %}
-                                        <span class="per-unit-info" data-count="{{ page_count }}" data-plural="Seiten" data-singular="Seite" style="font-size:11px;color:#aaa;display:block;">{{ page_count }} Seiten · ~{{ (pi.duration // page_count) }}s/Seite</span>
+                        <div class="zone-panel-body">
+                            <p class="zone-panel-empty zone-playlist-empty-{{ zone.id }}" {% if zpl %}style="display:none;"{% endif %}>
+                                {{ 'Leer — an Ihren Tagen wird automatisch der Administrator-Standard angezeigt.' if target_user_id > 0 else 'Leer — neuester Inhalt wird automatisch angezeigt.' }}
+                            </p>
+                            <table class="playlist-table" {% if not zpl %}style="display:none;"{% endif %}>
+                                <tbody class="zone-playlist-sortable" data-zone="{{ zone.id }}">
+                                {% for pi in zpl %}
+                                <tr data-id="{{ pi.id }}">
+                                    <td class="drag-handle" title="Ziehen zum Sortieren">☰</td>
+                                    <td class="pl-name-cell" title="{{ pi.original_name }}">
+                                        <span class="badge badge-{{ pi.content_type }}" style="font-size:10px;">{{ type_labels.get(pi.content_type, pi.content_type) }}</span>
+                                        <span class="pl-name-text">{{ pi.original_name }}</span>
+                                    </td>
+                                    <td class="dur-cell">
+                                        <div class="dur-row">
+                                            <input type="number" class="dur-input zone-dur-input" data-zone="{{ zone.id }}" data-item="{{ pi.id }}"
+                                                   value="{{ pi.duration }}" min="1" title="Anzeigedauer in Sekunden">
+                                            <span style="font-size:12px;color:#888;">s</span>
+                                            {% if pi.content_type == 'pdf' %}
+                                                {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
+                                                {% if page_count > 1 %}
+                                                <select class="zone-spread-select" data-zone="{{ zone.id }}" data-item="{{ pi.id }}" title="PDF-Seitenansicht">
+                                                    <option value="none"   {% if pi.spread_mode == 'none'   %}selected{% endif %}>Einzelseiten</option>
+                                                    <option value="paired" {% if pi.spread_mode == 'paired' %}selected{% endif %}>Doppelseiten (1+2, 3+4…)</option>
+                                                    <option value="book"   {% if pi.spread_mode == 'book'   %}selected{% endif %}>Buchansicht (1, 2+3…)</option>
+                                                </select>
+                                                {% endif %}
+                                            {% endif %}
+                                        </div>
+                                        {% if pi.content_type == 'pdf' %}
+                                            {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
+                                            {% if page_count > 1 %}
+                                            <span class="per-unit-info" data-count="{{ page_count }}" data-plural="Seiten" data-singular="Seite" style="font-size:11px;color:#94a3b8;display:block;margin-top:2px;">{{ page_count }} Seiten · ~{{ (pi.duration // page_count) }}s/Seite</span>
+                                            {% endif %}
+                                        {% elif pi.content_type == 'gallery' %}
+                                            {% set img_count = gallery_image_counts.get(pi.media_id, 0) %}
+                                            {% if img_count > 0 %}
+                                            <span class="per-unit-info" data-count="{{ img_count }}" data-plural="Bilder" data-singular="Bild" style="font-size:11px;color:#94a3b8;display:block;margin-top:2px;">{{ img_count }} Bilder · ~{{ (pi.duration // img_count) }}s/Bild</span>
+                                            {% endif %}
                                         {% endif %}
-                                        <select class="zone-spread-select" data-zone="{{ zone.id }}" data-item="{{ pi.id }}"
-                                                style="font-size:11px;margin-top:4px;width:auto;">
-                                            <option value="none"   {% if pi.spread_mode == 'none'   %}selected{% endif %}>Einzelseiten</option>
-                                            <option value="paired" {% if pi.spread_mode == 'paired' %}selected{% endif %}>Doppelseiten (1+2, 3+4…)</option>
-                                            <option value="book"   {% if pi.spread_mode == 'book'   %}selected{% endif %}>Buchansicht (1, 2+3…)</option>
-                                        </select>
-                                    {% elif pi.content_type == 'gallery' %}
-                                        {% set img_count = gallery_image_counts.get(pi.media_id, 0) %}
-                                        {% if img_count > 0 %}
-                                        <span class="per-unit-info" data-count="{{ img_count }}" data-plural="Bilder" data-singular="Bild" style="font-size:11px;color:#aaa;display:block;">{{ img_count }} Bilder · ~{{ (pi.duration // img_count) }}s/Bild</span>
-                                        {% endif %}
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <button class="btn btn-sm btn-danger zone-remove-item"
-                                            data-zone="{{ zone.id }}" data-item="{{ pi.id }}">✕</button>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                            </tbody>
-                        </table>
-                        <form class="zone-playlist-add-form" data-zone="{{ zone.id }}" style="margin-top:8px;">
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label>Inhalt</label>
-                                    <select name="media_id" required>
+                                    </td>
+                                    <td class="pl-actions-cell">
+                                        <button type="button" class="btn btn-sm btn-info" onclick="openMediaPreview({{ pi.media_id }})" title="Vorschau anzeigen">👁</button>
+                                        <button type="button" class="btn btn-sm btn-danger zone-remove-item"
+                                                data-zone="{{ zone.id }}" data-item="{{ pi.id }}" title="Aus Playlist entfernen">✕</button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="zone-panel-footer">
+                            <form class="zone-playlist-add-form" data-zone="{{ zone.id }}">
+                                <div class="playlist-add-row">
+                                    <select name="media_id" required aria-label="Inhalt auswählen">
+                                        <option value="" disabled selected>+ Inhalt zu Zone {{ zone.zone_index + 1 }} hinzufügen…</option>
                                         {% for item in all_media %}
                                         <option value="{{ item.id }}">{{ item.original_name }} ({{ type_labels.get(item.content_type, item.content_type) }})</option>
                                         {% endfor %}
                                     </select>
+                                    <span class="playlist-add-dur">
+                                        <span>Dauer:</span>
+                                        <input type="number" name="duration" value="{{ zone.cycle_interval }}" min="1" required aria-label="Dauer in Sekunden">
+                                        <span>s</span>
+                                    </span>
+                                    <button type="submit">+ Hinzufügen</button>
                                 </div>
-                                <div class="form-group form-group-sm">
-                                    <label>Dauer (s)</label>
-                                    <input type="number" name="duration" value="{{ zone.cycle_interval }}" min="1" required>
-                                </div>
-                                <div>
-                                    <label>&nbsp;</label>
-                                    <button type="submit">Hinzufügen</button>
-                                </div>
-                            </div>
-                        </form>
+                            </form>
+                        </div>
                     </div>
                     {% else %}
-                    <div class="zone-panel" style="border-bottom:1px solid #f0f0f0;padding:12px 16px;background:#fafafa;color:#888;font-size:13px;">
-                        <strong style="color:#666;">Zone {{ zone.zone_index + 1 }}: {{ zone_label }}</strong> &mdash; 🔒 Wird vom Administrator verwaltet
+                    <div class="zone-panel zone-locked">
+                        {% if preset_info.preview %}
+                        <span class="zone-mini-layout" title="Position von Zone {{ zone.zone_index + 1 }} im Layout">
+                            {% for geo in preset_info.preview %}
+                            <span class="zml-cell {{ 'is-active' if loop.index0 == zone.zone_index else '' }}"
+                                  style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};{{ 'background:#adb5bd;' if loop.index0 == zone.zone_index else '' }}"></span>
+                            {% endfor %}
+                        </span>
+                        {% endif %}
+                        <span class="zone-num-badge">{{ zone.zone_index + 1 }}</span>
+                        <span><strong style="color:#495057;">Zone {{ zone.zone_index + 1 }}: {{ zone_label }}</strong> &mdash; 🔒 Wird vom Administrator verwaltet</span>
                     </div>
                     {% endif %}
                     {% endfor %}
@@ -1849,9 +2116,38 @@
                 e.target.style.borderColor = '';
                 saved.style.opacity = '0';
             }, 1500);
-            if (data.ok) updatePerUnitInfo(cell, duration);
+            if (data.ok) {
+                updatePerUnitInfo(cell, duration);
+                updatePlaylistSummary(e.target.closest('tbody'));
+            }
         });
     });
+
+    var TYPE_LABELS = { pdf: 'PDF', image: 'Bild', video: 'Video', youtube: 'YouTube', url: 'Website', gallery: 'Galerie' };
+
+    function updatePlaylistSummary(tbody) {
+        if (!tbody) return;
+        var summaryEl = null;
+        if (tbody.dataset.display) {
+            summaryEl = document.querySelector('[data-summary-display="' + tbody.dataset.display + '"]');
+        } else if (tbody.dataset.zone) {
+            summaryEl = document.querySelector('[data-summary-zone="' + tbody.dataset.zone + '"]');
+        }
+        if (!summaryEl) return;
+        var rows = tbody.querySelectorAll('tr');
+        if (rows.length === 0) {
+            summaryEl.textContent = summaryEl.dataset.emptyLabel || 'Leer';
+            return;
+        }
+        var total = 0;
+        rows.forEach(function(r) {
+            var inp = r.querySelector('.dur-input');
+            var val = inp ? parseInt(inp.value, 10) : 0;
+            if (!isNaN(val) && val > 0) total += val;
+        });
+        var label = rows.length === 1 ? '1 Eintrag' : (rows.length + ' Einträge');
+        summaryEl.textContent = label + ' · ' + total + ' s gesamt';
+    }
 
     // Recompute the "N Seiten · ~Xs/Seite" line after a duration change, no reload needed
     function updatePerUnitInfo(cell, duration) {
@@ -1906,6 +2202,7 @@
                 var empty = document.querySelector('.playlist-empty-' + displayId);
                 if (empty) empty.style.display = '';
             }
+            updatePlaylistSummary(tbody);
         });
     });
 
@@ -1940,24 +2237,65 @@
             }).then(function(r) { return r.json(); }).then(function(item) {
                 if (!item.ok) return;
                 var tbody = document.querySelector('.playlist-sortable[data-display="' + displayId + '"]');
-                tbody.appendChild(buildPlaylistRow(displayId, item));
+                tbody.appendChild(buildPlaylistRow('display', displayId, item));
                 tbody.closest('table').style.display = '';
                 var empty = document.querySelector('.playlist-empty-' + displayId);
                 if (empty) empty.style.display = 'none';
+                updatePlaylistSummary(tbody);
                 form.reset();
                 // Re-init Sortable on the tbody (already init'd, new row is auto-included)
             });
         });
     });
 
-    function buildPlaylistRow(displayId, item) {
+    function buildPlaylistRow(mode, ownerId, item) {
+        var isZone = mode === 'zone';
+        var ownerAttr = isZone ? ('data-zone="' + ownerId + '"') : ('data-display="' + ownerId + '"');
+        var durCls = isZone ? 'dur-input zone-dur-input' : 'dur-input';
+        var spreadCls = isZone ? 'zone-spread-select' : 'spread-select';
+        var rmCls = isZone ? 'zone-remove-item' : 'remove-item';
+        var typeLabel = TYPE_LABELS[item.content_type] || item.content_type;
+
+        var spreadHtml = '';
+        var unitInfoHtml = '';
+        if (item.content_type === 'pdf' && item.page_count > 1) {
+            spreadHtml =
+                '<select class="' + spreadCls + '" ' + ownerAttr + ' data-item="' + item.id + '" title="PDF-Seitenansicht">' +
+                    '<option value="none" selected>Einzelseiten</option>' +
+                    '<option value="paired">Doppelseiten (1+2, 3+4…)</option>' +
+                    '<option value="book">Buchansicht (1, 2+3…)</option>' +
+                '</select>';
+            unitInfoHtml = '<span class="per-unit-info" data-count="' + item.page_count + '" data-plural="Seiten" data-singular="Seite" style="font-size:11px;color:#94a3b8;display:block;margin-top:2px;">' +
+                item.page_count + ' Seiten · ~' + Math.floor(item.duration / item.page_count) + 's/Seite</span>';
+        } else if (item.content_type === 'gallery' && item.image_count > 0) {
+            unitInfoHtml = '<span class="per-unit-info" data-count="' + item.image_count + '" data-plural="Bilder" data-singular="Bild" style="font-size:11px;color:#94a3b8;display:block;margin-top:2px;">' +
+                item.image_count + ' Bilder · ~' + Math.floor(item.duration / item.image_count) + 's/Bild</span>';
+        }
+
+        var previewBtn = item.media_id
+            ? '<button type="button" class="btn btn-sm btn-info" onclick="openMediaPreview(' + item.media_id + ')" title="Vorschau anzeigen">👁</button> '
+            : '';
+
         var tr = document.createElement('tr');
         tr.dataset.id = item.id;
         tr.innerHTML =
-            '<td class="drag-handle">☰</td>' +
-            '<td><span class="badge badge-' + item.content_type + '" style="font-size:10px;">' + item.content_type + '</span> ' + escHtml(item.original_name) + '</td>' +
-            '<td class="dur-cell"><input type="number" class="dur-input" data-display="' + displayId + '" data-item="' + item.id + '" value="' + item.duration + '" min="1"> <span style="font-size:12px;color:#999;">s</span></td>' +
-            '<td><button class="btn btn-sm btn-danger remove-item" data-display="' + displayId + '" data-item="' + item.id + '">✕</button></td>';
+            '<td class="drag-handle" title="Ziehen zum Sortieren">☰</td>' +
+            '<td class="pl-name-cell" title="' + escHtml(item.original_name) + '">' +
+                '<span class="badge badge-' + item.content_type + '" style="font-size:10px;">' + escHtml(typeLabel) + '</span>' +
+                '<span class="pl-name-text">' + escHtml(item.original_name) + '</span>' +
+            '</td>' +
+            '<td class="dur-cell">' +
+                '<div class="dur-row">' +
+                    '<input type="number" class="' + durCls + '" ' + ownerAttr + ' data-item="' + item.id + '" value="' + item.duration + '" min="1" title="Anzeigedauer in Sekunden">' +
+                    '<span style="font-size:12px;color:#888;">s</span>' +
+                    spreadHtml +
+                '</div>' +
+                unitInfoHtml +
+            '</td>' +
+            '<td class="pl-actions-cell">' +
+                previewBtn +
+                '<button type="button" class="btn btn-sm btn-danger ' + rmCls + '" ' + ownerAttr + ' data-item="' + item.id + '" title="Aus Playlist entfernen">✕</button>' +
+            '</td>';
         return tr;
     }
 
@@ -2099,7 +2437,10 @@
                 e.target.style.borderColor = '';
                 saved.style.opacity = '0';
             }, 1500);
-            if (data.ok) updatePerUnitInfo(cell, duration);
+            if (data.ok) {
+                updatePerUnitInfo(cell, duration);
+                updatePlaylistSummary(e.target.closest('tbody'));
+            }
         });
     });
 
@@ -2122,6 +2463,7 @@
                 var empty = document.querySelector('.zone-playlist-empty-' + zoneId);
                 if (empty) empty.style.display = '';
             }
+            updatePlaylistSummary(tbody);
         });
     });
 
@@ -2156,17 +2498,11 @@
             }).then(function(r) { return r.json(); }).then(function(item) {
                 if (!item.ok) return;
                 var tbody = document.querySelector('.zone-playlist-sortable[data-zone="' + zoneId + '"]');
-                var tr = document.createElement('tr');
-                tr.dataset.id = item.id;
-                tr.innerHTML =
-                    '<td class="drag-handle">☰</td>' +
-                    '<td><span class="badge badge-' + item.content_type + '" style="font-size:10px;">' + item.content_type + '</span> ' + escHtml(item.original_name) + '</td>' +
-                    '<td class="dur-cell"><input type="number" class="dur-input zone-dur-input" data-zone="' + zoneId + '" data-item="' + item.id + '" value="' + item.duration + '" min="1"> <span style="font-size:12px;color:#999;">s</span></td>' +
-                    '<td><button class="btn btn-sm btn-danger zone-remove-item" data-zone="' + zoneId + '" data-item="' + item.id + '">✕</button></td>';
-                tbody.appendChild(tr);
+                tbody.appendChild(buildPlaylistRow('zone', zoneId, item));
                 tbody.closest('table').style.display = '';
                 var empty = document.querySelector('.zone-playlist-empty-' + zoneId);
                 if (empty) empty.style.display = 'none';
+                updatePlaylistSummary(tbody);
                 form.reset();
             });
         });
