@@ -57,6 +57,18 @@ def init_db():
         except Exception:
             pass  # Column already exists
 
+        # Migrate: add cec_device column if upgrading from older schema
+        try:
+            conn.execute("ALTER TABLE displays ADD COLUMN cec_device TEXT NOT NULL DEFAULT ''")
+        except Exception:
+            pass  # Column already exists
+
+        conn.execute('''
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_displays_cec_device
+            ON displays(cec_device)
+            WHERE cec_device != ''
+        ''')
+
         conn.execute('''
             CREATE TABLE IF NOT EXISTS media_items (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -172,6 +184,18 @@ def init_db():
                 display_id INTEGER NOT NULL,
                 weekday INTEGER NOT NULL,
                 user_id INTEGER NOT NULL DEFAULT 0,
+                UNIQUE(display_id, weekday),
+                FOREIGN KEY (display_id) REFERENCES displays(id)
+            )
+        ''')
+
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS display_power_schedules (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                display_id INTEGER NOT NULL,
+                weekday INTEGER NOT NULL,
+                power_on_time TEXT,
+                power_off_time TEXT,
                 UNIQUE(display_id, weekday),
                 FOREIGN KEY (display_id) REFERENCES displays(id)
             )
@@ -318,7 +342,7 @@ def create_display(name, slug, width, height):
 def update_display(display_id, **kwargs):
     allowed = {'name', 'width', 'height', 'selected_media_id',
                'cycle_interval', 'background_color', 'progress_indicator', 'video_fit', 'ambient_bg',
-               'layout_preset'}
+               'layout_preset', 'cec_device'}
     fields = [(k, v) for k, v in kwargs.items() if k in allowed and v is not None]
     if not fields:
         return
@@ -331,6 +355,7 @@ def update_display(display_id, **kwargs):
 def delete_display(display_id):
     with get_db() as conn:
         conn.execute('DELETE FROM display_schedules WHERE display_id = ?', (display_id,))
+        conn.execute('DELETE FROM display_power_schedules WHERE display_id = ?', (display_id,))
         conn.execute('DELETE FROM user_zone_permissions WHERE display_id = ?', (display_id,))
         conn.execute('DELETE FROM playlist_items WHERE display_id = ?', (display_id,))
         zone_ids = [r['id'] for r in conn.execute(
@@ -1090,3 +1115,56 @@ def set_user_zone_permissions(user_id, display_id, zone_indices):
                 'INSERT OR IGNORE INTO user_zone_permissions (user_id, display_id, zone_index) VALUES (?, ?, ?)',
                 (user_id, display_id, int(zi))
             )
+
+
+# ---------- display CEC power schedules ----------
+
+def get_display_by_cec_device(cec_device, exclude_display_id=None):
+    """Return a display row that already uses `cec_device`, or None."""
+    if not cec_device:
+        return None
+    with get_db() as conn:
+        if exclude_display_id is not None:
+            return conn.execute(
+                'SELECT * FROM displays WHERE cec_device = ? AND id != ?',
+                (cec_device, exclude_display_id)
+            ).fetchone()
+        return conn.execute(
+            'SELECT * FROM displays WHERE cec_device = ?',
+            (cec_device,)
+        ).fetchone()
+
+
+def get_display_power_schedule(display_id):
+    """Return {weekday (0..6): {'power_on_time': str|None, 'power_off_time': str|None}}."""
+    schedule = {
+        wd: {'power_on_time': None, 'power_off_time': None}
+        for wd in range(7)
+    }
+    with get_db() as conn:
+        rows = conn.execute(
+            '''SELECT weekday, power_on_time, power_off_time
+               FROM display_power_schedules
+               WHERE display_id = ?''',
+            (display_id,)
+        ).fetchall()
+        for r in rows:
+            if 0 <= r['weekday'] <= 6:
+                schedule[r['weekday']] = {
+                    'power_on_time': r['power_on_time'],
+                    'power_off_time': r['power_off_time'],
+                }
+    return schedule
+
+
+def set_display_power_schedule(display_id, weekday, power_on_time, power_off_time):
+    with get_db() as conn:
+        conn.execute(
+            '''INSERT INTO display_power_schedules (display_id, weekday, power_on_time, power_off_time)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(display_id, weekday) DO UPDATE SET
+                   power_on_time = excluded.power_on_time,
+                   power_off_time = excluded.power_off_time''',
+            (display_id, weekday, power_on_time, power_off_time)
+        )
+
