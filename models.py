@@ -69,6 +69,17 @@ def init_db():
             WHERE cec_device != ''
         ''')
 
+        # Migrate: add burn-in protection columns if upgrading from older schema
+        try:
+            conn.execute("ALTER TABLE displays ADD COLUMN burn_in_mode TEXT NOT NULL DEFAULT 'off'")
+        except Exception:
+            pass  # Column already exists
+
+        try:
+            conn.execute("ALTER TABLE displays ADD COLUMN burn_in_interval INTEGER NOT NULL DEFAULT 60")
+        except Exception:
+            pass  # Column already exists
+
         conn.execute('''
             CREATE TABLE IF NOT EXISTS media_items (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -342,7 +353,7 @@ def create_display(name, slug, width, height):
 def update_display(display_id, **kwargs):
     allowed = {'name', 'width', 'height', 'selected_media_id',
                'cycle_interval', 'background_color', 'progress_indicator', 'video_fit', 'ambient_bg',
-               'layout_preset', 'cec_device'}
+               'layout_preset', 'cec_device', 'burn_in_mode', 'burn_in_interval'}
     fields = [(k, v) for k, v in kwargs.items() if k in allowed and v is not None]
     if not fields:
         return
