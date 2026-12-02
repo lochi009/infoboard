@@ -485,6 +485,7 @@
                     self.ambientBgEnabled = !!data.ambient_bg;
                     if (window.__burnInController) {
                         window.__burnInController.configure(data.burn_in_mode || 'off', data.burn_in_interval || 60);
+                        window.__burnInController.checkManualTrigger(data.screen_wash_trigger || 0);
                     }
                     var newIndicator = data.progress_indicator || 'progress';
                     var newKey = self.getStateKey(data);
@@ -517,6 +518,7 @@
 
             var currentMode = null;
             var currentIntervalMin = null;
+            var lastManualTrigger = null;
             var shiftIndex = 0;
             var shiftTimer = null;
             var washTimer  = null;
@@ -572,6 +574,17 @@
                         washTimer = setInterval(runScreenWash, intervalMin * 60 * 1000);
                     } else if (washEl) {
                         washEl.classList.remove('active');
+                    }
+                },
+                checkManualTrigger: function(triggerToken) {
+                    var tok = Number(triggerToken) || 0;
+                    if (lastManualTrigger === null) {
+                        lastManualTrigger = tok;
+                        return;
+                    }
+                    if (tok > lastManualTrigger) {
+                        lastManualTrigger = tok;
+                        runScreenWash();
                     }
                 }
             };
