@@ -477,6 +477,19 @@ def get_media_count(user_id=None, search=None, content_type=None, protected=None
         ).fetchone()[0]
 
 
+def get_media_usage_counts():
+    """Return {media_id: count} of playlist & zone-playlist entries referencing each media item."""
+    counts = {}
+    with get_db() as conn:
+        for table in ('playlist_items', 'zone_playlist_items'):
+            rows = conn.execute(
+                f'SELECT media_id, COUNT(*) AS cnt FROM {table} GROUP BY media_id'
+            ).fetchall()
+            for r in rows:
+                counts[r['media_id']] = counts.get(r['media_id'], 0) + r['cnt']
+    return counts
+
+
 def get_newest_media(user_id=None):
     with get_db() as conn:
         if user_id is not None:
