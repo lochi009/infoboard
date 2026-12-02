@@ -355,6 +355,178 @@
             background: #eef1f5;
             color: #333;
         }
+
+        /* Media library filter, sort, protection & preview */
+        .media-filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+            padding: 10px 12px;
+            background: #f8f9fa;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+        }
+        .media-filter-bar input[type="search"] {
+            flex: 1 1 180px;
+            min-width: 150px;
+            padding: 6px 10px;
+            font-size: 13px;
+        }
+        .media-filter-bar select {
+            width: auto;
+            padding: 6px 8px;
+            font-size: 13px;
+        }
+        .media-filter-count {
+            margin-left: auto;
+            font-size: 12px;
+            color: #666;
+            white-space: nowrap;
+        }
+        th a.sort-link {
+            color: inherit;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+        th a.sort-link:hover,
+        th a.sort-link.active {
+            color: #667eea;
+        }
+        .sort-arrow {
+            font-size: 10px;
+            opacity: 0.7;
+        }
+        .btn-protect {
+            background: #eef0f4;
+            color: #555;
+            border: 1px solid #d5d9e2;
+        }
+        .btn-protect:hover {
+            background: #e2e6ee;
+            color: #222;
+        }
+        .btn-protect.is-protected {
+            background: #fff3cd;
+            color: #856404;
+            border-color: #ffe08a;
+        }
+        .btn-protect.is-protected:hover {
+            background: #ffe8a1;
+        }
+        .media-cleanup-notice {
+            margin-top: 14px;
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            line-height: 1.45;
+            background: #eef4ff;
+            border: 1px solid #cdddfd;
+            color: #2c4a7c;
+        }
+        .media-cleanup-notice.is-disabled {
+            background: #f8f9fa;
+            border-color: #e1e4e8;
+            color: #666;
+        }
+
+        /* Preview lightbox modal */
+        .preview-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            background: rgba(15, 23, 42, 0.72);
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .preview-modal-backdrop.open {
+            display: flex;
+        }
+        .preview-modal {
+            background: #fff;
+            border-radius: 8px;
+            max-width: 960px;
+            width: 100%;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+        }
+        .preview-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 16px;
+            border-bottom: 1px solid #e5e7eb;
+            background: #f8f9fa;
+        }
+        .preview-modal-title {
+            font-weight: 600;
+            font-size: 15px;
+            color: #222;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .preview-modal-body {
+            flex: 1;
+            min-height: 260px;
+            max-height: 72vh;
+            background: #111;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+        .preview-modal-body img {
+            max-width: 100%;
+            max-height: 72vh;
+            object-fit: contain;
+            display: block;
+        }
+        .preview-modal-body video {
+            max-width: 100%;
+            max-height: 72vh;
+            background: #000;
+        }
+        .preview-modal-body iframe {
+            width: 100%;
+            height: 70vh;
+            border: none;
+            background: #fff;
+        }
+        .preview-modal-msg {
+            color: #e5e7eb;
+            font-size: 14px;
+            text-align: center;
+            padding: 24px;
+        }
+        .preview-modal-msg a {
+            color: #93c5fd;
+        }
+        .preview-modal-footer {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 16px;
+            border-top: 1px solid #e5e7eb;
+            background: #f8f9fa;
+            font-size: 13px;
+            color: #555;
+        }
+        .preview-modal-footer.visible {
+            display: flex;
+        }
     </style>
 </head>
 <body>
@@ -1046,18 +1218,87 @@
     </div>
 
     <!-- ===== MEDIA LIBRARY ===== -->
+    {% macro media_nav_url(p=1, sort=media_sort, direction=media_dir) -%}
+        {{ url_for('admin',
+            page=p,
+            view_user=view_user_id if (is_admin and view_user_id) else None,
+            media_q=media_q or None,
+            media_type=media_type or None,
+            media_owner=media_owner if (is_admin and media_owner != '') else None,
+            media_protected=media_protected if media_protected != '' else None,
+            media_sort=sort if sort != 'date' else None,
+            media_dir=direction if (sort != 'date' or direction != 'desc') else None
+        ) }}
+    {%- endmacro %}
+    {% macro sort_th(col_key, label) -%}
+        {% set is_active = (media_sort == col_key) %}
+        {% set next_dir = 'asc' if (is_active and media_dir == 'desc') else ('desc' if is_active else ('asc' if col_key in ('name', 'type', 'owner') else 'desc')) %}
+        <th>
+            <a class="sort-link {{ 'active' if is_active else '' }}"
+               href="{{ media_nav_url(1, col_key, next_dir) }}">
+                {{ label }}
+                <span class="sort-arrow">{% if is_active %}{{ '▲' if media_dir == 'asc' else '▼' }}{% else %}⇅{% endif %}</span>
+            </a>
+        </th>
+    {%- endmacro %}
+
     <div class="section">
         <h2>{{ 'Medienbibliothek' if is_admin else 'Meine Medienbibliothek' }}</h2>
+
+        <form method="GET" action="{{ url_for('admin') }}" class="media-filter-bar" id="media-filter-form">
+            {% if is_admin and view_user_id %}
+            <input type="hidden" name="view_user" value="{{ view_user_id }}">
+            {% endif %}
+            <input type="hidden" name="media_sort" value="{{ media_sort }}">
+            <input type="hidden" name="media_dir" value="{{ media_dir }}">
+
+            <input type="search" name="media_q" value="{{ media_q }}" placeholder="Nach Name suchen…">
+            <select name="media_type" onchange="this.form.submit()">
+                <option value=""        {% if not media_type %}selected{% endif %}>Alle Typen</option>
+                <option value="pdf"     {% if media_type == 'pdf' %}selected{% endif %}>PDF</option>
+                <option value="image"   {% if media_type == 'image' %}selected{% endif %}>Bild</option>
+                <option value="gallery" {% if media_type == 'gallery' %}selected{% endif %}>Galerie</option>
+                <option value="video"   {% if media_type == 'video' %}selected{% endif %}>Video</option>
+                <option value="youtube" {% if media_type == 'youtube' %}selected{% endif %}>YouTube</option>
+                <option value="url"     {% if media_type == 'url' %}selected{% endif %}>Website</option>
+            </select>
+            {% if is_admin %}
+            <select name="media_owner" onchange="this.form.submit()">
+                <option value=""  {% if media_owner == '' %}selected{% endif %}>Alle Besitzer</option>
+                <option value="0" {% if media_owner == '0' %}selected{% endif %}>Admin</option>
+                {% for u in users %}
+                <option value="{{ u.id }}" {% if media_owner == (u.id|string) %}selected{% endif %}>{{ u.display_name }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+            <select name="media_protected" onchange="this.form.submit()">
+                <option value=""  {% if media_protected == '' %}selected{% endif %}>Löschschutz: Alle</option>
+                <option value="1" {% if media_protected == '1' %}selected{% endif %}>🔒 Geschützt</option>
+                <option value="0" {% if media_protected == '0' %}selected{% endif %}>🔓 Ungeschützt</option>
+            </select>
+            <button type="submit" class="btn-sm">Filtern</button>
+            {% if media_filters_active %}
+            <a href="{{ url_for('admin', view_user=view_user_id if (is_admin and view_user_id) else None, media_sort=media_sort if media_sort != 'date' else None, media_dir=media_dir if media_dir != 'desc' else None) }}"
+               class="btn btn-sm btn-secondary">Zurücksetzen</a>
+            {% endif %}
+            <span class="media-filter-count">
+                {% if media_filters_active %}
+                    {{ total_media }} von {{ total_media_unfiltered }} Einträgen
+                {% else %}
+                    {{ total_media }} {{ 'Eintrag' if total_media == 1 else 'Einträge' }}
+                {% endif %}
+            </span>
+        </form>
 
         {% if media_list %}
             <table>
                 <thead>
                     <tr>
-                        <th>Name</th>
-                        <th>Typ</th>
-                        {% if is_admin %}<th>Besitzer</th>{% endif %}
-                        <th>Datum</th>
-                        <th>Größe</th>
+                        {{ sort_th('name', 'Name') }}
+                        {{ sort_th('type', 'Typ') }}
+                        {% if is_admin %}{{ sort_th('owner', 'Besitzer') }}{% endif %}
+                        {{ sort_th('date', 'Datum') }}
+                        {{ sort_th('size', 'Größe') }}
                         <th>Aktionen</th>
                     </tr>
                 </thead>
@@ -1098,10 +1339,22 @@
                         </td>
                         <td>
                             <div class="actions">
+                                <button type="button" class="btn-sm btn-secondary"
+                                        onclick="openMediaPreview({{ item.id }})"
+                                        title="Vorschau anzeigen">👁</button>
+                                <button type="button"
+                                        class="btn-sm btn-protect {{ 'is-protected' if item.protected else '' }}"
+                                        data-protect-btn="{{ item.id }}"
+                                        data-protected="{{ 1 if item.protected else 0 }}"
+                                        onclick="toggleMediaProtect(this, {{ item.id }})"
+                                        title="{{ 'Vor automatischem Löschen geschützt – klicken zum Aufheben' if item.protected else 'Vor automatischem Löschen schützen' }}">
+                                    {{ '🔒' if item.protected else '🔓' }}
+                                </button>
                                 {% if item.filename %}
                                     <a href="{{ url_for('serve_upload', filename=item.filename) }}"
                                        download="{{ item.original_name }}"
-                                       class="btn btn-sm btn-info">↓</a>
+                                       class="btn btn-sm btn-info"
+                                       title="Herunterladen">↓</a>
                                 {% endif %}
                                 {% if item.content_type == 'url' %}
                                     <button type="button" class="btn-sm btn-secondary"
@@ -1117,7 +1370,7 @@
                                             onclick="toggleGalleryEditor({{ item.id }})">Bilder ({{ img_c }})</button>
                                 {% endif %}
                                 <form method="POST" action="{{ url_for('delete_media_item', media_id=item.id) }}"
-                                      onsubmit="return confirm('&quot;{{ item.original_name }}&quot; wirklich löschen?');">
+                                      onsubmit="return confirmMediaDelete({{ item.id }}, {{ item.original_name | tojson }});">
                                     <button type="submit" class="btn-sm btn-danger">Löschen</button>
                                 </form>
                             </div>
@@ -1220,20 +1473,32 @@
 
             {% if total_pages > 1 %}
             <div class="pagination">
-                {% if page > 1 %}<a href="{{ url_for('admin', page=page-1, view_user=view_user_id if (is_admin and view_user_id) else None) }}">← Zurück</a>{% endif %}
+                {% if page > 1 %}<a href="{{ media_nav_url(page - 1) }}">← Zurück</a>{% endif %}
                 {% for p in range(1, total_pages + 1) %}
                     {% if p == page %}
                         <span class="current">{{ p }}</span>
                     {% else %}
-                        <a href="{{ url_for('admin', page=p, view_user=view_user_id if (is_admin and view_user_id) else None) }}">{{ p }}</a>
+                        <a href="{{ media_nav_url(p) }}">{{ p }}</a>
                     {% endif %}
                 {% endfor %}
-                {% if page < total_pages %}<a href="{{ url_for('admin', page=page+1, view_user=view_user_id if (is_admin and view_user_id) else None) }}">Weiter →</a>{% endif %}
+                {% if page < total_pages %}<a href="{{ media_nav_url(page + 1) }}">Weiter →</a>{% endif %}
             </div>
             {% endif %}
 
         {% else %}
-            <p style="color:#999;">Noch keine Inhalte vorhanden.</p>
+            <p style="color:#999;">{{ 'Keine Inhalte passen zu den gewählten Filtern.' if media_filters_active else 'Noch keine Inhalte vorhanden.' }}</p>
+        {% endif %}
+
+        {% if auto_cleanup_enabled == 'true' %}
+        <div class="media-cleanup-notice">
+            <strong>ℹ️ Automatische Bereinigung aktiv:</strong>
+            Ungeschützte Inhalte, die in keiner Playlist verwendet werden, werden nach <strong>{{ auto_cleanup_days }} {{ 'Tag' if auto_cleanup_days == 1 else 'Tagen' }}</strong> automatisch gelöscht.
+            Klicken Sie auf <strong>🔓 / 🔒</strong>, um wichtige Inhalte vor dem automatischen Löschen zu schützen.
+        </div>
+        {% else %}
+        <div class="media-cleanup-notice is-disabled">
+            <strong>ℹ️ Automatische Bereinigung:</strong> Derzeit deaktiviert. Inhalte können dennoch über <strong>🔓 / 🔒</strong> als geschützt markiert werden.
+        </div>
         {% endif %}
     </div>
 
@@ -1984,6 +2249,183 @@
         setTimeout(function() { window.refreshPowerStatuses(false); }, 1500);
         setInterval(function() { window.refreshPowerStatuses(false); }, 30000);
     }
+})();
+</script>
+
+<!-- Media preview modal -->
+<div class="preview-modal-backdrop" id="media-preview-modal" onclick="if (event.target === this) closeMediaPreview();">
+    <div class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title">
+        <div class="preview-modal-header">
+            <span class="preview-modal-title" id="preview-modal-title">Vorschau</span>
+            <button type="button" class="btn-sm btn-secondary" onclick="closeMediaPreview()">✕ Schließen</button>
+        </div>
+        <div class="preview-modal-body" id="preview-modal-body">
+            <div class="preview-modal-msg">Wird geladen…</div>
+        </div>
+        <div class="preview-modal-footer" id="preview-modal-footer">
+            <div id="preview-modal-pager" style="display:flex;align-items:center;gap:8px;">
+                <button type="button" class="btn-sm btn-secondary" id="preview-prev-btn" onclick="stepPreviewPage(-1)">← Zurück</button>
+                <span id="preview-page-info"></span>
+                <button type="button" class="btn-sm btn-secondary" id="preview-next-btn" onclick="stepPreviewPage(1)">Weiter →</button>
+            </div>
+            <div id="preview-modal-extra"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    var modalEl = document.getElementById('media-preview-modal');
+    var titleEl = document.getElementById('preview-modal-title');
+    var bodyEl = document.getElementById('preview-modal-body');
+    var footerEl = document.getElementById('preview-modal-footer');
+    var pagerEl = document.getElementById('preview-modal-pager');
+    var prevBtn = document.getElementById('preview-prev-btn');
+    var nextBtn = document.getElementById('preview-next-btn');
+    var pageInfoEl = document.getElementById('preview-page-info');
+    var extraEl = document.getElementById('preview-modal-extra');
+
+    var previewPages = [];
+    var previewIndex = 0;
+    var previewUnit = 'Seite';
+
+    function renderPreviewPage() {
+        if (!previewPages.length) return;
+        bodyEl.innerHTML = '';
+        var img = document.createElement('img');
+        img.src = previewPages[previewIndex];
+        img.alt = titleEl.textContent;
+        bodyEl.appendChild(img);
+        pageInfoEl.textContent = previewUnit + ' ' + (previewIndex + 1) + ' / ' + previewPages.length;
+        prevBtn.disabled = previewIndex <= 0;
+        nextBtn.disabled = previewIndex >= previewPages.length - 1;
+    }
+
+    window.stepPreviewPage = function(delta) {
+        var next = previewIndex + delta;
+        if (next < 0 || next >= previewPages.length) return;
+        previewIndex = next;
+        renderPreviewPage();
+    };
+
+    window.closeMediaPreview = function() {
+        modalEl.classList.remove('open');
+        bodyEl.innerHTML = '';
+        footerEl.classList.remove('visible');
+        previewPages = [];
+        previewIndex = 0;
+    };
+
+    window.openMediaPreview = function(mediaId) {
+        titleEl.textContent = 'Vorschau wird geladen…';
+        bodyEl.innerHTML = '<div class="preview-modal-msg">Wird geladen…</div>';
+        footerEl.classList.remove('visible');
+        extraEl.innerHTML = '';
+        previewPages = [];
+        previewIndex = 0;
+        modalEl.classList.add('open');
+
+        fetch('/api/media/' + mediaId + '/preview')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (!data.ok) {
+                    titleEl.textContent = 'Fehler';
+                    bodyEl.innerHTML = '<div class="preview-modal-msg">' + escHtml(data.error || 'Vorschau nicht verfügbar') + '</div>';
+                    return;
+                }
+                titleEl.textContent = data.original_name || 'Vorschau';
+                bodyEl.innerHTML = '';
+
+                if (data.content_type === 'image') {
+                    var img = document.createElement('img');
+                    img.src = data.url;
+                    img.alt = data.original_name;
+                    bodyEl.appendChild(img);
+                } else if (data.content_type === 'video') {
+                    var vid = document.createElement('video');
+                    vid.src = data.url;
+                    vid.controls = true;
+                    vid.autoplay = true;
+                    vid.muted = true;
+                    bodyEl.appendChild(vid);
+                } else if (data.content_type === 'pdf' || data.content_type === 'gallery') {
+                    previewPages = data.pages || [];
+                    previewIndex = 0;
+                    previewUnit = (data.content_type === 'pdf') ? 'Seite' : 'Bild';
+                    if (previewPages.length > 0) {
+                        renderPreviewPage();
+                        if (previewPages.length > 1 || data.download_url) {
+                            pagerEl.style.display = previewPages.length > 1 ? 'flex' : 'none';
+                            if (data.download_url) {
+                                extraEl.innerHTML = '<a href="' + escHtml(data.download_url) + '" target="_blank" class="btn btn-sm btn-info">Original-PDF öffnen</a>';
+                            }
+                            footerEl.classList.add('visible');
+                        }
+                    } else {
+                        var msg = (data.content_type === 'pdf')
+                            ? 'Noch keine gerenderten Seiten vorhanden (Rendering läuft ggf. noch).'
+                            : 'Diese Galerie enthält noch keine Bilder.';
+                        bodyEl.innerHTML = '<div class="preview-modal-msg">' + msg +
+                            (data.download_url ? '<br><br><a href="' + escHtml(data.download_url) + '" target="_blank">Original-PDF öffnen</a>' : '') +
+                            '</div>';
+                    }
+                } else if (data.content_type === 'youtube') {
+                    var yt = document.createElement('iframe');
+                    yt.src = data.embed_url;
+                    yt.allow = 'autoplay; encrypted-media';
+                    yt.allowFullscreen = true;
+                    bodyEl.appendChild(yt);
+                } else if (data.content_type === 'url') {
+                    var fr = document.createElement('iframe');
+                    fr.src = data.proxy_url;
+                    bodyEl.appendChild(fr);
+                    pagerEl.style.display = 'none';
+                    extraEl.innerHTML = '<a href="' + escHtml(data.external_url) + '" target="_blank" rel="noopener" class="btn btn-sm btn-info">In neuem Tab öffnen ↗</a>';
+                    footerEl.classList.add('visible');
+                }
+            })
+            .catch(function() {
+                titleEl.textContent = 'Fehler';
+                bodyEl.innerHTML = '<div class="preview-modal-msg">Vorschau konnte nicht geladen werden.</div>';
+            });
+    };
+
+    window.toggleMediaProtect = function(btn, mediaId) {
+        btn.disabled = true;
+        fetch('/admin/media/' + mediaId + '/protect', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                btn.disabled = false;
+                if (!data.ok) return;
+                var isProt = !!data.protected;
+                btn.dataset.protected = isProt ? '1' : '0';
+                btn.textContent = isProt ? '🔒' : '🔓';
+                btn.classList.toggle('is-protected', isProt);
+                btn.title = isProt
+                    ? 'Vor automatischem Löschen geschützt – klicken zum Aufheben'
+                    : 'Vor automatischem Löschen schützen';
+            })
+            .catch(function() { btn.disabled = false; });
+    };
+
+    window.confirmMediaDelete = function(mediaId, name) {
+        var btn = document.querySelector('[data-protect-btn="' + mediaId + '"]');
+        var isProt = btn && btn.dataset.protected === '1';
+        if (isProt) {
+            return confirm('Hinweis: "' + name + '" ist vor automatischem Löschen geschützt (🔒).\n\nTrotzdem manuell löschen?');
+        }
+        return confirm('"' + name + '" wirklich löschen?');
+    };
+
+    document.addEventListener('keydown', function(e) {
+        if (!modalEl.classList.contains('open')) return;
+        if (e.key === 'Escape') closeMediaPreview();
+        else if (e.key === 'ArrowLeft') stepPreviewPage(-1);
+        else if (e.key === 'ArrowRight') stepPreviewPage(1);
+    });
 })();
 </script>
 </body>
