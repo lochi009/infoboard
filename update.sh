@@ -194,6 +194,26 @@ fi
 
 echo "Running database migrations..."
 cd "$SCRIPT_DIR" && $PYTHON migrate.py
+
+if ! command -v cec-ctl &> /dev/null; then
+    echo ""
+    echo -e "${YELLOW}⚠ Optional: v4l-utils (cec-ctl) is not installed (needed for HDMI-CEC power scheduling).${NC}"
+    if command -v apt-get &> /dev/null; then
+        read -p "  Install v4l-utils now? [y/N]: " install_cec
+        if [[ $install_cec =~ ^[Yy]$ ]]; then
+            sudo apt-get update && sudo apt-get install -y v4l-utils
+            echo -e "${GREEN}✓ v4l-utils installed${NC}"
+        fi
+    else
+        echo "  Install v4l-utils via your package manager to enable HDMI-CEC."
+    fi
+fi
+
+if [ "$USING_SYSTEMD" = true ] && [ -f /etc/systemd/system/infoboard.service ]; then
+    if ! grep -q "SupplementaryGroups=.*video" /etc/systemd/system/infoboard.service 2>/dev/null; then
+        echo -e "${YELLOW}ℹ Tip: For HDMI-CEC access (/dev/cec*), ensure 'SupplementaryGroups=video' is set under [Service] in /etc/systemd/system/infoboard.service.${NC}"
+    fi
+fi
 echo ""
 
 # ---------- [5/5] Restart service ----------
