@@ -472,8 +472,16 @@
         .checkbox-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #444; cursor: pointer; font-weight: 500; margin-bottom: 0; background: #fff; padding: 5px 10px; border: 1px solid #ddd; border-radius: 5px; }
         .checkbox-pill input[type="checkbox"] { width: auto; margin: 0; }
         .checkbox-pill .hint { font-size: 11px; color: #999; font-weight: 400; }
-        .schedule-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-bottom: 12px; }
-        .schedule-day-row { background: #fff; border: 1px solid #e1e4e8; border-radius: 5px; padding: 8px 10px; }
+        .schedule-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        @media (max-width: 960px) {
+            .schedule-grid { grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); }
+        }
+        .schedule-day-row { background: #fff; border: 1px solid #e1e4e8; border-radius: 5px; padding: 8px 10px; min-width: 0; }
         .schedule-day-row.is-today { border-color: #667eea; background: #f5f7ff; }
 
         /* Display card status bar */
