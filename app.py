@@ -6,6 +6,7 @@ import math
 import glob as glob_module
 import subprocess
 import threading
+import time
 import shutil
 from datetime import datetime
 from functools import wraps
@@ -65,6 +66,7 @@ from cec_control import (
 )
 
 cec_scheduler = CecPowerScheduler(get_all_displays, get_display_power_schedule)
+_manual_screen_wash_tokens = {}  # {display_id: float timestamp}
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = config.secret_key
@@ -655,6 +657,7 @@ def display_api(slug):
         'layout_preset': display['layout_preset'] or 'fullscreen',
         'burn_in_mode': display['burn_in_mode'] or 'off',
         'burn_in_interval': display['burn_in_interval'] or 60,
+        'screen_wash_trigger': _manual_screen_wash_tokens.get(display['id'], 0),
     }
 
     # --- Playlist mode ---
@@ -709,6 +712,7 @@ def zone_api(slug, zone_index):
         'layout_preset': display['layout_preset'] or 'fullscreen',
         'burn_in_mode': display['burn_in_mode'] or 'off',
         'burn_in_interval': display['burn_in_interval'] or 60,
+        'screen_wash_trigger': _manual_screen_wash_tokens.get(display['id'], 0),
     }
 
     # Playlist mode
@@ -1166,7 +1170,7 @@ def update_display_settings(display_id):
     ambient_bg = 1 if request.form.get('ambient_bg') else 0
     cycle_interval = request.form.get('cycle_interval', type=int)
     burn_in_mode = request.form.get('burn_in_mode', 'off').strip()
-    burn_in_interval = request.form.get('burn_in_interval', 60, type=int)
+    burn_in_interval = request.form.get('burn_in_interval', type=int) or display['burn_in_interval'] or 60
 
     errors = []
     if not name:
@@ -1218,6 +1222,24 @@ def update_display_settings(display_id):
     else:
         flash('Einstellungen gespeichert', 'success')
 
+    return redirect(url_for('admin'))
+
+
+@app.route('/admin/display/<int:display_id>/screen-wash', methods=['POST'])
+@admin_required
+def trigger_display_screen_wash(display_id):
+    display = get_display(display_id)
+    if not display:
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return jsonify({'ok': False, 'error': 'Display nicht gefunden'}), 404
+        flash('Display nicht gefunden', 'error')
+        return redirect(url_for('admin'))
+
+    token = time.time()
+    _manual_screen_wash_tokens[display_id] = token
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return jsonify({'ok': True, 'trigger': token})
+    flash(f'Screen-Wash für „{display["name"]}“ ausgelöst.', 'success')
     return redirect(url_for('admin'))
 
 
