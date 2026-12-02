@@ -37,8 +37,8 @@ fi
 echo -e "${GREEN}✓ pip is installed${NC}"
 echo ""
 
-# Check for recommended font packages (Debian/Ubuntu only)
-echo -e "${YELLOW}[3/9] Checking font packages...${NC}"
+# Check for recommended font packages and HDMI-CEC tools (Debian/Ubuntu)
+echo -e "${YELLOW}[3/9] Checking system packages (fonts & HDMI-CEC)...${NC}"
 if command -v dpkg &> /dev/null; then
     FONT_PACKAGES=(ttf-mscorefonts-installer fonts-crosextra-carlito fonts-crosextra-caladea)
     MISSING_FONTS=()
@@ -56,7 +56,26 @@ if command -v dpkg &> /dev/null; then
         echo "Install with: sudo apt install ${MISSING_FONTS[*]}"
     fi
 else
-    echo -e "${YELLOW}Skipping (not a Debian/Ubuntu system — dpkg not found)${NC}"
+    echo -e "${YELLOW}Skipping font check (not a Debian/Ubuntu system — dpkg not found)${NC}"
+fi
+
+if command -v cec-ctl &> /dev/null; then
+    echo -e "${GREEN}✓ cec-ctl (v4l-utils) is installed${NC}"
+else
+    echo -e "${YELLOW}Optional: v4l-utils (cec-ctl) is not installed.${NC}"
+    echo "It is required for automatic HDMI-CEC display power on/off scheduling."
+    if command -v apt-get &> /dev/null; then
+        read -p "Install v4l-utils now? [Y/n]: " install_cec
+        install_cec=${install_cec:-Y}
+        if [[ $install_cec =~ ^[Yy]$ ]]; then
+            sudo apt-get update && sudo apt-get install -y v4l-utils
+            echo -e "${GREEN}✓ v4l-utils installed${NC}"
+        else
+            echo -e "${YELLOW}Skipping v4l-utils (install later with: sudo apt install v4l-utils)${NC}"
+        fi
+    else
+        echo "Install v4l-utils using your distribution's package manager to enable HDMI-CEC."
+    fi
 fi
 echo ""
 
@@ -241,6 +260,7 @@ After=network.target
 Type=simple
 User=$CURRENT_USER
 Group=$CURRENT_GROUP
+SupplementaryGroups=video
 WorkingDirectory=$SCRIPT_DIR
 Environment="PATH=/usr/bin:/usr/local/bin"
 ExecStart=$EXEC_START
