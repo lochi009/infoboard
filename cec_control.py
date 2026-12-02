@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 CEC_DEVICE_OPTIONS = [
     {'device': '/dev/cec0', 'label': 'HDMI-0 (/dev/cec0)'},
@@ -19,7 +19,7 @@ CEC_DEVICE_LABELS = {opt['device']: opt['label'] for opt in CEC_DEVICE_OPTIONS}
 _TIME_RE = re.compile(r'^([01]?\d|2[0-3]):([0-5]\d)$')
 _PHYS_ADDR_RE = re.compile(r'Physical Address\s*:\s*([0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F])')
 _PWR_STATE_RE = re.compile(r'pwr-state:\s*([a-z0-9\-]+)\s*\(0x([0-9a-fA-F]{2})\)', re.IGNORECASE)
-_WEEKDAYS_SHORT = ('Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So')
+_WEEKDAYS_FULL = ('Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag')
 
 _PWR_STATE_MAP = {
     '00': ('on', 'Eingeschaltet'),
@@ -84,35 +84,63 @@ def should_be_powered_on(now_hhmm, power_on_time, power_off_time):
 
 
 def get_next_power_times(power_schedule, now=None):
-    """Calculate the next upcoming power-on and power-off timestamps from a weekly schedule.
+    """Calculate the next upcoming power-on and power-off events in chronological order.
 
-    Returns {'next_on': str|None, 'next_off': str|None} formatted e.g. 'Heute, 18:00 Uhr'.
+    Returns {
+        'next_on': str|None,
+        'next_off': str|None,
+        'events': [{'action': 'on'|'off', 'prefix': str, 'formatted': str}, ...],
+    }
     """
     now = now or datetime.now()
     now_hhmm = now.strftime('%H:%M')
-    today_wd = now.weekday()
+    today_date = now.date()
 
     def _find_next(field):
         for offset in range(8):
-            wd = (today_wd + offset) % 7
+            target_date = today_date + timedelta(days=offset)
+            wd = target_date.weekday()
             day_cfg = power_schedule.get(wd) or {}
             t = day_cfg.get(field)
             if not t:
                 continue
             if offset == 0 and t <= now_hhmm:
                 continue
+            weekday_name = _WEEKDAYS_FULL[wd]
+            date_str = target_date.strftime('%d.%m.%Y')
             if offset == 0:
-                day_label = 'Heute'
+                formatted = f'Heute, {weekday_name}, {date_str}, {t} Uhr'
             elif offset == 1:
-                day_label = 'Morgen'
+                formatted = f'Morgen, {weekday_name}, {date_str}, {t} Uhr'
             else:
-                day_label = _WEEKDAYS_SHORT[wd]
-            return f'{day_label}, {t} Uhr'
-        return None
+                formatted = f'{weekday_name}, {date_str}, {t} Uhr'
+            hour, minute = map(int, t.split(':'))
+            sort_dt = datetime(target_date.year, target_date.month, target_date.day, hour, minute)
+            return sort_dt, formatted
+        return None, None
+
+    on_dt, next_on = _find_next('power_on_time')
+    off_dt, next_off = _find_next('power_off_time')
+
+    candidates = []
+    if on_dt is not None:
+        candidates.append((on_dt, 0, {
+            'action': 'on',
+            'prefix': 'nächstes Einschalten geplant für:',
+            'formatted': next_on,
+        }))
+    if off_dt is not None:
+        candidates.append((off_dt, 1, {
+            'action': 'off',
+            'prefix': 'nächstes Ausschalten geplant für:',
+            'formatted': next_off,
+        }))
+    candidates.sort(key=lambda item: (item[0], item[1]))
 
     return {
-        'next_on': _find_next('power_on_time'),
-        'next_off': _find_next('power_off_time'),
+        'next_on': next_on,
+        'next_off': next_off,
+        'events': [item[2] for item in candidates],
     }
 
 
