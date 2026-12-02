@@ -30,3 +30,6 @@ Diese Datei sammelt Ideen, Erweiterungswünsche und Konzepte für die Weiterentw
 - [x] Größe der Render-Voransicht pro Display verdoppelt (`240 × 136 px`)
 - [x] Normale Vollbild-Playlist bei aktivem Mehr-Zonen-Layout in der Admin-Oberfläche ausgeblendet und Rückkehr zum Vollbild im Backend abgesichert (`app.py`, `templates/admin.html`)
 - [x] Mehrbenutzer-System mit isolierten Medienbibliotheken, Zonen-Freigaben per Checkbox und Wochentags-Planung pro Display (`migrations/0006_multi_user.py`, `models.py`, `app.py`, `templates/admin.html`)
+- [x] HDMI-CEC Ein-/Ausschaltzeiten pro Display & Wochentag inkl. HDMI-Port-Auswahl, Doppelbelegungsschutz, Neustart-Wiederherstellung und Live-Statusanzeige in der Displayübersicht (`cec_control.py`, `migrations/0007_cec_power_schedule.py`, `models.py`, `app.py`, `templates/admin.html`)
+- [x] Burn-In- / Geisterbild-Schutz pro Display mit Pixel-Shift (±5 px) und periodischem Screen-Wash (`migrations/0008_burn_in_protection.py`, `models.py`, `app.py`, `templates/admin.html`, `templates/display.html`)
+- [x] Medienbibliothek erweitert um Filter- & Sortierfunktionen, Löschschutz vor automatischer Bereinigung inkl. Hinweisbanner sowie Lightbox-Voransicht (`migrations/0009_media_protection.py`, `models.py`, `app.py`, `templates/admin.html`)
