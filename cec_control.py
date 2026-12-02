@@ -18,6 +18,19 @@ CEC_DEVICE_LABELS = {opt['device']: opt['label'] for opt in CEC_DEVICE_OPTIONS}
 
 _TIME_RE = re.compile(r'^([01]?\d|2[0-3]):([0-5]\d)$')
 _PHYS_ADDR_RE = re.compile(r'Physical Address\s*:\s*([0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F])')
+_PWR_STATE_RE = re.compile(r'pwr-state:\s*([a-z0-9\-]+)\s*\(0x([0-9a-fA-F]{2})\)', re.IGNORECASE)
+_WEEKDAYS_SHORT = ('Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So')
+
+_PWR_STATE_MAP = {
+    '00': ('on', 'Eingeschaltet'),
+    '01': ('standby', 'Ausgeschaltet'),
+    '02': ('transition_on', 'Schaltet ein…'),
+    '03': ('transition_off', 'Schaltet aus…'),
+    'on': ('on', 'Eingeschaltet'),
+    'standby': ('standby', 'Ausgeschaltet'),
+    'in-transition-standby-to-on': ('transition_on', 'Schaltet ein…'),
+    'in-transition-on-to-standby': ('transition_off', 'Schaltet aus…'),
+}
 
 
 def is_cec_available():
@@ -68,6 +81,39 @@ def should_be_powered_on(now_hhmm, power_on_time, power_off_time):
         # Overnight window (e.g., 20:00 -> 02:00)
         return now_hhmm >= power_on_time or now_hhmm < power_off_time
     return False
+
+
+def get_next_power_times(power_schedule, now=None):
+    """Calculate the next upcoming power-on and power-off timestamps from a weekly schedule.
+
+    Returns {'next_on': str|None, 'next_off': str|None} formatted e.g. 'Heute, 18:00 Uhr'.
+    """
+    now = now or datetime.now()
+    now_hhmm = now.strftime('%H:%M')
+    today_wd = now.weekday()
+
+    def _find_next(field):
+        for offset in range(8):
+            wd = (today_wd + offset) % 7
+            day_cfg = power_schedule.get(wd) or {}
+            t = day_cfg.get(field)
+            if not t:
+                continue
+            if offset == 0 and t <= now_hhmm:
+                continue
+            if offset == 0:
+                day_label = 'Heute'
+            elif offset == 1:
+                day_label = 'Morgen'
+            else:
+                day_label = _WEEKDAYS_SHORT[wd]
+            return f'{day_label}, {t} Uhr'
+        return None
+
+    return {
+        'next_on': _find_next('power_on_time'),
+        'next_off': _find_next('power_off_time'),
+    }
 
 
 def _validate_device(device):
@@ -168,6 +214,30 @@ def power_off(device):
     return True, f'Display auf {format_cec_device_label(device)} ausgeschaltet (Standby)'
 
 
+def get_power_status(device):
+    """Query the current CEC power state of the TV/display on `device`.
+
+    Returns dict: {'state': 'on'|'standby'|'transition_on'|'transition_off'|'unknown',
+                   'label': str, 'detail': str}
+    """
+    valid, err = _validate_device(device)
+    if not valid:
+        return {'state': 'unknown', 'label': 'Status unbekannt', 'detail': err}
+
+    ok, output = _run_cec(['-d', device, '--to', '0', '--give-device-power-status'], timeout=5)
+    match = _PWR_STATE_RE.search(output or '')
+    if match:
+        name_key = match.group(1).lower()
+        code_key = match.group(2).lower()
+        state, label = _PWR_STATE_MAP.get(code_key) or _PWR_STATE_MAP.get(name_key) or ('unknown', 'Status unbekannt')
+        return {'state': state, 'label': label, 'detail': ''}
+
+    if not ok:
+        return {'state': 'unknown', 'label': 'Nicht erreichbar', 'detail': output or 'CEC-Abfrage fehlgeschlagen'}
+
+    return {'state': 'unknown', 'label': 'Nicht erreichbar', 'detail': 'Keine CEC-Antwort vom Display'}
+
+
 class CecPowerScheduler:
     """Background daemon that triggers scheduled CEC power on/off actions."""
 
@@ -181,6 +251,7 @@ class CecPowerScheduler:
         self._lock = threading.Lock()
         self._executed = set()  # {(display_id, action, 'YYYY-MM-DD', 'HH:MM')}
         self._last_events = {}  # {display_id: {'time': str, 'action': str, 'ok': bool, 'message': str, 'source': str}}
+        self._power_statuses = {}  # {display_id: {'state': str, 'label': str, 'detail': str, 'updated_at': str}}
 
     def start(self):
         with self._lock:
@@ -211,6 +282,38 @@ class CecPowerScheduler:
         with self._lock:
             return dict(self._last_events)
 
+    def refresh_power_status(self, display_id, device):
+        """Query live CEC status for one display and update the in-memory cache."""
+        device = (device or '').strip()
+        if not device:
+            with self._lock:
+                self._power_statuses.pop(display_id, None)
+            return None
+        status = get_power_status(device)
+        status['updated_at'] = datetime.now().strftime('%H:%M:%S')
+        with self._lock:
+            self._power_statuses[display_id] = status
+        return status
+
+    def refresh_all_power_statuses(self):
+        """Refresh cached CEC power status for all configured displays."""
+        active_ids = set()
+        for display in self._get_displays():
+            device = (display['cec_device'] or '').strip()
+            if not device:
+                continue
+            did = display['id']
+            active_ids.add(did)
+            self.refresh_power_status(did, device)
+        with self._lock:
+            for did in list(self._power_statuses.keys()):
+                if did not in active_ids:
+                    del self._power_statuses[did]
+
+    def get_power_statuses(self):
+        with self._lock:
+            return {did: dict(info) for did, info in self._power_statuses.items()}
+
     def run_startup_recovery(self, now=None):
         """After startup/reboot, turn on any display that should currently be active."""
         now = now or datetime.now()
@@ -237,6 +340,8 @@ class CecPowerScheduler:
                 self.record_event(display['id'], 'on', ok, msg, source='startup')
                 if on_time == now_hhmm:
                     self._executed.add((display['id'], 'on', today_str, now_hhmm))
+
+        self.refresh_all_power_statuses()
 
     def check_once(self, now=None):
         """Check all displays against the current minute and trigger matching CEC actions."""
@@ -275,6 +380,8 @@ class CecPowerScheduler:
                     ok, msg = power_off(device)
                     print(f'[CEC] Ergebnis für "{display["name"]}": {"OK" if ok else "FEHLER"} - {msg}')
                     self.record_event(display['id'], 'off', ok, msg, source='schedule')
+
+        self.refresh_all_power_statuses()
 
     def _run_loop(self):
         if self._startup_delay > 0:
