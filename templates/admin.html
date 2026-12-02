@@ -278,12 +278,153 @@
         }
         .settings-split-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 14px;
-            align-items: end;
+            grid-template-columns: 1fr 220px;
+            gap: 24px;
+            align-items: start;
+        }
+        .settings-maintenance-col {
+            border-left: 1px solid #eef1f5;
+            padding-left: 22px;
+        }
+        .settings-subcard-footer {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #eef1f5;
+        }
+        .display-settings-drawer input[type="text"],
+        .display-settings-drawer input[type="number"],
+        .display-settings-drawer select {
+            height: 38px;
+            padding: 6px 10px;
+        }
+        .display-settings-drawer .btn-outline {
+            height: 38px;
+            padding: 0 14px;
+            background: #fff;
+            color: #495057;
+            border: 1px solid #d5dce6;
+            font-weight: 600;
+        }
+        .display-settings-drawer .btn-outline:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+            color: #1e293b;
+        }
+        .display-settings-drawer .btn-outline-danger {
+            height: 38px;
+            padding: 0 14px;
+            background: #fff;
+            color: #dc3545;
+            border: 1px solid #f1b8be;
+            font-weight: 600;
+        }
+        .display-settings-drawer .btn-outline-danger:hover {
+            background: #fdecec;
+            border-color: #dc3545;
+            color: #b02a37;
+        }
+        .drawer-close-btn {
+            padding: 4px 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            background: #fff;
+            color: #64748b;
+            border: 1px solid #d5dce6;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .drawer-close-btn:hover {
+            background: #eef2f7;
+            color: #1e293b;
+            border-color: #94a3b8;
+        }
+        .res-presets {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-left: 6px;
+        }
+        .res-preset-chip {
+            padding: 1px 6px;
+            font-size: 10.5px;
+            font-weight: 600;
+            background: #eef2ff;
+            color: #4f63c7;
+            border: 1px solid #d5defb;
+            border-radius: 4px;
+            cursor: pointer;
+            line-height: 1.4;
+        }
+        .res-preset-chip:hover {
+            background: #667eea;
+            color: #fff;
+            border-color: #667eea;
+        }
+        .layout-preset-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .layout-preset-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 8px;
+            border: 1px solid #dce3ee;
+            border-radius: 7px;
+            background: #fafbfd;
+            cursor: pointer;
+            margin: 0;
+            text-align: center;
+            transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+        }
+        .layout-preset-card:hover {
+            border-color: #9fb0f5;
+            background: #f4f7ff;
+        }
+        .layout-preset-card.is-selected {
+            border-color: #667eea;
+            background: #eef2ff;
+            box-shadow: 0 0 0 1px #667eea;
+        }
+        .layout-preset-card input[type="radio"] {
+            display: none;
+        }
+        .layout-preset-thumb {
+            position: relative;
+            width: 48px;
+            height: 30px;
+            border: 1px solid #cbd5e1;
+            border-radius: 3px;
+            background: #fff;
+            overflow: hidden;
+        }
+        .layout-preset-thumb span {
+            position: absolute;
+            background: #c7d2fe;
+            box-shadow: inset 0 0 0 1px #fff;
+        }
+        .layout-preset-card.is-selected .layout-preset-thumb {
+            border-color: #667eea;
+        }
+        .layout-preset-card.is-selected .layout-preset-thumb span {
+            background: #667eea;
+        }
+        .layout-preset-name {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #334155;
+            line-height: 1.25;
         }
         @media (max-width: 760px) {
-            .settings-split-grid { grid-template-columns: 1fr; }
+            .settings-split-grid { grid-template-columns: 1fr; gap: 16px; }
+            .settings-maintenance-col { border-left: none; padding-left: 0; border-top: 1px solid #eef1f5; padding-top: 14px; }
         }
 
         .card-col-playlist {
@@ -706,23 +847,24 @@
             color: #842029;
         }
         .display-power-bar {
-            padding: 8px 18px;
-            background: #fafbfc;
-            border-top: 1px solid #eceff4;
+            margin-top: 5px;
+            padding: 0;
+            background: transparent;
+            border: none;
             font-size: 12.5px;
-            color: #555;
+            color: #475569;
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px 8px;
             flex-wrap: wrap;
-            line-height: 1.5;
+            line-height: 1.45;
         }
         .power-state-badge {
             display: inline-flex;
             align-items: center;
             gap: 6px;
             font-weight: 600;
-            color: #333;
+            color: #222;
         }
         .power-dot {
             width: 9px;
@@ -737,25 +879,25 @@
         .power-dot.state-transition_off { background: #ffc107; }
         .power-dot.state-unknown { background: #adb5bd; }
         .power-sched-item {
-            color: #666;
+            color: #555;
         }
         .power-sched-item strong {
-            color: #333;
+            color: #222;
             font-weight: 600;
         }
         .power-refresh-btn {
-            margin-left: auto;
-            background: none;
-            border: 1px solid #ddd;
-            color: #666;
+            background: #fff;
+            border: 1px solid #d5dce6;
+            color: #64748b;
             border-radius: 4px;
             padding: 2px 7px;
             font-size: 11px;
+            font-weight: 500;
             cursor: pointer;
         }
         .power-refresh-btn:hover {
             background: #eef1f5;
-            color: #333;
+            color: #222;
         }
 
         /* Media library filter, sort, protection & preview */
@@ -998,6 +1140,31 @@
                     <div class="display-header-main">
                         <div>
                             <div class="display-name">{{ d.name }}</div>
+                            {% if d.cec_device %}
+                            {% set pstatus = display_power_statuses.get(d.id) %}
+                            {% set pnext = display_power_next.get(d.id, {}) %}
+                            {% set pevents = pnext.get('events', []) %}
+                            {% set pstate = pstatus.state if pstatus else 'unknown' %}
+                            {% set plabel = pstatus.label if pstatus else 'Wird geprüft…' %}
+                            <div class="display-power-bar" data-power-display="{{ d.id }}">
+                                <span class="power-state-badge" title="{{ pstatus.detail if pstatus and pstatus.detail else d.cec_device }}">
+                                    <span class="power-dot state-{{ pstate }}" data-power-dot></span>
+                                    <span data-power-label>{{ plabel }}</span>
+                                </span>
+                                <span class="power-sched-list" data-power-events>
+                                    {% if pevents %}
+                                        {% for ev in pevents %}
+                                        <span class="power-sched-item"> · {{ ev.prefix }} <strong>{{ ev.formatted }}</strong></span>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="power-sched-item"> · keine Schaltzeiten geplant</span>
+                                    {% endif %}
+                                </span>
+                                <button type="button" class="power-refresh-btn" onclick="refreshPowerStatuses(true)" title="Bildschirmstatus jetzt über CEC abfragen">
+                                    ↻ Status prüfen
+                                </button>
+                            </div>
+                            {% endif %}
                             <div class="display-meta">
                                 <span class="meta-item">
                                     <span class="meta-label">Auflösung:</span>
@@ -1121,42 +1288,24 @@
                     {% endif %}
                 </div>
 
-                {% if d.cec_device %}
-                {% set pstatus = display_power_statuses.get(d.id) %}
-                {% set pnext = display_power_next.get(d.id, {}) %}
-                {% set pevents = pnext.get('events', []) %}
-                {% set pstate = pstatus.state if pstatus else 'unknown' %}
-                {% set plabel = pstatus.label if pstatus else 'Wird geprüft…' %}
-                <div class="display-power-bar" data-power-display="{{ d.id }}">
-                    <span class="power-state-badge" title="{{ pstatus.detail if pstatus and pstatus.detail else d.cec_device }}">
-                        <span class="power-dot state-{{ pstate }}" data-power-dot></span>
-                        <span data-power-label>{{ plabel }}</span>
-                    </span>
-                    <span class="power-sched-list" data-power-events>
-                        {% if pevents %}
-                            {% for ev in pevents %}
-                            <span class="power-sched-item"> · {{ ev.prefix }} <strong>{{ ev.formatted }}</strong></span>
-                            {% endfor %}
-                        {% else %}
-                            <span class="power-sched-item"> · keine Schaltzeiten geplant</span>
-                        {% endif %}
-                    </span>
-                    <button type="button" class="power-refresh-btn" onclick="refreshPowerStatuses(true)" title="Bildschirmstatus jetzt über CEC abfragen">
-                        ↻ Status prüfen
-                    </button>
-                </div>
-                {% endif %}
-
                 {% if is_admin %}
                 <!-- Settings drawer (hidden by default) -->
                 <div class="display-settings-drawer" id="display-settings-{{ d.id }}" style="display: none;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                         <h3 style="margin-bottom:0;">Display-Einstellungen</h3>
-                        <button type="button" class="btn-sm btn-secondary" onclick="toggleDisplaySettings({{ d.id }})" style="padding: 3px 10px; font-size: 11px;">✕ Schließen</button>
+                        <button type="button" class="drawer-close-btn" onclick="toggleDisplaySettings({{ d.id }})">✕ Schließen</button>
                     </div>
 
                     <div class="settings-subcard">
-                        <div class="settings-subcard-title">Allgemein &amp; Darstellung</div>
+                        <div class="settings-subcard-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                            <span>Allgemein &amp; Darstellung</span>
+                            <span class="res-presets" title="Auflösung schnell ausfüllen">
+                                <span style="font-size:11px;font-weight:500;color:#94a3b8;text-transform:none;letter-spacing:0;">Auflösung:</span>
+                                <button type="button" class="res-preset-chip" onclick="applyResolutionPreset({{ d.id }}, 1920, 1080)">Full HD</button>
+                                <button type="button" class="res-preset-chip" onclick="applyResolutionPreset({{ d.id }}, 3840, 2160)">4K UHD</button>
+                                <button type="button" class="res-preset-chip" onclick="applyResolutionPreset({{ d.id }}, 4096, 2160)">4K DCI</button>
+                            </span>
+                        </div>
                         <form method="POST" action="{{ url_for('update_display_settings', display_id=d.id) }}">
                             <div class="form-row">
                                 <div class="form-group">
@@ -1165,11 +1314,11 @@
                                 </div>
                                 <div class="form-group form-group-sm">
                                     <label>Breite (px)</label>
-                                    <input type="number" name="width" value="{{ d.width }}" min="1" required>
+                                    <input type="number" name="width" id="disp-width-{{ d.id }}" value="{{ d.width }}" min="1" required>
                                 </div>
                                 <div class="form-group form-group-sm">
                                     <label>Höhe (px)</label>
-                                    <input type="number" name="height" value="{{ d.height }}" min="1" required>
+                                    <input type="number" name="height" id="disp-height-{{ d.id }}" value="{{ d.height }}" min="1" required>
                                 </div>
                                 <div class="form-group form-group-sm">
                                     <label>Standard-Dauer (s)</label>
@@ -1200,7 +1349,7 @@
                                     </select>
                                 </div>
                             </div>
-                            <div class="form-row">
+                            <div class="form-row" style="margin-bottom:0;">
                                 <div class="form-group">
                                     <label>Burn-In-Schutz (Geisterbilder)</label>
                                     <select name="burn_in_mode" onchange="toggleBurnInInterval({{ d.id }}, this.value)">
@@ -1212,7 +1361,7 @@
                                 <div class="form-group" id="burn-in-interval-wrap-{{ d.id }}"
                                      style="{% if d.burn_in_mode != 'standard' %}opacity:0.5;{% endif %}">
                                     <label>Screen-Wash Intervall</label>
-                                    <select name="burn_in_interval">
+                                    <select name="burn_in_interval" id="burn-in-interval-sel-{{ d.id }}" {% if d.burn_in_mode != 'standard' %}disabled{% endif %}>
                                         {% set bi = d.burn_in_interval or 60 %}
                                         <option value="30"  {% if bi == 30  %}selected{% endif %}>Alle 30 Minuten (~6 s)</option>
                                         <option value="60"  {% if bi == 60  %}selected{% endif %}>Alle 60 Minuten (~6 s)</option>
@@ -1221,8 +1370,8 @@
                                     </select>
                                 </div>
                             </div>
-                            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;">
-                                <button type="submit" class="btn-success">Einstellungen speichern</button>
+                            <div class="settings-subcard-footer">
+                                <button type="submit" class="btn-success" style="height:38px;">Einstellungen speichern</button>
                                 <small style="color:#888;">Eine Auflösungsänderung rendert alle PDFs automatisch neu.</small>
                             </div>
                         </form>
@@ -1232,27 +1381,41 @@
                         <div class="settings-subcard-title">Layout &amp; Wartung</div>
                         <div class="settings-split-grid">
                             <form method="POST" action="{{ url_for('update_display_layout', display_id=d.id) }}">
-                                <label>Display-Layout</label>
-                                <div style="display:flex;gap:8px;align-items:center;">
-                                    <select name="layout_preset" required style="flex:1;">
-                                        {% for key, preset in layout_presets.items() %}
-                                        <option value="{{ key }}" {% if d.layout_preset == key %}selected{% endif %}>{{ preset.label }}</option>
-                                        {% endfor %}
-                                    </select>
-                                    <button type="submit" class="btn-secondary" style="white-space:nowrap;">Anwenden</button>
+                                <label style="margin-bottom:8px;">Display-Layout</label>
+                                <div class="layout-preset-grid" data-layout-grid="{{ d.id }}">
+                                    {% for key, preset in layout_presets.items() %}
+                                    <label class="layout-preset-card {{ 'is-selected' if (d.layout_preset or 'fullscreen') == key else '' }}">
+                                        <input type="radio" name="layout_preset" value="{{ key }}"
+                                               {% if (d.layout_preset or 'fullscreen') == key %}checked{% endif %}
+                                               onchange="selectLayoutPresetCard(this)">
+                                        <span class="layout-preset-thumb">
+                                            {% for geo in preset.preview %}
+                                            <span style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};"></span>
+                                            {% endfor %}
+                                        </span>
+                                        <span class="layout-preset-name">{{ preset.label }}</span>
+                                    </label>
+                                    {% endfor %}
                                 </div>
+                                <button type="submit" style="height:38px;">Layout anwenden</button>
                             </form>
-                            <div>
-                                <label>Wartung</label>
-                                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                            <div class="settings-maintenance-col">
+                                <label style="margin-bottom:8px;">Wartung</label>
+                                <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch;">
                                     <form method="POST" action="{{ url_for('regenerate_renders', display_id=d.id) }}"
                                           onsubmit="return confirm('Alle PDFs für dieses Display neu rendern?');">
-                                        <button type="submit" class="btn-secondary">↻ PDFs neu rendern</button>
+                                        <button type="submit" class="btn-outline" style="width:100%;">↻ PDFs neu rendern</button>
                                     </form>
+                                    <button type="button" class="btn-outline" style="width:100%;"
+                                            onclick="triggerManualScreenWash({{ d.id }}, this)"
+                                            title="Startet den ~6-sekündigen Screen-Wash einmalig sofort auf dem Display">
+                                        Screen-Wash testen
+                                    </button>
+                                    <small id="screen-wash-msg-{{ d.id }}" style="display:none;font-size:11.5px;color:#28a745;line-height:1.35;"></small>
                                     {% if displays|length > 1 %}
                                     <form method="POST" action="{{ url_for('delete_display_route', display_id=d.id) }}"
                                           onsubmit="return confirm('Display &quot;{{ d.name }}&quot; wirklich löschen?');">
-                                        <button type="submit" class="btn-danger">Display löschen</button>
+                                        <button type="submit" class="btn-outline-danger" style="width:100%;">Display löschen</button>
                                     </form>
                                     {% endif %}
                                 </div>
@@ -1265,7 +1428,7 @@
                 <div class="display-settings-drawer" id="display-schedule-{{ d.id }}" style="display: none;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                         <h3 style="margin-bottom:0;">Anzeigeplan für „{{ d.name }}“</h3>
-                        <button type="button" class="btn-sm btn-secondary" onclick="toggleDisplaySchedule({{ d.id }})" style="padding: 2px 8px; font-size: 11px;">✕ Schließen</button>
+                        <button type="button" class="drawer-close-btn" onclick="toggleDisplaySchedule({{ d.id }})">✕ Schließen</button>
                     </div>
                     <form method="POST" action="{{ url_for('update_display_schedule_route', display_id=d.id) }}">
                         <div class="schedule-grid">
@@ -1297,7 +1460,7 @@
                         <h3 style="margin-bottom:0;">Ein- und Ausschaltzeiten (HDMI-CEC) für „{{ d.name }}“</h3>
                         <div style="display:flex; align-items:center; gap:10px;">
                             <small style="color:#777;">Server-Uhrzeit: <strong>{{ server_time_str }}</strong></small>
-                            <button type="button" class="btn-sm btn-secondary" onclick="toggleDisplayPower({{ d.id }})" style="padding: 2px 8px; font-size: 11px;">✕ Schließen</button>
+                            <button type="button" class="drawer-close-btn" onclick="toggleDisplayPower({{ d.id }})">✕ Schließen</button>
                         </div>
                     </div>
 
@@ -2226,8 +2389,60 @@
     function toggleDisplayPower(id)    { _toggleAccordionDrawer('power', id); }
 
     function toggleBurnInInterval(displayId, mode) {
+        var isStd = (mode === 'standard');
         var wrap = document.getElementById('burn-in-interval-wrap-' + displayId);
-        if (wrap) wrap.style.opacity = (mode === 'standard') ? '1' : '0.5';
+        var sel = document.getElementById('burn-in-interval-sel-' + displayId);
+        if (wrap) wrap.style.opacity = isStd ? '1' : '0.5';
+        if (sel) sel.disabled = !isStd;
+    }
+
+    function applyResolutionPreset(displayId, width, height) {
+        var w = document.getElementById('disp-width-' + displayId);
+        var h = document.getElementById('disp-height-' + displayId);
+        if (w) w.value = width;
+        if (h) h.value = height;
+    }
+
+    function selectLayoutPresetCard(radio) {
+        var grid = radio.closest('.layout-preset-grid');
+        if (!grid) return;
+        grid.querySelectorAll('.layout-preset-card').forEach(function(card) {
+            card.classList.remove('is-selected');
+        });
+        var parent = radio.closest('.layout-preset-card');
+        if (parent) parent.classList.add('is-selected');
+    }
+
+    function triggerManualScreenWash(displayId, btn) {
+        var msg = document.getElementById('screen-wash-msg-' + displayId);
+        if (btn) btn.disabled = true;
+        fetch('/admin/display/' + displayId + '/screen-wash', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (btn) btn.disabled = false;
+                if (!msg) return;
+                msg.style.display = 'block';
+                if (data.ok) {
+                    msg.style.color = '#28a745';
+                    msg.textContent = '✓ Ausgelöst – startet in wenigen Sekunden auf dem Display.';
+                } else {
+                    msg.style.color = '#dc3545';
+                    msg.textContent = data.error || 'Fehler beim Auslösen.';
+                }
+                clearTimeout(msg._t);
+                msg._t = setTimeout(function() { msg.style.display = 'none'; }, 6000);
+            })
+            .catch(function() {
+                if (btn) btn.disabled = false;
+                if (msg) {
+                    msg.style.display = 'block';
+                    msg.style.color = '#dc3545';
+                    msg.textContent = 'Fehler beim Auslösen.';
+                }
+            });
     }
 
     function copyMondayPowerTimes(displayId) {
