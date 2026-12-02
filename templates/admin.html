@@ -366,16 +366,17 @@
         }
         .layout-preset-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+            grid-template-columns: repeat(7, minmax(0, 1fr));
             gap: 8px;
-            margin-bottom: 12px;
+            margin-bottom: 0;
         }
         .layout-preset-card {
             display: flex;
             flex-direction: column;
             align-items: center;
+            justify-content: flex-start;
             gap: 6px;
-            padding: 9px 8px;
+            padding: 10px 6px;
             border: 1px solid #dce3ee;
             border-radius: 7px;
             background: #fafbfd;
@@ -404,6 +405,7 @@
             border-radius: 3px;
             background: #fff;
             overflow: hidden;
+            flex-shrink: 0;
         }
         .layout-preset-thumb span {
             position: absolute;
@@ -417,14 +419,35 @@
             background: #667eea;
         }
         .layout-preset-name {
-            font-size: 11.5px;
+            font-size: 11px;
             font-weight: 600;
             color: #334155;
             line-height: 1.25;
         }
-        @media (max-width: 760px) {
-            .settings-split-grid { grid-template-columns: 1fr; gap: 16px; }
-            .settings-maintenance-col { border-left: none; padding-left: 0; border-top: 1px solid #eef1f5; padding-top: 14px; }
+        .layout-maintenance-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #eef1f5;
+        }
+        .maintenance-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .maintenance-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #94a3b8;
+            margin-right: 2px;
+        }
+        @media (max-width: 960px) {
+            .layout-preset-grid { grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); }
         }
 
         .card-col-playlist {
@@ -1379,48 +1402,45 @@
 
                     <div class="settings-subcard">
                         <div class="settings-subcard-title">Layout &amp; Wartung</div>
-                        <div class="settings-split-grid">
-                            <form method="POST" action="{{ url_for('update_display_layout', display_id=d.id) }}">
-                                <label style="margin-bottom:8px;">Display-Layout</label>
-                                <div class="layout-preset-grid" data-layout-grid="{{ d.id }}">
-                                    {% for key, preset in layout_presets.items() %}
-                                    <label class="layout-preset-card {{ 'is-selected' if (d.layout_preset or 'fullscreen') == key else '' }}">
-                                        <input type="radio" name="layout_preset" value="{{ key }}"
-                                               {% if (d.layout_preset or 'fullscreen') == key %}checked{% endif %}
-                                               onchange="selectLayoutPresetCard(this)">
-                                        <span class="layout-preset-thumb">
-                                            {% for geo in preset.preview %}
-                                            <span style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};"></span>
-                                            {% endfor %}
-                                        </span>
-                                        <span class="layout-preset-name">{{ preset.label }}</span>
-                                    </label>
-                                    {% endfor %}
-                                </div>
-                                <button type="submit" style="height:38px;">Layout anwenden</button>
-                            </form>
-                            <div class="settings-maintenance-col">
-                                <label style="margin-bottom:8px;">Wartung</label>
-                                <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch;">
-                                    <form method="POST" action="{{ url_for('regenerate_renders', display_id=d.id) }}"
-                                          onsubmit="return confirm('Alle PDFs für dieses Display neu rendern?');">
-                                        <button type="submit" class="btn-outline" style="width:100%;">↻ PDFs neu rendern</button>
-                                    </form>
-                                    <button type="button" class="btn-outline" style="width:100%;"
-                                            onclick="triggerManualScreenWash({{ d.id }}, this)"
-                                            title="Startet den ~6-sekündigen Screen-Wash einmalig sofort auf dem Display">
-                                        Screen-Wash testen
-                                    </button>
-                                    <small id="screen-wash-msg-{{ d.id }}" style="display:none;font-size:11.5px;color:#28a745;line-height:1.35;"></small>
-                                    {% if displays|length > 1 %}
-                                    <form method="POST" action="{{ url_for('delete_display_route', display_id=d.id) }}"
-                                          onsubmit="return confirm('Display &quot;{{ d.name }}&quot; wirklich löschen?');">
-                                        <button type="submit" class="btn-outline-danger" style="width:100%;">Display löschen</button>
-                                    </form>
-                                    {% endif %}
-                                </div>
+                        <form id="layout-form-{{ d.id }}" method="POST" action="{{ url_for('update_display_layout', display_id=d.id) }}">
+                            <div class="layout-preset-grid" data-layout-grid="{{ d.id }}">
+                                {% for key, preset in layout_presets.items() %}
+                                <label class="layout-preset-card {{ 'is-selected' if (d.layout_preset or 'fullscreen') == key else '' }}">
+                                    <input type="radio" name="layout_preset" value="{{ key }}"
+                                           {% if (d.layout_preset or 'fullscreen') == key %}checked{% endif %}
+                                           onchange="selectLayoutPresetCard(this)">
+                                    <span class="layout-preset-thumb">
+                                        {% for geo in preset.preview %}
+                                        <span style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};"></span>
+                                        {% endfor %}
+                                    </span>
+                                    <span class="layout-preset-name">{{ preset.label }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                        </form>
+                        <div class="layout-maintenance-bar">
+                            <button type="submit" form="layout-form-{{ d.id }}" style="height:38px;">Layout anwenden</button>
+                            <div class="maintenance-actions">
+                                <span class="maintenance-label">Wartung:</span>
+                                <form method="POST" action="{{ url_for('regenerate_renders', display_id=d.id) }}"
+                                      onsubmit="return confirm('Alle PDFs für dieses Display neu rendern?');">
+                                    <button type="submit" class="btn-outline">↻ PDFs neu rendern</button>
+                                </form>
+                                <button type="button" class="btn-outline"
+                                        onclick="triggerManualScreenWash({{ d.id }}, this)"
+                                        title="Startet den ~6-sekündigen Screen-Wash einmalig sofort auf dem Display">
+                                    Screen-Wash testen
+                                </button>
+                                {% if displays|length > 1 %}
+                                <form method="POST" action="{{ url_for('delete_display_route', display_id=d.id) }}"
+                                      onsubmit="return confirm('Display &quot;{{ d.name }}&quot; wirklich löschen?');">
+                                    <button type="submit" class="btn-outline-danger">Display löschen</button>
+                                </form>
+                                {% endif %}
                             </div>
                         </div>
+                        <small id="screen-wash-msg-{{ d.id }}" style="display:none;margin-top:8px;font-size:12px;color:#28a745;text-align:right;"></small>
                     </div>
                 </div>
 
