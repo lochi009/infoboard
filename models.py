@@ -63,6 +63,12 @@ def init_db():
         except Exception:
             pass  # Column already exists
 
+        # Migrate: add power_schedule_paused_until column if upgrading from older schema
+        try:
+            conn.execute("ALTER TABLE displays ADD COLUMN power_schedule_paused_until TEXT NOT NULL DEFAULT ''")
+        except Exception:
+            pass  # Column already exists
+
         conn.execute('''
             CREATE UNIQUE INDEX IF NOT EXISTS idx_displays_cec_device
             ON displays(cec_device)
@@ -384,7 +390,8 @@ def create_display(name, slug, width, height):
 def update_display(display_id, **kwargs):
     allowed = {'name', 'width', 'height', 'selected_media_id',
                'cycle_interval', 'background_color', 'progress_indicator', 'video_fit', 'ambient_bg',
-               'layout_preset', 'cec_device', 'burn_in_mode', 'burn_in_interval',
+               'layout_preset', 'cec_device', 'power_schedule_paused_until',
+               'burn_in_mode', 'burn_in_interval',
                'header_enabled', 'header_title', 'header_show_clock',
                'ticker_enabled', 'ticker_speed'}
     fields = [(k, v) for k, v in kwargs.items() if k in allowed and v is not None]
