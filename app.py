@@ -92,7 +92,7 @@ def _format_display_heartbeat(display_id, now=None):
     if not entry:
         return {
             'state': 'never',
-            'label': 'Nicht verbunden',
+            'label': 'Client nicht verbunden',
             'detail': 'Seit Serverstart noch kein Abruf durch ein Display',
             'last_seen_iso': '',
         }
@@ -106,26 +106,26 @@ def _format_display_heartbeat(display_id, now=None):
     ip_suffix = f' ({ip})' if ip else ''
 
     if age <= HEARTBEAT_ONLINE_THRESHOLD_SEC:
-        detail = f'Anzeige-Client zuletzt aktiv vor {age} Sek. · {time_str}{ip_suffix}'
+        detail = f'Client zuletzt aktiv vor {age} Sek. · {time_str}{ip_suffix}'
         return {
             'state': 'online',
-            'label': 'Anzeige aktiv',
+            'label': 'Client ist online',
             'detail': detail,
             'last_seen_iso': last_dt.isoformat(timespec='seconds'),
         }
 
     if age < 60:
-        label = f'Seit {age} Sek. offline'
+        label = f'Client seit {age} Sek. offline'
     elif age < 3600:
         mins = age // 60
-        label = f'Seit {mins} Min. offline'
+        label = f'Client seit {mins} Min. offline'
     elif age < 86400:
         hours = age // 3600
-        label = f'Seit {hours} Std. offline'
+        label = f'Client seit {hours} Std. offline'
     else:
         days = age // 86400
         unit = 'Tag' if days == 1 else 'Tagen'
-        label = f'Seit {days} {unit} offline'
+        label = f'Client seit {days} {unit} offline'
 
     return {
         'state': 'offline',
