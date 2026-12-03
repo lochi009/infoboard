@@ -3022,6 +3022,214 @@
             border-color: #667eea;
             color: #fff;
         }
+
+        /* ===== Activity Logs Tab (Admin only) ===== */
+        .logs-settings-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 16px 18px;
+            margin-bottom: 16px;
+        }
+        .logs-settings-form {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            gap: 12px 16px;
+        }
+        .logs-settings-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .logs-settings-field label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+        }
+        .logs-settings-field input[type="number"],
+        .logs-settings-field select {
+            height: 34px;
+            padding: 0 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #fff;
+            color: #1e293b;
+            font-size: 13px;
+        }
+        .logs-buffer-bar {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 12.5px;
+            color: #475569;
+        }
+        .logs-buffer-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .logs-filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .logs-filter-bar input[type="text"] {
+            flex: 1 1 220px;
+            height: 34px;
+            padding: 0 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 13px;
+            background: #fff;
+            color: #1e293b;
+        }
+        .logs-filter-bar select {
+            height: 34px;
+            padding: 0 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 13px;
+            background: #fff;
+            color: #1e293b;
+        }
+        .logs-table-wrap {
+            overflow-x: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: #fff;
+        }
+        .logs-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        .logs-table th {
+            text-align: left;
+            padding: 10px 12px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            white-space: nowrap;
+        }
+        .logs-table td {
+            padding: 9px 12px;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: top;
+            color: #1e293b;
+        }
+        .logs-table tr:last-child td { border-bottom: none; }
+        .logs-table tr.log-level-warning td { background: #fffbeb; }
+        .logs-table tr.log-level-error td { background: #fef2f2; }
+        .log-time-cell {
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            color: #64748b;
+            font-size: 12px;
+        }
+        .log-cat-pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #eef2ff;
+            color: #3730a3;
+            white-space: nowrap;
+        }
+        .log-cat-pill.cat-auth { background: #ede9fe; color: #5b21b6; }
+        .log-cat-pill.cat-display { background: #e0f2fe; color: #075985; }
+        .log-cat-pill.cat-playlist { background: #e0e7ff; color: #3730a3; }
+        .log-cat-pill.cat-media { background: #dcfce7; color: #166534; }
+        .log-cat-pill.cat-user { background: #fef3c7; color: #92400e; }
+        .log-cat-pill.cat-cec { background: #f3e8ff; color: #6b21a8; }
+        .log-cat-pill.cat-system { background: #f1f5f9; color: #334155; }
+        .log-ram-badge {
+            display: inline-block;
+            margin-left: 6px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 600;
+            background: #e0f2fe;
+            color: #0369a1;
+            vertical-align: middle;
+        }
+        .log-target-tag {
+            font-weight: 600;
+            color: #0f172a;
+        }
+        .log-ip-cell {
+            white-space: nowrap;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 11.5px;
+            color: #64748b;
+        }
+        .logs-pagination {
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 12.5px;
+            color: #64748b;
+        }
+        html[data-theme="dark"] .logs-settings-card {
+            background: #162032;
+            border-color: #334155;
+        }
+        html[data-theme="dark"] .logs-settings-field label,
+        html[data-theme="dark"] .logs-buffer-bar,
+        html[data-theme="dark"] .logs-pagination {
+            color: #94a3b8;
+        }
+        html[data-theme="dark"] .logs-settings-field input[type="number"],
+        html[data-theme="dark"] .logs-settings-field select,
+        html[data-theme="dark"] .logs-filter-bar input[type="text"],
+        html[data-theme="dark"] .logs-filter-bar select {
+            background: #0f172a;
+            border-color: #334155;
+            color: #e2e8f0;
+        }
+        html[data-theme="dark"] .logs-buffer-bar {
+            border-top-color: #334155;
+        }
+        html[data-theme="dark"] .logs-table-wrap {
+            background: #1e293b;
+            border-color: #334155;
+        }
+        html[data-theme="dark"] .logs-table th {
+            background: #162032;
+            border-bottom-color: #334155;
+            color: #94a3b8;
+        }
+        html[data-theme="dark"] .logs-table td {
+            border-bottom-color: #293548;
+            color: #e2e8f0;
+        }
+        html[data-theme="dark"] .logs-table tr.log-level-warning td { background: #2c2108; }
+        html[data-theme="dark"] .logs-table tr.log-level-error td { background: #331418; }
+        html[data-theme="dark"] .log-target-tag { color: #f8fafc; }
+        html[data-theme="dark"] .log-time-cell,
+        html[data-theme="dark"] .log-ip-cell { color: #94a3b8; }
+        html[data-theme="dark"] .log-cat-pill.cat-auth { background: #312054; color: #ddd6fe; }
+        html[data-theme="dark"] .log-cat-pill.cat-display { background: #0c334a; color: #bae6fd; }
+        html[data-theme="dark"] .log-cat-pill.cat-playlist { background: #232d52; color: #c7d2fe; }
+        html[data-theme="dark"] .log-cat-pill.cat-media { background: #143322; color: #86efac; }
+        html[data-theme="dark"] .log-cat-pill.cat-user { background: #3b2d0c; color: #fde68a; }
+        html[data-theme="dark"] .log-cat-pill.cat-cec { background: #3b1d52; color: #e9d5ff; }
+        html[data-theme="dark"] .log-cat-pill.cat-system { background: #293548; color: #cbd5e1; }
+        html[data-theme="dark"] .log-ram-badge { background: #0c334a; color: #7dd3fc; }
     </style>
 </head>
 <body>
@@ -3047,6 +3255,7 @@
         <button class="tab-btn" data-tab="content" onclick="switchTab('content', this)">{{ 'Inhalte' if is_admin else 'Meine Inhalte' }}</button>
         {% if is_admin %}
         <button class="tab-btn" data-tab="users" onclick="switchTab('users', this)">Benutzer</button>
+        <button class="tab-btn" data-tab="logs" onclick="switchTab('logs', this)">Logs</button>
         {% endif %}
     </div>
 
@@ -4641,6 +4850,97 @@
         {% endif %}
     </div>
     </div>{# end tab-users #}
+
+    <div id="tab-logs" style="display:none">
+    <!-- ===== LOGS (ADMIN ONLY) ===== -->
+    <div class="section">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+            <h2 style="margin: 0;">Aktivitätsprotokoll (Logs)</h2>
+        </div>
+
+        <div class="logs-settings-card">
+            <form id="logs-settings-form" method="POST" action="{{ url_for('update_log_settings') }}" class="logs-settings-form" onsubmit="return saveLogSettings(event);">
+                <div class="logs-settings-field">
+                    <label for="log-retention-days">Aufbewahrungszeitraum (Tage)</label>
+                    <input type="number" id="log-retention-days" name="log_retention_days"
+                           min="1" max="365" value="{{ log_status.retention_days if log_status else 30 }}" required style="width: 110px;">
+                </div>
+                <div class="logs-settings-field">
+                    <label for="log-flush-interval">SD-Karten-Schreibintervall (Polling)</label>
+                    <select id="log-flush-interval" name="log_flush_interval_sec">
+                        {% set cur_flush = log_status.flush_interval_sec if log_status else 60 %}
+                        <option value="30" {% if cur_flush == 30 %}selected{% endif %}>Alle 30 Sekunden</option>
+                        <option value="60" {% if cur_flush == 60 %}selected{% endif %}>Alle 60 Sekunden (Standard)</option>
+                        <option value="300" {% if cur_flush == 300 %}selected{% endif %}>Alle 5 Minuten</option>
+                        <option value="900" {% if cur_flush == 900 %}selected{% endif %}>Alle 15 Minuten</option>
+                        <option value="1800" {% if cur_flush == 1800 %}selected{% endif %}>Alle 30 Minuten</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-sm btn-primary">Einstellungen speichern</button>
+                <span id="logs-settings-feedback" style="font-size: 12.5px; color: #16a34a;"></span>
+            </form>
+
+            <div class="logs-buffer-bar">
+                <div id="logs-buffer-status">
+                    RAM-Puffer: <strong>{{ log_status.buffered_count if log_status else 0 }}</strong> Einträge wartend
+                    {% if log_status and log_status.last_flush_at %}
+                    · Letzter SD-Schreibvorgang: <strong>{{ log_status.last_flush_at }}</strong>
+                    {% else %}
+                    · Noch kein Schreibvorgang seit Serverstart
+                    {% endif %}
+                </div>
+                <div class="logs-buffer-actions">
+                    <button type="button" class="btn-sm btn-secondary" onclick="flushLogsNow()">💾 Jetzt auf SD-Karte schreiben</button>
+                    <button type="button" class="btn-sm btn-danger" onclick="clearLogsNow()">🗑 Logs leeren</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="logs-filter-bar">
+            <input type="text" id="logs-filter-q" placeholder="Suchen (Akteur, Ziel, Details, IP)…"
+                   onkeydown="if(event.key==='Enter'){event.preventDefault(); loadAdminLogs(1);}">
+            <select id="logs-filter-category" onchange="loadAdminLogs(1)">
+                <option value="">Alle Kategorien</option>
+                {% for key, label in log_categories.items() %}
+                <option value="{{ key }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+            <select id="logs-filter-level" onchange="loadAdminLogs(1)">
+                <option value="">Alle Typen</option>
+                <option value="info">Info</option>
+                <option value="warning">Warnung</option>
+                <option value="error">Fehler</option>
+            </select>
+            <button type="button" class="btn-sm btn-secondary" onclick="loadAdminLogs(1)">↻ Aktualisieren</button>
+        </div>
+
+        <div class="logs-table-wrap">
+            <table class="logs-table">
+                <thead>
+                    <tr>
+                        <th>Zeitpunkt</th>
+                        <th>Kategorie</th>
+                        <th>Akteur</th>
+                        <th>Aktion &amp; Details</th>
+                        <th>IP</th>
+                    </tr>
+                </thead>
+                <tbody id="logs-table-body">
+                    <tr><td colspan="5" style="text-align:center; padding: 24px; color: #888;">Logs werden geladen…</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="logs-pagination">
+            <span id="logs-count-info">0 Einträge</span>
+            <div style="display: flex; gap: 6px; align-items: center;">
+                <button type="button" class="btn-sm btn-secondary" id="logs-prev-btn" onclick="stepLogsPage(-1)" disabled>← Zurück</button>
+                <span id="logs-page-info">Seite 1 / 1</span>
+                <button type="button" class="btn-sm btn-secondary" id="logs-next-btn" onclick="stepLogsPage(1)" disabled>Weiter →</button>
+            </div>
+        </div>
+    </div>
+    </div>{# end tab-logs #}
     {% endif %}
 
 </div>
@@ -4651,13 +4951,16 @@
 
     // Tab switching
     function switchTab(name, btn) {
-        ['displays', 'content', 'users'].forEach(function(t) {
+        ['displays', 'content', 'users', 'logs'].forEach(function(t) {
             var el = document.getElementById('tab-' + t);
             if (el) el.style.display = t === name ? '' : 'none';
         });
         document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
         btn.classList.add('active');
         sessionStorage.setItem('adminTab', name);
+        if (name === 'logs' && typeof window.loadAdminLogs === 'function') {
+            window.loadAdminLogs(1);
+        }
     }
     // Restore tab on page load
     (function() {
@@ -5586,6 +5889,154 @@
     if (document.querySelector('[data-heartbeat-display]')) {
         setInterval(refreshHeartbeats, 15000);
     }
+
+    {% if is_admin %}
+    // --- Activity Logs Tab Controller (Admin only) ---
+    var logsCurrentPage = 1;
+    var logsTotalPages = 1;
+
+    function escLogHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function formatLogDateDe(iso) {
+        if (!iso || iso.length < 19) return iso || '';
+        return iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' + iso.slice(0, 4) + ' ' + iso.slice(11, 19);
+    }
+
+    function renderLogsStatus(status) {
+        var el = document.getElementById('logs-buffer-status');
+        if (!el || !status) return;
+        var flushPart = status.last_flush_at
+            ? ' · Letzter SD-Schreibvorgang: <strong>' + escLogHtml(status.last_flush_at) + '</strong>'
+            : ' · Noch kein Schreibvorgang seit Serverstart';
+        el.innerHTML = 'RAM-Puffer: <strong>' + (status.buffered_count || 0) + '</strong> Einträge wartend'
+            + flushPart
+            + ' · Intervall: <strong>' + (status.flush_interval_sec || 60) + ' s</strong>';
+    }
+
+    window.loadAdminLogs = function(page) {
+        logsCurrentPage = Math.max(1, page || 1);
+        var q = (document.getElementById('logs-filter-q') || {}).value || '';
+        var cat = (document.getElementById('logs-filter-category') || {}).value || '';
+        var lvl = (document.getElementById('logs-filter-level') || {}).value || '';
+        var params = new URLSearchParams();
+        params.set('page', String(logsCurrentPage));
+        if (q.trim()) params.set('q', q.trim());
+        if (cat) params.set('category', cat);
+        if (lvl) params.set('level', lvl);
+
+        fetch('{{ url_for("api_admin_logs") }}?' + params.toString(), {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (!data || !data.ok) return;
+            renderLogsStatus(data.status);
+            logsCurrentPage = data.page || 1;
+            logsTotalPages = data.total_pages || 1;
+
+            var tbody = document.getElementById('logs-table-body');
+            if (!tbody) return;
+            var cats = data.categories || {};
+            if (!data.entries || !data.entries.length) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 24px; color: #888;">Keine Einträge im gewählten Zeitraum gefunden.</td></tr>';
+            } else {
+                tbody.innerHTML = data.entries.map(function(e) {
+                    var catLabel = cats[e.category] || e.category || 'System';
+                    var ramTag = e.buffered ? '<span class="log-ram-badge" title="Noch im RAM-Puffer – wird beim nächsten Polling-Zyklus auf die SD-Karte geschrieben">RAM</span>' : '';
+                    var targetHtml = e.target ? '<span class="log-target-tag">' + escLogHtml(e.target) + '</span>' + (e.details ? ' – ' : '') : '';
+                    var detailHtml = escLogHtml(e.details || e.action || '');
+                    var lvlClass = e.level === 'error' ? 'log-level-error' : (e.level === 'warning' ? 'log-level-warning' : '');
+                    return '<tr class="' + lvlClass + '">'
+                        + '<td class="log-time-cell">' + escLogHtml(formatLogDateDe(e.created_at)) + ramTag + '</td>'
+                        + '<td><span class="log-cat-pill cat-' + escLogHtml(e.category) + '">' + escLogHtml(catLabel) + '</span></td>'
+                        + '<td>' + escLogHtml(e.actor) + '</td>'
+                        + '<td>' + targetHtml + detailHtml + '</td>'
+                        + '<td class="log-ip-cell">' + escLogHtml(e.ip || '–') + '</td>'
+                        + '</tr>';
+                }).join('');
+            }
+
+            var countEl = document.getElementById('logs-count-info');
+            if (countEl) countEl.textContent = (data.total || 0) + (data.total === 1 ? ' Eintrag' : ' Einträge') + ' (letzte ' + (data.status ? data.status.retention_days : 30) + ' Tage)';
+            var pageEl = document.getElementById('logs-page-info');
+            if (pageEl) pageEl.textContent = 'Seite ' + logsCurrentPage + ' / ' + logsTotalPages;
+            var prevBtn = document.getElementById('logs-prev-btn');
+            var nextBtn = document.getElementById('logs-next-btn');
+            if (prevBtn) prevBtn.disabled = logsCurrentPage <= 1;
+            if (nextBtn) nextBtn.disabled = logsCurrentPage >= logsTotalPages;
+        })
+        .catch(function() { /* ignore transient errors */ });
+    };
+
+    window.stepLogsPage = function(delta) {
+        var target = Math.max(1, Math.min(logsTotalPages, logsCurrentPage + delta));
+        if (target !== logsCurrentPage) window.loadAdminLogs(target);
+    };
+
+    window.saveLogSettings = function(ev) {
+        ev.preventDefault();
+        var form = document.getElementById('logs-settings-form');
+        var fb = document.getElementById('logs-settings-feedback');
+        if (!form) return false;
+        fetch(form.action, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: new FormData(form)
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (fb) {
+                fb.style.color = data.ok ? '#16a34a' : '#dc2626';
+                fb.textContent = data.ok ? '✓ Gespeichert' : (data.error || 'Fehler beim Speichern');
+                setTimeout(function() { fb.textContent = ''; }, 3000);
+            }
+            if (data.ok) {
+                renderLogsStatus(data.status);
+                window.loadAdminLogs(1);
+            }
+        });
+        return false;
+    };
+
+    window.flushLogsNow = function() {
+        fetch('{{ url_for("flush_logs_now") }}', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data && data.ok) {
+                renderLogsStatus(data.status);
+                window.loadAdminLogs(logsCurrentPage);
+            }
+        });
+    };
+
+    window.clearLogsNow = function() {
+        if (!confirm('Wirklich alle gespeicherten und gepufferten Logs unwiderruflich löschen?')) return;
+        fetch('{{ url_for("clear_logs_route") }}', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data && data.ok) {
+                renderLogsStatus(data.status);
+                window.loadAdminLogs(1);
+            }
+        });
+    };
+
+    if (document.getElementById('tab-logs') && document.getElementById('tab-logs').style.display !== 'none') {
+        window.loadAdminLogs(1);
+    }
+    {% endif %}
 })();
 </script>
 
