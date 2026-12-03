@@ -72,6 +72,67 @@ from cec_control import (
 
 cec_scheduler = CecPowerScheduler(get_all_displays, get_display_power_schedule)
 _manual_screen_wash_tokens = {}  # {display_id: float timestamp}
+_display_heartbeats = {}         # {display_id: {'last_seen': float, 'ip': str}}
+_heartbeat_lock = threading.Lock()
+HEARTBEAT_ONLINE_THRESHOLD_SEC = 35  # 3x 10s poll interval + 5s grace
+
+
+def _record_display_heartbeat(display_id):
+    """Record a live kiosk poll for display_id (in-memory, avoids SD card writes)."""
+    ip = (request.headers.get('X-Forwarded-For') or request.remote_addr or '').split(',')[0].strip()
+    now_ts = time.time()
+    with _heartbeat_lock:
+        _display_heartbeats[display_id] = {'last_seen': now_ts, 'ip': ip}
+
+
+def _format_display_heartbeat(display_id, now=None):
+    """Return formatted heartbeat status dict for a display."""
+    with _heartbeat_lock:
+        entry = _display_heartbeats.get(display_id)
+    if not entry:
+        return {
+            'state': 'never',
+            'label': 'Nicht verbunden',
+            'detail': 'Seit Serverstart noch kein Abruf durch ein Display',
+            'last_seen_iso': '',
+        }
+    now_ts = time.time() if now is None else float(now)
+    last_ts = entry['last_seen']
+    age = max(0, int(now_ts - last_ts))
+    last_dt = datetime.fromtimestamp(last_ts)
+    time_str = last_dt.strftime('%H:%M:%S')
+    full_str = last_dt.strftime('%d.%m.%Y %H:%M:%S')
+    ip = entry.get('ip') or ''
+    ip_suffix = f' ({ip})' if ip else ''
+
+    if age <= HEARTBEAT_ONLINE_THRESHOLD_SEC:
+        detail = f'Zuletzt aktiv vor {age} Sek. · {time_str}{ip_suffix}'
+        return {
+            'state': 'online',
+            'label': 'Online',
+            'detail': detail,
+            'last_seen_iso': last_dt.isoformat(timespec='seconds'),
+        }
+
+    if age < 60:
+        label = f'Seit {age} Sek. offline'
+    elif age < 3600:
+        mins = age // 60
+        label = f'Seit {mins} Min. offline'
+    elif age < 86400:
+        hours = age // 3600
+        label = f'Seit {hours} Std. offline'
+    else:
+        days = age // 86400
+        unit = 'Tag' if days == 1 else 'Tagen'
+        label = f'Seit {days} {unit} offline'
+
+    return {
+        'state': 'offline',
+        'label': label,
+        'detail': f'Zuletzt gesehen: {full_str}{ip_suffix}',
+        'last_seen_iso': last_dt.isoformat(timespec='seconds'),
+    }
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = config.secret_key
@@ -858,6 +919,8 @@ def display_api(slug):
         return jsonify({'error': 'Display nicht gefunden'}), 404
 
     preview_user_id = _resolve_preview_override_user_id(display['id'])
+    if preview_user_id is None:
+        _record_display_heartbeat(display['id'])
 
     common = {
         'background_color': display['background_color'],
@@ -885,7 +948,7 @@ def display_api(slug):
     selected_id = display['selected_media_id']
     media = get_newest_media(user_id=0) if selected_id == 0 else get_media(selected_id)
     if not media:
-        return jsonify({'error': 'Kein Inhalt verfügbar'}), 404
+        return jsonify({**common, 'mode': 'empty', 'items': []})
 
     response = {
         **common,
@@ -916,6 +979,8 @@ def zone_api(slug, zone_index):
         return jsonify({'error': 'Zone nicht gefunden'}), 404
 
     preview_user_id = _resolve_preview_override_user_id(display['id'])
+    if preview_user_id is None:
+        _record_display_heartbeat(display['id'])
 
     common = {
         'background_color': display['background_color'],
@@ -943,7 +1008,7 @@ def zone_api(slug, zone_index):
     selected_id = zone['selected_media_id']
     media = get_newest_media(user_id=0) if selected_id == 0 else get_media(selected_id)
     if not media:
-        return jsonify({'error': 'Kein Inhalt verfügbar'}), 404
+        return jsonify({**common, 'mode': 'empty', 'items': []})
 
     response = {
         **common,
@@ -1194,6 +1259,7 @@ def admin():
         for d in displays
     }
     display_power_statuses = cec_scheduler.get_power_statuses()
+    display_heartbeats = {d['id']: _format_display_heartbeat(d['id']) for d in displays}
     cec_device_owners = {d['cec_device']: d for d in displays if d['cec_device']}
     now_dt = datetime.now()
     server_time_str = now_dt.strftime('%H:%M')
@@ -1397,6 +1463,7 @@ def admin():
         display_power_schedules=display_power_schedules,
         display_power_next=display_power_next,
         display_power_statuses=display_power_statuses,
+        display_heartbeats=display_heartbeats,
         cec_device_options=CEC_DEVICE_OPTIONS,
         cec_device_labels=CEC_DEVICE_LABELS,
         cec_device_owners=cec_device_owners,
@@ -2413,6 +2480,17 @@ def api_displays_power_status():
             'paused_until_formatted': next_times['paused_until_formatted'],
         }
     return jsonify(result)
+
+
+@app.route('/api/displays/heartbeat')
+@login_required
+def api_displays_heartbeat():
+    """Return live heartbeat status (online / offline / never) for all displays."""
+    now_ts = time.time()
+    return jsonify({
+        str(d['id']): _format_display_heartbeat(d['id'], now=now_ts)
+        for d in get_all_displays()
+    })
 
 
 @app.route('/admin/media/<int:media_id>/protect', methods=['POST'])
