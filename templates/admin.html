@@ -2957,6 +2957,38 @@
                 + Neues Display
             </button>
         </div>
+
+        <div class="form-bg" id="new-display-form" style="display: none; margin-bottom: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="font-size: 15px; font-weight: 600; color: #333; margin: 0;">Neues Display hinzufügen</h3>
+                <button type="button" class="btn-sm btn-secondary" onclick="toggleNewDisplayForm()" style="padding: 2px 8px; font-size: 11px;">✕ Schließen</button>
+            </div>
+            <form method="POST" action="{{ url_for('create_display_route') }}">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Name</label>
+                        <input type="text" name="name" placeholder="z.B. Empfang" required>
+                    </div>
+                    <div class="form-group">
+                        <label>URL-Kürzel</label>
+                        <input type="text" name="slug" placeholder="z.B. empfang"
+                               pattern="[a-z0-9][a-z0-9\-]*" title="Nur Kleinbuchstaben, Ziffern und Bindestriche" required>
+                    </div>
+                    <div class="form-group form-group-sm">
+                        <label>Breite (px)</label>
+                        <input type="number" name="width" value="1920" min="1" required>
+                    </div>
+                    <div class="form-group form-group-sm">
+                        <label>Höhe (px)</label>
+                        <input type="number" name="height" value="1080" min="1" required>
+                    </div>
+                    <div>
+                        <label>&nbsp;</label>
+                        <button type="submit" class="btn-success">Hinzufügen</button>
+                    </div>
+                </div>
+            </form>
+        </div>
         {% else %}
         <div style="margin-bottom: 14px;">
             <h2 style="margin-bottom: 0;">Meine Displays</h2>
@@ -3791,46 +3823,6 @@
             </div>
             {% endfor %}
         </div>
-
-        {% if is_admin %}
-        <div style="margin-top: 15px;">
-            <button type="button" class="btn btn-secondary" id="btn-new-display-bottom" onclick="toggleNewDisplayForm()">
-                + Neues Display hinzufügen
-            </button>
-        </div>
-
-        <div class="form-bg" id="new-display-form" style="display: none; margin-top: 15px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                <h3 style="font-size: 15px; font-weight: 600; color: #333; margin: 0;">Neues Display hinzufügen</h3>
-                <button type="button" class="btn-sm btn-secondary" onclick="toggleNewDisplayForm()" style="padding: 2px 8px; font-size: 11px;">✕ Schließen</button>
-            </div>
-            <form method="POST" action="{{ url_for('create_display_route') }}">
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Name</label>
-                        <input type="text" name="name" placeholder="z.B. Empfang" required>
-                    </div>
-                    <div class="form-group">
-                        <label>URL-Kürzel</label>
-                        <input type="text" name="slug" placeholder="z.B. empfang"
-                               pattern="[a-z0-9][a-z0-9\-]*" title="Nur Kleinbuchstaben, Ziffern und Bindestriche" required>
-                    </div>
-                    <div class="form-group form-group-sm">
-                        <label>Breite (px)</label>
-                        <input type="number" name="width" value="1920" min="1" required>
-                    </div>
-                    <div class="form-group form-group-sm">
-                        <label>Höhe (px)</label>
-                        <input type="number" name="height" value="1080" min="1" required>
-                    </div>
-                    <div>
-                        <label>&nbsp;</label>
-                        <button type="submit" class="btn-success">Hinzufügen</button>
-                    </div>
-                </div>
-            </form>
-        </div>
-        {% endif %}
     </div>
     </div>{# end tab-displays #}
 
@@ -4697,20 +4689,16 @@
     function toggleNewDisplayForm() {
         var form = document.getElementById('new-display-form');
         var btnTop = document.getElementById('btn-new-display-top');
-        var btnBottom = document.getElementById('btn-new-display-bottom');
         if (!form) return;
         var isHidden = form.style.display === 'none';
         if (isHidden) {
             form.style.display = 'block';
             if (btnTop) btnTop.textContent = '✕ Abbrechen';
-            if (btnBottom) btnBottom.style.display = 'none';
-            form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             var nameInput = form.querySelector('input[name="name"]');
             if (nameInput) nameInput.focus();
         } else {
             form.style.display = 'none';
             if (btnTop) btnTop.textContent = '+ Neues Display';
-            if (btnBottom) btnBottom.style.display = '';
         }
     }
 
