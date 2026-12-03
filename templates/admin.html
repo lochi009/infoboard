@@ -3983,7 +3983,7 @@
                             </table>
                         </div>
                         <div class="zone-panel-footer">
-                            <form class="playlist-add-form" data-display="{{ d.id }}">
+                            <form class="playlist-add-form" data-display="{{ d.id }}" autocomplete="off">
                                 <div class="playlist-add-row">
                                     <select name="media_id" required aria-label="Inhalt auswählen">
                                         <option value="" disabled selected>+ Inhalt zur Playlist hinzufügen…</option>
@@ -3993,7 +3993,7 @@
                                     </select>
                                     <span class="playlist-add-dur">
                                         <span>Dauer:</span>
-                                        <input type="number" name="duration" value="{{ d.cycle_interval }}" min="1" required aria-label="Dauer in Sekunden">
+                                        <input type="number" name="duration" value="{{ d.cycle_interval }}" min="1" required aria-label="Dauer in Sekunden" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other">
                                         <span>s</span>
                                     </span>
                                     <button type="submit">+ Hinzufügen</button>
@@ -4102,7 +4102,7 @@
                             </table>
                         </div>
                         <div class="zone-panel-footer">
-                            <form class="zone-playlist-add-form" data-zone="{{ zone.id }}">
+                            <form class="zone-playlist-add-form" data-zone="{{ zone.id }}" autocomplete="off">
                                 <div class="playlist-add-row">
                                     <select name="media_id" required aria-label="Inhalt auswählen">
                                         <option value="" disabled selected>+ Inhalt zur Playlist „{{ zone_label }}“ hinzufügen…</option>
@@ -4112,7 +4112,7 @@
                                     </select>
                                     <span class="playlist-add-dur">
                                         <span>Dauer:</span>
-                                        <input type="number" name="duration" value="{{ zone.cycle_interval }}" min="1" required aria-label="Dauer in Sekunden">
+                                        <input type="number" name="duration" value="{{ zone.cycle_interval }}" min="1" required aria-label="Dauer in Sekunden" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other">
                                         <span>s</span>
                                     </span>
                                     <button type="submit">+ Hinzufügen</button>
