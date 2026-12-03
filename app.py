@@ -8,6 +8,8 @@ import subprocess
 import threading
 import time
 import shutil
+import atexit
+from collections import deque
 from datetime import datetime, timedelta
 from functools import wraps
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -51,6 +53,8 @@ from models import (
     get_user_zone_permissions, has_user_zone_permission, set_user_zone_permissions,
     get_display_by_cec_device, get_display_power_schedule, set_display_power_schedule,
     get_display_ticker, set_display_ticker, get_all_display_tickers,
+    insert_activity_logs_batch, get_activity_logs, get_activity_logs_count,
+    purge_old_activity_logs, clear_activity_logs,
 )
 from cec_control import (
     CEC_DEVICE_LABELS,
@@ -70,7 +74,173 @@ from cec_control import (
     probe_cec_devices,
 )
 
-cec_scheduler = CecPowerScheduler(get_all_displays, get_display_power_schedule)
+LOG_FLUSH_MAX_BUFFER = 200
+LOG_PURGE_INTERVAL_SEC = 3600  # Purge expired rows at most once per hour
+LOG_CATEGORIES = {
+    'auth': 'Anmeldung',
+    'display': 'Displays',
+    'playlist': 'Playlists',
+    'media': 'Medien',
+    'user': 'Benutzer',
+    'cec': 'HDMI-CEC',
+    'system': 'System',
+}
+
+
+class ActivityLogWriter:
+    """Buffers activity log entries in RAM and flushes them in batches via a polling thread
+    to minimize SD card wear on Raspberry Pi deployments."""
+
+    def __init__(self):
+        self._buffer = deque()
+        self._lock = threading.Lock()
+        self._stop_event = threading.Event()
+        self._wake_event = threading.Event()
+        self._thread = None
+        self._last_flush_at = None
+        self._last_flush_count = 0
+        self._last_purge_ts = 0.0
+        self._flush_interval_sec = 60
+        self._retention_days = 30
+
+    def reload_settings(self):
+        try:
+            days = int(get_setting('log_retention_days', '30'))
+            self._retention_days = max(1, min(365, days))
+        except (TypeError, ValueError):
+            self._retention_days = 30
+        try:
+            interval = int(get_setting('log_flush_interval_sec', '60'))
+            self._flush_interval_sec = max(10, min(3600, interval))
+        except (TypeError, ValueError):
+            self._flush_interval_sec = 60
+        self._wake_event.set()
+
+    def start(self):
+        self.reload_settings()
+        with self._lock:
+            if self._thread and self._thread.is_alive():
+                return
+            self._stop_event.clear()
+            self._thread = threading.Thread(
+                target=self._run_loop,
+                name='activity-log-writer',
+                daemon=True,
+            )
+            self._thread.start()
+
+    def stop(self):
+        self._stop_event.set()
+        self._wake_event.set()
+        self.flush(force_purge=False)
+
+    def log(self, category, action, actor='System', actor_user_id=None,
+            target='', details='', ip='', level='info'):
+        entry = {
+            'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            'category': category if category in LOG_CATEGORIES else 'system',
+            'action': str(action or '')[:120],
+            'actor': str(actor or 'System')[:120],
+            'actor_user_id': actor_user_id,
+            'target': str(target or '')[:200],
+            'details': str(details or '')[:600],
+            'ip': str(ip or '')[:64],
+            'level': level if level in ('info', 'warning', 'error') else 'info',
+        }
+        should_flush = False
+        with self._lock:
+            self._buffer.append(entry)
+            if len(self._buffer) >= LOG_FLUSH_MAX_BUFFER:
+                should_flush = True
+        if should_flush:
+            self._wake_event.set()
+
+    def get_buffered_entries(self):
+        with self._lock:
+            return list(self._buffer)
+
+    def clear_buffer(self):
+        with self._lock:
+            self._buffer.clear()
+
+    def flush(self, force_purge=False):
+        with self._lock:
+            if not self._buffer:
+                batch = []
+            else:
+                batch = list(self._buffer)
+                self._buffer.clear()
+
+        written = 0
+        if batch:
+            try:
+                written = insert_activity_logs_batch(batch)
+                self._last_flush_at = datetime.now().strftime('%d.%m.%Y %H:%M:%S')
+                self._last_flush_count = written
+            except Exception as exc:
+                # Re-queue entries at the front so they are not lost on transient error
+                with self._lock:
+                    for item in reversed(batch):
+                        self._buffer.appendleft(item)
+                print(f'[Logs] Fehler beim Schreiben des Log-Puffers: {exc}')
+                return 0
+
+        now_ts = time.time()
+        if force_purge or (now_ts - self._last_purge_ts >= LOG_PURGE_INTERVAL_SEC):
+            try:
+                purge_old_activity_logs(self._retention_days)
+                self._last_purge_ts = now_ts
+            except Exception as exc:
+                print(f'[Logs] Fehler beim Bereinigen alter Logs: {exc}')
+
+        return written
+
+    def get_status(self):
+        with self._lock:
+            buf_len = len(self._buffer)
+        return {
+            'buffered_count': buf_len,
+            'last_flush_at': self._last_flush_at or '',
+            'last_flush_count': self._last_flush_count,
+            'flush_interval_sec': self._flush_interval_sec,
+            'retention_days': self._retention_days,
+        }
+
+    def _run_loop(self):
+        while not self._stop_event.is_set():
+            wait_sec = max(10, self._flush_interval_sec)
+            self._wake_event.wait(timeout=wait_sec)
+            self._wake_event.clear()
+            if self._stop_event.is_set():
+                break
+            self.flush(force_purge=False)
+
+
+log_writer = ActivityLogWriter()
+atexit.register(log_writer.stop)
+
+
+def _cec_log_callback(display_id, action, ok, message, source):
+    disp = get_display(display_id)
+    target = disp['name'] if disp else f'Display #{display_id}'
+    actor = 'CEC-Neustart' if source == 'startup' else 'CEC-Zeitplan'
+    act_name = 'cec_power_on' if action == 'on' else 'cec_power_off'
+    log_writer.log(
+        category='cec',
+        action=act_name,
+        actor=actor,
+        actor_user_id=None,
+        target=target,
+        details=message,
+        level='info' if ok else 'error',
+    )
+
+
+cec_scheduler = CecPowerScheduler(
+    get_all_displays,
+    get_display_power_schedule,
+    on_log_event=_cec_log_callback,
+)
 _manual_screen_wash_tokens = {}  # {display_id: float timestamp}
 _display_heartbeats = {}         # {display_id: {'last_seen': float, 'ip': str}}
 _heartbeat_lock = threading.Lock()
@@ -283,6 +453,34 @@ def _resolve_playlist_user_id(display_id, zone_index):
     if not has_user_zone_permission(current_user.db_id, display_id, zone_index):
         abort(403)
     return current_user.db_id
+
+
+def log_action(category, action, details='', target='', level='info', actor=None, actor_user_id=None):
+    """Record a user, admin, or system action into the buffered activity log."""
+    ip = ''
+    try:
+        ip = (request.headers.get('X-Forwarded-For') or request.remote_addr or '').split(',')[0].strip()
+    except RuntimeError:
+        pass
+    if actor is None:
+        try:
+            if current_user.is_authenticated:
+                actor = 'Administrator' if current_user.is_admin else f'{current_user.display_name} (@{current_user.username})'
+                actor_user_id = current_user.db_id
+            else:
+                actor = 'Anonym'
+        except RuntimeError:
+            actor = 'System'
+    log_writer.log(
+        category=category,
+        action=action,
+        actor=actor,
+        actor_user_id=actor_user_id,
+        target=target,
+        details=details,
+        ip=ip,
+        level=level,
+    )
 
 
 def _delete_media_files(result):
@@ -1130,11 +1328,14 @@ def login():
         password = request.form.get('password') or ''
         if username == config.admin_username and verify_password(password):
             login_user(User(f'admin:{config.admin_username}', 0, config.admin_username, 'Administrator', role='admin'))
+            log_action('auth', 'login', details='Erfolgreich angemeldet', target=config.admin_username, actor='Administrator', actor_user_id=0)
             return redirect(url_for('admin'))
         db_user = get_user_by_username(username)
         if db_user and bcrypt.checkpw(password.encode('utf-8'), db_user['password_hash'].encode('utf-8')):
             login_user(User(f'user:{db_user["id"]}', db_user['id'], db_user['username'], db_user['display_name'], role=db_user['role']))
+            log_action('auth', 'login', details='Erfolgreich angemeldet', target=db_user['username'], actor=f'{db_user["display_name"]} (@{db_user["username"]})', actor_user_id=db_user['id'])
             return redirect(url_for('admin'))
+        log_action('auth', 'login_failed', details=f'Fehlgeschlagener Anmeldeversuch für „{username or "(leer)"}“', target=username, level='warning', actor='Anonym')
         flash('Ungültiger Benutzername oder Passwort', 'error')
 
     return render_template('login.html')
@@ -1143,6 +1344,7 @@ def login():
 @app.route('/logout')
 @login_required
 def logout():
+    log_action('auth', 'logout', details='Abgemeldet', target=current_user.username)
     logout_user()
     return redirect(url_for('login'))
 
@@ -1509,6 +1711,8 @@ def admin():
         display_tickers=display_tickers,
         display_admin_tickers=display_admin_tickers,
         display_effective_tickers=display_effective_tickers,
+        log_status=log_writer.get_status() if is_admin else None,
+        log_categories=LOG_CATEGORIES,
     )
 
 
@@ -1535,6 +1739,7 @@ def create_display_route():
         return redirect(url_for('admin'))
 
     display_id = create_display(name, slug, width, height)
+    log_action('display', 'display_create', details=f'Neues Display ({width}×{height} px, Slug: {slug}) erstellt', target=name)
     display = get_display(display_id)
 
     # Render all existing PDFs for this new display
@@ -1639,6 +1844,7 @@ def update_display_settings(display_id):
     else:
         flash('Einstellungen gespeichert', 'success')
 
+    log_action('display', 'display_settings_update', details=f'Display-Einstellungen gespeichert ({display["width"]}×{display["height"]} px)', target=display['name'])
     return redirect(url_for('admin'))
 
 
@@ -1660,6 +1866,7 @@ def update_display_ticker_route(display_id):
 
     ticker_text = request.form.get('ticker_text', '').strip()[:1000]
     set_display_ticker(display_id, target_uid, ticker_text)
+    log_action('display', 'ticker_update', details=('Lauftext aktualisiert' if ticker_text else 'Lauftext geleert'), target=display['name'])
 
     if ticker_text:
         flash(f'Ticker für „{display["name"]}“ gespeichert', 'success')
@@ -1683,6 +1890,7 @@ def trigger_display_screen_wash(display_id):
 
     token = time.time()
     _manual_screen_wash_tokens[display_id] = token
+    log_action('display', 'screen_wash', details='Manueller Screen-Wash ausgelöst', target=display['name'])
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         return jsonify({'ok': True, 'trigger': token})
     flash(f'Screen-Wash für „{display["name"]}“ ausgelöst.', 'success')
@@ -1696,6 +1904,8 @@ def delete_display_route(display_id):
     if len(displays) <= 1:
         flash('Das letzte Display kann nicht gelöscht werden', 'error')
         return redirect(url_for('admin'))
+    disp = get_display(display_id)
+    disp_name = disp['name'] if disp else f'Display #{display_id}'
 
     # Clean up render files (single pages + spreads)
     render_filenames = (
@@ -1712,6 +1922,7 @@ def delete_display_route(display_id):
                 pass
 
     delete_display(display_id)
+    log_action('display', 'display_delete', details='Display gelöscht', target=disp_name, level='warning')
     flash('Display gelöscht', 'success')
     return redirect(url_for('admin'))
 
@@ -1736,6 +1947,8 @@ def playlist_add(display_id):
         flash('Inhalt nicht gefunden', 'error')
         return redirect(url_for('admin'))
     new_id = add_playlist_item(display_id, media_id, duration, user_id=target_uid)
+    disp = get_display(display_id)
+    log_action('playlist', 'playlist_add', details=f'„{media["original_name"]}“ ({duration} s) zur Vollbild-Playlist hinzugefügt', target=disp['name'] if disp else f'Display #{display_id}')
     if is_ajax:
         page_count = get_pdf_page_count(media_id, display_id) if media['content_type'] == 'pdf' else 0
         image_count = len(get_gallery_images(media_id)) if media['content_type'] == 'gallery' else 0
@@ -1758,6 +1971,8 @@ def playlist_add(display_id):
 def playlist_remove(display_id, item_id):
     target_uid = _resolve_playlist_user_id(display_id, 0)
     remove_playlist_item(item_id, display_id, user_id=target_uid)
+    disp = get_display(display_id)
+    log_action('playlist', 'playlist_remove', details=f'Eintrag #{item_id} aus Vollbild-Playlist entfernt', target=disp['name'] if disp else f'Display #{display_id}')
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         return jsonify({'ok': True})
     return redirect(url_for('admin'))
@@ -1942,6 +2157,7 @@ def upload_file():
         content_type, original_name, filename=unique_filename,
         file_size=file_size, user_id=current_user.db_id,
     )
+    log_action('media', 'media_upload', details=f'{content_type.upper()} hochgeladen ({max(1, file_size // 1024)} KB)', target=original_name)
 
     # For PDFs: render in background so the upload response is immediate
     if content_type == 'pdf':
@@ -1978,6 +2194,7 @@ def add_url():
     final_url = make_youtube_embed(raw_url) if content_type == 'youtube' else raw_url
 
     add_media(content_type, name, url=final_url, user_id=current_user.db_id)
+    log_action('media', 'url_add', details=f'{content_type.upper()} hinzugefügt ({raw_url})', target=name)
     flash(f'"{name}" erfolgreich hinzugefügt', 'success')
     return redirect(url_for('admin'))
 
@@ -2048,6 +2265,7 @@ def rename_media(media_id):
         new_name += '.pdf'
 
     update_media_name(media_id, new_name)
+    log_action('media', 'media_rename', details=f'Umbenannt von „{media["original_name"]}“ zu „{new_name}“', target=new_name)
     flash('Umbenennung erfolgreich', 'success')
     return redirect(url_for('admin'))
 
@@ -2066,6 +2284,7 @@ def delete_media_item(media_id):
         return redirect(url_for('admin'))
 
     _delete_media_files(result)
+    log_action('media', 'media_delete', details=f'Medium ({media["content_type"]}) gelöscht', target=media['original_name'], level='warning')
     flash('Inhalt erfolgreich gelöscht', 'success')
     return redirect(url_for('admin'))
 
@@ -2088,6 +2307,7 @@ def update_global_settings():
     else:
         set_setting('auto_cleanup_enabled', auto_cleanup_enabled)
         set_setting('auto_cleanup_days', auto_cleanup_days)
+        log_action('system', 'settings_update', details=f'Auto-Cleanup: {auto_cleanup_enabled}, {auto_cleanup_days} Tage', target='Globale Einstellungen')
         flash('Einstellungen gespeichert', 'success')
 
     return redirect(url_for('admin'))
@@ -2097,6 +2317,7 @@ def update_global_settings():
 @admin_required
 def manual_cleanup():
     deleted_count = cleanup_old_media(app.config['UPLOAD_FOLDER'])
+    log_action('media', 'manual_cleanup', details=f'Manuelle Bereinigung: {deleted_count} alte Datei(en) gelöscht', target='Medienbibliothek')
     if deleted_count > 0:
         flash(f'{deleted_count} alte Datei(en) gelöscht', 'success')
     else:
@@ -2134,6 +2355,7 @@ def update_display_layout(display_id):
             delete_zone(zone_id)
 
     update_display(display_id, layout_preset=preset)
+    log_action('display', 'layout_update', details=f'Layout geändert auf „{LAYOUT_PRESETS[preset]["label"]}“', target=display['name'])
     flash(f'Layout: {LAYOUT_PRESETS[preset]["label"]}', 'success')
     return redirect(url_for('admin'))
 
@@ -2158,6 +2380,8 @@ def zone_playlist_add(zone_id):
         flash('Inhalt nicht gefunden', 'error')
         return redirect(url_for('admin'))
     new_id = add_zone_playlist_item(zone_id, media_id, duration, user_id=target_uid)
+    disp = get_display(zone['display_id'])
+    log_action('playlist', 'zone_playlist_add', details=f'„{media["original_name"]}“ ({duration} s) zu Bereich {zone["zone_index"] + 1} hinzugefügt', target=disp['name'] if disp else f'Display #{zone["display_id"]}')
     if is_ajax:
         page_count = get_pdf_page_count(media_id, zone['display_id']) if media['content_type'] == 'pdf' else 0
         image_count = len(get_gallery_images(media_id)) if media['content_type'] == 'gallery' else 0
@@ -2182,6 +2406,8 @@ def zone_playlist_remove(zone_id, item_id):
         abort(404)
     target_uid = _resolve_playlist_user_id(zone['display_id'], zone['zone_index'])
     remove_zone_playlist_item(item_id, zone_id, user_id=target_uid)
+    disp = get_display(zone['display_id'])
+    log_action('playlist', 'zone_playlist_remove', details=f'Eintrag #{item_id} aus Bereich {zone["zone_index"] + 1} entfernt', target=disp['name'] if disp else f'Display #{zone["display_id"]}')
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         return jsonify({'ok': True})
     return redirect(url_for('admin'))
@@ -2252,6 +2478,7 @@ def users_create():
 
     pw_hash = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(rounds=12)).decode('utf-8')
     new_user_id = create_user(username, pw_hash, display_name, role='user')
+    log_action('user', 'user_create', details=f'Benutzer „{display_name}“ (@{username}) angelegt', target=display_name)
     flash(f'Benutzer "{display_name}" erstellt. Bitte unten Bereiche und Wochentage festlegen.', 'success')
     return redirect(url_for('admin', open_user=new_user_id))
 
@@ -2286,6 +2513,7 @@ def users_update(user_id):
         if password else None
     )
     update_user(user_id, username=username, display_name=display_name, password_hash=pw_hash)
+    log_action('user', 'user_update', details=f'Benutzerdaten aktualisiert (@{username}{", Passwort geändert" if pw_hash else ""})', target=display_name)
     flash(f'Benutzer "{display_name}" aktualisiert', 'success')
     return redirect(url_for('admin'))
 
@@ -2302,6 +2530,7 @@ def users_delete(user_id):
     for res in cleanups:
         _delete_media_files(res)
 
+    log_action('user', 'user_delete', details=f'Benutzer „{user["display_name"]}“ (@{user["username"]}) inkl. Medien gelöscht', target=user['display_name'], level='warning')
     flash(f'Benutzer "{user["display_name"]}" und zugehörige Inhalte gelöscht', 'success')
     return redirect(url_for('admin'))
 
@@ -2335,6 +2564,7 @@ def users_access(user_id):
             elif current_sched.get(wd) == user_id:
                 set_display_schedule(did, wd, 0)
 
+    log_action('user', 'user_access_update', details='Zonen-Freigaben und Wochentage aktualisiert', target=user['display_name'])
     flash(f'Freigaben & Wochentage für "{user["display_name"]}" gespeichert', 'success')
     return redirect(url_for('admin'))
 
@@ -2354,6 +2584,7 @@ def update_display_schedule_route(display_id):
             uid = 0
         set_display_schedule(display_id, wd, uid)
 
+    log_action('display', 'schedule_update', details='Wochen-Anzeigeplan gespeichert', target=display['name'])
     flash(f'Wochenplan für "{display["name"]}" gespeichert', 'success')
     return redirect(url_for('admin'))
 
@@ -2412,12 +2643,14 @@ def update_display_power_schedule_route(display_id):
 
     cec_scheduler.refresh_power_status(display_id, cec_device)
     if is_power_schedule_paused(paused_until):
+        log_action('cec', 'power_schedule_update', details=f'CEC-Schaltzeiten gespeichert (pausiert bis einschl. {format_pause_date_de(paused_until)})', target=display['name'])
         flash(
             f'Ein-/Ausschaltzeiten (CEC) für "{display["name"]}" gespeichert '
             f'(pausiert bis einschl. {format_pause_date_de(paused_until)})',
             'success'
         )
     else:
+        log_action('cec', 'power_schedule_update', details='CEC-Schaltzeiten gespeichert', target=display['name'])
         flash(f'Ein-/Ausschaltzeiten (CEC) für "{display["name"]}" gespeichert', 'success')
     return redirect(url_for('admin'))
 
@@ -2446,6 +2679,13 @@ def trigger_display_power_action_route(display_id):
 
     cec_scheduler.record_event(display_id, action, ok, msg, source='manual')
     cec_scheduler.refresh_power_status(display_id, cec_device)
+    log_action(
+        'cec',
+        f'cec_manual_{action}',
+        details=msg,
+        target=display['name'],
+        level='info' if ok else 'error',
+    )
     flash(msg, 'success' if ok else 'error')
     return redirect(url_for('admin'))
 
@@ -2506,6 +2746,12 @@ def toggle_media_protection(media_id):
 
     new_protected = 0 if media['protected'] else 1
     set_media_protected(media_id, new_protected)
+    log_action(
+        'media',
+        'media_protect',
+        details='Löschschutz aktiviert' if new_protected else 'Löschschutz aufgehoben',
+        target=media['original_name'],
+    )
 
     if is_ajax:
         return jsonify({'ok': True, 'protected': bool(new_protected)})
@@ -2559,8 +2805,160 @@ def api_media_preview(media_id):
     return jsonify(payload)
 
 
+@app.route('/api/admin/logs')
+@admin_required
+def api_admin_logs():
+    """Return combined buffered (RAM) + persisted (SQLite) activity logs for admins."""
+    category = (request.args.get('category') or '').strip()
+    if category not in LOG_CATEGORIES:
+        category = ''
+    level = (request.args.get('level') or '').strip()
+    if level not in ('info', 'warning', 'error'):
+        level = ''
+    search = (request.args.get('q') or '').strip()
+    page = max(1, request.args.get('page', 1, type=int))
+    per_page = min(200, max(10, request.args.get('per_page', 50, type=int)))
+
+    status = log_writer.get_status()
+    retention_days = status['retention_days']
+    cutoff_str = (datetime.now() - timedelta(days=retention_days)).strftime('%Y-%m-%d %H:%M:%S')
+
+    # Filter buffered (not-yet-flushed) entries in RAM so admin sees actions immediately
+    q_low = search.lower()
+    buffered = []
+    for entry in reversed(log_writer.get_buffered_entries()):
+        if entry['created_at'] < cutoff_str:
+            continue
+        if category and entry['category'] != category:
+            continue
+        if level and entry['level'] != level:
+            continue
+        if q_low:
+            hay = ' '.join([
+                entry.get('actor', ''),
+                entry.get('action', ''),
+                entry.get('target', ''),
+                entry.get('details', ''),
+                entry.get('ip', ''),
+            ]).lower()
+            if q_low not in hay:
+                continue
+        buffered.append({**entry, 'buffered': True})
+
+    db_total = get_activity_logs_count(
+        category=category or None,
+        level=level or None,
+        search=search or None,
+        days=retention_days,
+    )
+    total = len(buffered) + db_total
+    total_pages = max(1, math.ceil(total / per_page)) if total else 1
+    if page > total_pages:
+        page = total_pages
+    start = (page - 1) * per_page
+    end = start + per_page
+
+    page_entries = []
+    if start < len(buffered):
+        page_entries.extend(buffered[start:min(end, len(buffered))])
+    remaining = per_page - len(page_entries)
+    if remaining > 0:
+        db_offset = max(0, start - len(buffered))
+        rows = get_activity_logs(
+            limit=remaining,
+            offset=db_offset,
+            category=category or None,
+            level=level or None,
+            search=search or None,
+            days=retention_days,
+        )
+        for r in rows:
+            page_entries.append({
+                'id': r['id'],
+                'created_at': r['created_at'],
+                'category': r['category'],
+                'action': r['action'],
+                'actor': r['actor'],
+                'actor_user_id': r['actor_user_id'],
+                'target': r['target'],
+                'details': r['details'],
+                'ip': r['ip'],
+                'level': r['level'],
+                'buffered': False,
+            })
+
+    return jsonify({
+        'ok': True,
+        'entries': page_entries,
+        'page': page,
+        'per_page': per_page,
+        'total': total,
+        'total_pages': total_pages,
+        'categories': LOG_CATEGORIES,
+        'status': status,
+    })
+
+
+@app.route('/admin/logs/settings', methods=['POST'])
+@admin_required
+def update_log_settings():
+    retention_days = request.form.get('log_retention_days', type=int)
+    flush_interval = request.form.get('log_flush_interval_sec', type=int)
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+    if not retention_days or retention_days < 1 or retention_days > 365:
+        if is_ajax:
+            return jsonify({'ok': False, 'error': 'Aufbewahrungszeitraum muss zwischen 1 und 365 Tagen liegen.'}), 400
+        flash('Aufbewahrungszeitraum muss zwischen 1 und 365 Tagen liegen.', 'error')
+        return redirect(url_for('admin'))
+
+    if not flush_interval or flush_interval < 10 or flush_interval > 3600:
+        if is_ajax:
+            return jsonify({'ok': False, 'error': 'Schreibintervall muss zwischen 10 und 3600 Sekunden liegen.'}), 400
+        flash('Schreibintervall muss zwischen 10 und 3600 Sekunden liegen.', 'error')
+        return redirect(url_for('admin'))
+
+    set_setting('log_retention_days', retention_days)
+    set_setting('log_flush_interval_sec', flush_interval)
+    log_writer.reload_settings()
+    purged = purge_old_activity_logs(retention_days)
+    log_action(
+        'system',
+        'log_settings_update',
+        details=f'Aufbewahrung: {retention_days} Tage, Schreibintervall: {flush_interval} s' + (f' ({purged} ältere Einträge bereinigt)' if purged else ''),
+        target='Log-Einstellungen',
+    )
+    if is_ajax:
+        return jsonify({'ok': True, 'purged': purged, 'status': log_writer.get_status()})
+    flash('Log-Einstellungen gespeichert', 'success')
+    return redirect(url_for('admin'))
+
+
+@app.route('/admin/logs/flush', methods=['POST'])
+@admin_required
+def flush_logs_now():
+    written = log_writer.flush(force_purge=True)
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return jsonify({'ok': True, 'written': written, 'status': log_writer.get_status()})
+    flash(f'{written} Log-Eintrag/Einträge auf SD-Karte geschrieben', 'success')
+    return redirect(url_for('admin'))
+
+
+@app.route('/admin/logs/clear', methods=['POST'])
+@admin_required
+def clear_logs_route():
+    log_writer.clear_buffer()
+    deleted = clear_activity_logs()
+    log_action('system', 'logs_cleared', details=f'Protokoll geleert ({deleted} gespeicherte Einträge entfernt)', target='Logs', level='warning')
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return jsonify({'ok': True, 'deleted': deleted, 'status': log_writer.get_status()})
+    flash('Logs geleert', 'success')
+    return redirect(url_for('admin'))
+
+
 if __name__ == '__main__':
     from waitress import serve
+    log_writer.start()
     cec_scheduler.start()
     print(f'Starting Infoboard on {config.host}:{config.port}')
     print(f'Admin: http://{config.host}:{config.port}/admin')
