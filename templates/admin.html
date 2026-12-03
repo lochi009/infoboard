@@ -3108,13 +3108,18 @@
                     </div>
                     {% set preview_slots = display_preview_slots.get(d.id, []) %}
                     {% set preview_title_name = active_view_label if is_admin else current_user.display_name %}
-                    {% set preview_url = url_for('display_by_slug', slug=d.slug, preview_user=target_user_id) %}
+                    {% set preview_start_wd = display_preview_start_weekday.get(d.id) %}
+                    {% if preview_start_wd is not none %}
+                        {% set preview_url = url_for('display_by_slug', slug=d.slug, preview_weekday=preview_start_wd) %}
+                    {% else %}
+                        {% set preview_url = url_for('display_by_slug', slug=d.slug, preview_user=target_user_id) %}
+                    {% endif %}
                     <div class="display-preview-wrap">
                         <div class="display-preview-caption">{{ display_preview_labels.get(d.id, 'Vorschau') }}</div>
                         <div class="display-preview">
                             <a href="{{ preview_url }}" target="_blank" class="display-preview-link"
-                               title="Vergrößerte Vorschau für {{ preview_title_name }} ({{ display_preview_labels.get(d.id, 'Darstellungstag') }}) in neuem Tab öffnen ↗"
-                               aria-label="Vergrößerte Vorschau für {{ preview_title_name }} öffnen"></a>
+                               title="Wochenvorschau (Start: {{ preview_title_name }} – {{ display_preview_labels.get(d.id, 'Darstellungstag') }}) in neuem Tab öffnen ↗"
+                               aria-label="Wochenvorschau für {{ d.name }} öffnen"></a>
                             {% for geo in preset_info.preview %}
                                 {% set zi = loop.index0 %}
                                 {% set slot = preview_slots[zi] if zi < (preview_slots|length) else {'thumb': none, 'content_type': none, 'is_admin_content': false, 'is_locked': false, 'is_editable_empty': false} %}
@@ -3148,7 +3153,7 @@
                                 </div>
                             {% endfor %}
                         </div>
-                        <a href="{{ preview_url }}" target="_blank" class="display-preview-cta">🔍 Vergrößerte Vorschau öffnen ↗</a>
+                        <a href="{{ preview_url }}" target="_blank" class="display-preview-cta">📅 Wochenvorschau öffnen ↗</a>
                     </div>
                 </div>
 
@@ -3340,9 +3345,16 @@
 
                 <!-- Schedule drawer (hidden by default) -->
                 <div class="display-settings-drawer" id="display-schedule-{{ d.id }}" style="display: none;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
                         <h3 style="margin-bottom:0;">Anzeigeplan für „{{ d.name }}“</h3>
-                        <button type="button" class="drawer-close-btn" onclick="toggleDisplaySchedule({{ d.id }})">✕ Schließen</button>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <a href="{{ url_for('display_by_slug', slug=d.slug, preview_weekday=today_weekday) }}"
+                               target="_blank"
+                               class="drawer-close-btn"
+                               style="text-decoration: none;"
+                               title="Durchschaltbare Wochenvorschau (Mo–So) in neuem Tab öffnen">📅 Wochenvorschau öffnen ↗</a>
+                            <button type="button" class="drawer-close-btn" onclick="toggleDisplaySchedule({{ d.id }})">✕ Schließen</button>
+                        </div>
                     </div>
                     <form method="POST" action="{{ url_for('update_display_schedule_route', display_id=d.id) }}">
                         <div class="schedule-grid">
@@ -3580,9 +3592,10 @@
                                                 {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
                                                 {% if page_count > 1 %}
                                                 <select class="spread-select" data-display="{{ d.id }}" data-item="{{ pi.id }}" title="PDF-Seitenansicht">
-                                                    <option value="none"   {% if pi.spread_mode == 'none'   %}selected{% endif %}>Einzelseiten</option>
-                                                    <option value="paired" {% if pi.spread_mode == 'paired' %}selected{% endif %}>Doppelseiten (1+2, 3+4…)</option>
-                                                    <option value="book"   {% if pi.spread_mode == 'book'   %}selected{% endif %}>Buchansicht (1, 2+3…)</option>
+                                                    <option value="none"       {% if pi.spread_mode == 'none'       %}selected{% endif %}>Einzelseiten</option>
+                                                    <option value="first_page" {% if pi.spread_mode == 'first_page' %}selected{% endif %}>Nur 1. Seite</option>
+                                                    <option value="paired"     {% if pi.spread_mode == 'paired'     %}selected{% endif %}>Doppelseiten (1+2, 3+4…)</option>
+                                                    <option value="book"       {% if pi.spread_mode == 'book'       %}selected{% endif %}>Buchansicht (1, 2+3…)</option>
                                                 </select>
                                                 {% endif %}
                                             {% endif %}
@@ -3590,7 +3603,7 @@
                                         {% if pi.content_type == 'pdf' %}
                                             {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
                                             {% if page_count > 1 %}
-                                            <span class="per-unit-info" data-count="{{ page_count }}" data-plural="Seiten" data-singular="Seite" style="font-size:11px;color:#94a3b8;display:block;margin-top:2px;">{{ page_count }} Seiten · ~{{ (pi.duration // page_count) }}s/Seite</span>
+                                            <span class="per-unit-info" data-count="{{ page_count }}" data-plural="Seiten" data-singular="Seite" style="font-size:11px;color:#94a3b8;display:block;margin-top:2px;">{% if pi.spread_mode == 'first_page' %}1 von {{ page_count }} Seiten · {{ pi.duration }}s{% else %}{{ page_count }} Seiten · ~{{ (pi.duration // page_count) }}s/Seite{% endif %}</span>
                                             {% endif %}
                                         {% elif pi.content_type == 'gallery' %}
                                             {% set img_count = gallery_image_counts.get(pi.media_id, 0) %}
@@ -3698,9 +3711,10 @@
                                                 {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
                                                 {% if page_count > 1 %}
                                                 <select class="zone-spread-select" data-zone="{{ zone.id }}" data-item="{{ pi.id }}" title="PDF-Seitenansicht">
-                                                    <option value="none"   {% if pi.spread_mode == 'none'   %}selected{% endif %}>Einzelseiten</option>
-                                                    <option value="paired" {% if pi.spread_mode == 'paired' %}selected{% endif %}>Doppelseiten (1+2, 3+4…)</option>
-                                                    <option value="book"   {% if pi.spread_mode == 'book'   %}selected{% endif %}>Buchansicht (1, 2+3…)</option>
+                                                    <option value="none"       {% if pi.spread_mode == 'none'       %}selected{% endif %}>Einzelseiten</option>
+                                                    <option value="first_page" {% if pi.spread_mode == 'first_page' %}selected{% endif %}>Nur 1. Seite</option>
+                                                    <option value="paired"     {% if pi.spread_mode == 'paired'     %}selected{% endif %}>Doppelseiten (1+2, 3+4…)</option>
+                                                    <option value="book"       {% if pi.spread_mode == 'book'       %}selected{% endif %}>Buchansicht (1, 2+3…)</option>
                                                 </select>
                                                 {% endif %}
                                             {% endif %}
@@ -3708,7 +3722,7 @@
                                         {% if pi.content_type == 'pdf' %}
                                             {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
                                             {% if page_count > 1 %}
-                                            <span class="per-unit-info" data-count="{{ page_count }}" data-plural="Seiten" data-singular="Seite" style="font-size:11px;color:#94a3b8;display:block;margin-top:2px;">{{ page_count }} Seiten · ~{{ (pi.duration // page_count) }}s/Seite</span>
+                                            <span class="per-unit-info" data-count="{{ page_count }}" data-plural="Seiten" data-singular="Seite" style="font-size:11px;color:#94a3b8;display:block;margin-top:2px;">{% if pi.spread_mode == 'first_page' %}1 von {{ page_count }} Seiten · {{ pi.duration }}s{% else %}{{ page_count }} Seiten · ~{{ (pi.duration // page_count) }}s/Seite{% endif %}</span>
                                             {% endif %}
                                         {% elif pi.content_type == 'gallery' %}
                                             {% set img_count = gallery_image_counts.get(pi.media_id, 0) %}
@@ -4887,12 +4901,17 @@
         summaryEl.textContent = label + ' · ' + total + ' s gesamt';
     }
 
-    // Recompute the "N Seiten · ~Xs/Seite" line after a duration change, no reload needed
+    // Recompute the "N Seiten · ~Xs/Seite" line after a duration or spread_mode change, no reload needed
     function updatePerUnitInfo(cell, duration) {
         var info = cell.querySelector('.per-unit-info');
         if (!info) return;
         var count = parseInt(info.dataset.count, 10);
         if (!count) return;
+        var spreadSel = cell.querySelector('.spread-select, .zone-spread-select');
+        if (spreadSel && spreadSel.value === 'first_page') {
+            info.textContent = '1 von ' + count + ' ' + info.dataset.plural + ' · ' + duration + 's';
+            return;
+        }
         info.textContent = count + ' ' + info.dataset.plural + ' · ~' + Math.floor(duration / count) + 's/' + info.dataset.singular;
     }
 
@@ -4901,6 +4920,9 @@
         if (!e.target.classList.contains('spread-select')) return;
         var displayId = e.target.dataset.display;
         var itemId    = e.target.dataset.item;
+        var cell      = e.target.closest('.dur-cell');
+        var durInput  = cell ? cell.querySelector('.dur-input') : null;
+        if (cell && durInput) updatePerUnitInfo(cell, parseInt(durInput.value, 10) || 1);
         fetch('/admin/display/' + displayId + '/playlist/item/' + itemId + '/spread', {
             method: 'POST',
             headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest'},
@@ -4911,8 +4933,11 @@
     // Spread mode auto-save (zone playlists)
     document.addEventListener('change', function(e) {
         if (!e.target.classList.contains('zone-spread-select')) return;
-        var zoneId = e.target.dataset.zone;
-        var itemId = e.target.dataset.item;
+        var zoneId   = e.target.dataset.zone;
+        var itemId   = e.target.dataset.item;
+        var cell     = e.target.closest('.dur-cell');
+        var durInput = cell ? cell.querySelector('.dur-input') : null;
+        if (cell && durInput) updatePerUnitInfo(cell, parseInt(durInput.value, 10) || 1);
         fetch('/admin/zone/' + zoneId + '/playlist/item/' + itemId + '/spread', {
             method: 'POST',
             headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest'},
@@ -5000,6 +5025,7 @@
             spreadHtml =
                 '<select class="' + spreadCls + '" ' + ownerAttr + ' data-item="' + item.id + '" title="PDF-Seitenansicht">' +
                     '<option value="none" selected>Einzelseiten</option>' +
+                    '<option value="first_page">Nur 1. Seite</option>' +
                     '<option value="paired">Doppelseiten (1+2, 3+4…)</option>' +
                     '<option value="book">Buchansicht (1, 2+3…)</option>' +
                 '</select>';
