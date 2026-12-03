@@ -8,7 +8,7 @@ import subprocess
 import threading
 import time
 import shutil
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests as http_requests
@@ -1182,6 +1182,40 @@ def admin():
             return get_media(admin_pl[0]['media_id'])
         return display_current.get(disp['id'])
 
+    def _next_preview_date_label(schedule, power_schedule, uid):
+        active_wds = [wd for wd in range(7) if schedule.get(wd, 0) == uid]
+        if not active_wds:
+            return 'Vorschau (kein Tag zugewiesen)'
+        has_any_power = any(
+            (power_schedule.get(wd) or {}).get('power_on_time')
+            for wd in range(7)
+        )
+        if has_any_power:
+            powered_wds = [
+                wd for wd in active_wds
+                if (power_schedule.get(wd) or {}).get('power_on_time')
+            ]
+            candidate_wds = powered_wds if powered_wds else active_wds
+        else:
+            candidate_wds = active_wds
+        today_date = datetime.now().date()
+        for offset in range(7):
+            cand = today_date + timedelta(days=offset)
+            if cand.weekday() in candidate_wds:
+                wd_name = WEEKDAYS[cand.weekday()]
+                date_str = cand.strftime('%d.%m.%Y')
+                return f'Vorschau für {wd_name}, den {date_str}'
+        return 'Vorschau'
+
+    display_preview_labels = {
+        d['id']: _next_preview_date_label(
+            display_schedules[d['id']],
+            display_power_schedules[d['id']],
+            target_user_id,
+        )
+        for d in displays
+    }
+
     display_preview_slots = {}
     for d in displays:
         preset_key = d['layout_preset'] or 'fullscreen'
@@ -1195,6 +1229,7 @@ def admin():
             media = None
             is_admin_content = False
             is_locked = not zone_allowed
+            is_editable_empty = False
             if target_user_id == 0:
                 if zone_obj:
                     zpl = zone_playlists.get(zone_obj['id'], [])
@@ -1216,10 +1251,12 @@ def admin():
                         user_pl = []
                     if user_pl:
                         media = get_media(user_pl[0]['media_id'])
-                    elif zone_obj or zi == 0:
-                        media = _admin_fallback_media(d, zone_obj)
-                        if media:
-                            is_admin_content = True
+                    else:
+                        is_editable_empty = True
+                        if zone_obj or zi == 0:
+                            media = _admin_fallback_media(d, zone_obj)
+                            if media:
+                                is_admin_content = True
                 else:
                     is_admin_content = True
                     if zone_obj or zi == 0:
@@ -1229,6 +1266,7 @@ def admin():
                 'content_type': media['content_type'] if media else None,
                 'is_admin_content': is_admin_content,
                 'is_locked': is_locked,
+                'is_editable_empty': is_editable_empty,
             })
         display_preview_slots[d['id']] = slots
 
@@ -1288,6 +1326,7 @@ def admin():
         zone_playlists=zone_playlists,
         zone_thumbnails=zone_thumbnails,
         display_preview_slots=display_preview_slots,
+        display_preview_labels=display_preview_labels,
         display_tickers=display_tickers,
         display_admin_tickers=display_admin_tickers,
         display_effective_tickers=display_effective_tickers,
