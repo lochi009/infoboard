@@ -17,7 +17,7 @@ echo -e "${BLUE}========================================${NC}"
 echo ""
 
 # Check if Python 3 is installed
-echo -e "${YELLOW}[1/9] Checking Python 3...${NC}"
+echo -e "${YELLOW}[1/10] Checking Python 3...${NC}"
 if ! command -v python3 &> /dev/null; then
     echo -e "${RED}Error: Python 3 is not installed${NC}"
     echo "Please install Python 3 first: sudo apt install python3 python3-pip"
@@ -28,7 +28,7 @@ echo -e "${GREEN}✓ Found: $PYTHON_VERSION${NC}"
 echo ""
 
 # Check if pip is installed
-echo -e "${YELLOW}[2/9] Checking pip...${NC}"
+echo -e "${YELLOW}[2/10] Checking pip...${NC}"
 if ! python3 -m pip --version &> /dev/null; then
     echo -e "${RED}Error: pip is not installed${NC}"
     echo "Please install pip: sudo apt install python3-pip"
@@ -38,7 +38,7 @@ echo -e "${GREEN}✓ pip is installed${NC}"
 echo ""
 
 # Check for recommended font packages and HDMI-CEC tools (Debian/Ubuntu)
-echo -e "${YELLOW}[3/9] Checking system packages (fonts & HDMI-CEC)...${NC}"
+echo -e "${YELLOW}[3/10] Checking system packages (fonts & HDMI-CEC)...${NC}"
 if command -v dpkg &> /dev/null; then
     FONT_PACKAGES=(ttf-mscorefonts-installer fonts-crosextra-carlito fonts-crosextra-caladea)
     MISSING_FONTS=()
@@ -80,7 +80,7 @@ fi
 echo ""
 
 # Ask about virtual environment
-echo -e "${YELLOW}[4/9] Virtual Environment Setup${NC}"
+echo -e "${YELLOW}[4/10] Virtual Environment Setup${NC}"
 echo "Do you want to use a virtual environment? (recommended)"
 read -p "Use venv? [Y/n]: " use_venv
 use_venv=${use_venv:-Y}
@@ -108,13 +108,13 @@ fi
 echo ""
 
 # Install dependencies
-echo -e "${YELLOW}[5/9] Installing Python dependencies...${NC}"
+echo -e "${YELLOW}[5/10] Installing Python dependencies...${NC}"
 python3 -m pip install -r "$SCRIPT_DIR/requirements.txt" --upgrade
 echo -e "${GREEN}✓ Dependencies installed${NC}"
 echo ""
 
 # Create uploads directory
-echo -e "${YELLOW}[6/9] Creating uploads directory...${NC}"
+echo -e "${YELLOW}[6/10] Creating uploads directory...${NC}"
 UPLOADS_DIR="$SCRIPT_DIR/uploads"
 if [ ! -d "$UPLOADS_DIR" ]; then
     mkdir -p "$UPLOADS_DIR"
@@ -125,7 +125,7 @@ fi
 echo ""
 
 # Create config.json if it doesn't exist
-echo -e "${YELLOW}[7/9] Configuration Setup${NC}"
+echo -e "${YELLOW}[7/10] Configuration Setup${NC}"
 CONFIG_FILE="$SCRIPT_DIR/config.json"
 
 if [ -f "$CONFIG_FILE" ]; then
@@ -198,7 +198,7 @@ fi
 echo ""
 
 # Deployment target for update.sh
-echo -e "${YELLOW}[8/9] Deployment Target${NC}"
+echo -e "${YELLOW}[8/10] Deployment Target${NC}"
 echo "What should update.sh pull when you run it later?"
 echo "  1) Always use the latest commit (main branch)"
 echo "  2) Pin to a specific tag"
@@ -227,7 +227,7 @@ echo -e "   Change later with: ${BLUE}bash update.sh --tag v1.x${NC}  or  ${BLUE
 echo ""
 
 # Setup systemd service (optional)
-echo -e "${YELLOW}[9/9] Systemd Service Setup${NC}"
+echo -e "${YELLOW}[9/10] Systemd Service Setup${NC}"
 echo "Do you want to set up the systemd service?"
 echo "(This will allow the app to start automatically on boot)"
 read -p "Setup systemd service? [y/N]: " setup_service
@@ -319,6 +319,25 @@ SERVICEEOF
 else
     echo -e "${YELLOW}Skipping systemd service setup${NC}"
     echo "You can run the app manually with: python3 app.py"
+fi
+echo ""
+
+# Setup Firefox kiosk autostart (optional)
+echo -e "${YELLOW}[10/10] Firefox Kiosk Autostart (Optional)${NC}"
+echo "Do you want to launch Firefox in kiosk mode automatically on desktop login?"
+echo "(Supports X11/LXDE, Wayland/labwc, and Wayland/wayfire; uses an SD-card-friendly RAM profile)"
+read -p "Set up kiosk autostart? [y/N]: " setup_kiosk
+setup_kiosk=${setup_kiosk:-N}
+
+if [[ $setup_kiosk =~ ^[Yy]$ ]]; then
+    if [ -f "$SCRIPT_DIR/setup-kiosk-autostart.sh" ]; then
+        bash "$SCRIPT_DIR/setup-kiosk-autostart.sh"
+    else
+        echo -e "${YELLOW}Warning: setup-kiosk-autostart.sh not found, skipping.${NC}"
+    fi
+else
+    echo -e "${YELLOW}Skipping kiosk autostart setup${NC}"
+    echo -e "You can enable it later with: ${BLUE}bash $SCRIPT_DIR/setup-kiosk-autostart.sh${NC}"
 fi
 echo ""
 
