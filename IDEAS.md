@@ -19,6 +19,8 @@ Diese Datei sammelt Ideen, Erweiterungswünsche und Konzepte für die Weiterentw
 
 ## ✅ Bereits umgesetzt
 
+- [x] Display-Heartbeat („Online / Zuletzt gesehen“) und sauberer Leer-Zustand (`200 OK` statt `404`): Serverseitige In-Memory-Protokollierung der 10-Sekunden-Display-Polls (ohne Vorschau-Verfälschung), Live-Status-Pill im Display-Kopf (`● Online` / `● Seit X Min. offline` / `● Nicht verbunden`) mit 15-Sekunden-Aktualisierung über `/api/displays/heartbeat` sowie sauberer Leer-Zustand (`mode: 'empty'`) inklusive Anwendung aller Display-Einstellungen (Hintergrundfarbe, Kopfzeile/Uhr, Lauftext, Burn-In-Schutz, Auto-Reload) auch ohne konfigurierte Medien (`app.py`, `templates/display.html`, `templates/admin.html`)
+
 - [x] Temporäre Pausierung der HDMI-CEC Ein-/Ausschaltzeiten bis einschließlich einem wählbaren Datum (z. B. für Ferien oder Schließzeiten): Datumsfeld und „Pause aufheben“-Button im Schaltzeiten-Drawer, gelber Pausen-Badge im Display-Kopf, Überspringen automatischer Schaltvorgänge und Neustart-Wiederherstellung während der Pause sowie automatischer Weiterlauf am Folgetag (`migrations/0011_power_schedule_pause.py`, `cec_control.py`, `models.py`, `app.py`, `templates/admin.html`)
 
 - [x] Interaktive 7-Tage-Wochenvorschau direkt in der Vollbild-Vorschau: Wochentags-Umschalter (`◀ Mo–So ▶`) und Pfeiltasten-Navigation (`←`/`→`) über `?preview_weekday=0..6`, Anzeige von Nutzer und geplanten Schaltzeiten im Vorschaubalken sowie dunkles Standby-Overlay an laut Schaltplan ausgeschalteten Tagen (`app.py`, `templates/display.html`, `templates/admin.html`)
