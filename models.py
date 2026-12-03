@@ -80,6 +80,30 @@ def init_db():
         except Exception:
             pass  # Column already exists
 
+        # Migrate: add header & ticker columns if upgrading from older schema
+        for _col_sql in (
+            "ALTER TABLE displays ADD COLUMN header_enabled INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE displays ADD COLUMN header_title TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE displays ADD COLUMN header_show_clock INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE displays ADD COLUMN ticker_enabled INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE displays ADD COLUMN ticker_speed INTEGER NOT NULL DEFAULT 60",
+        ):
+            try:
+                conn.execute(_col_sql)
+            except Exception:
+                pass  # Column already exists
+
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS display_tickers (
+                display_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL DEFAULT 0,
+                text TEXT NOT NULL DEFAULT '',
+                updated_at TIMESTAMP,
+                PRIMARY KEY (display_id, user_id),
+                FOREIGN KEY (display_id) REFERENCES displays(id) ON DELETE CASCADE
+            )
+        ''')
+
         conn.execute('''
             CREATE TABLE IF NOT EXISTS media_items (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -360,7 +384,9 @@ def create_display(name, slug, width, height):
 def update_display(display_id, **kwargs):
     allowed = {'name', 'width', 'height', 'selected_media_id',
                'cycle_interval', 'background_color', 'progress_indicator', 'video_fit', 'ambient_bg',
-               'layout_preset', 'cec_device', 'burn_in_mode', 'burn_in_interval'}
+               'layout_preset', 'cec_device', 'burn_in_mode', 'burn_in_interval',
+               'header_enabled', 'header_title', 'header_show_clock',
+               'ticker_enabled', 'ticker_speed'}
     fields = [(k, v) for k, v in kwargs.items() if k in allowed and v is not None]
     if not fields:
         return
@@ -374,6 +400,7 @@ def delete_display(display_id):
     with get_db() as conn:
         conn.execute('DELETE FROM display_schedules WHERE display_id = ?', (display_id,))
         conn.execute('DELETE FROM display_power_schedules WHERE display_id = ?', (display_id,))
+        conn.execute('DELETE FROM display_tickers WHERE display_id = ?', (display_id,))
         conn.execute('DELETE FROM user_zone_permissions WHERE display_id = ?', (display_id,))
         conn.execute('DELETE FROM playlist_items WHERE display_id = ?', (display_id,))
         zone_ids = [r['id'] for r in conn.execute(
@@ -1103,6 +1130,7 @@ def delete_user(user_id):
     with get_db() as conn:
         conn.execute('DELETE FROM user_zone_permissions WHERE user_id = ?', (user_id,))
         conn.execute('UPDATE display_schedules SET user_id = 0 WHERE user_id = ?', (user_id,))
+        conn.execute('DELETE FROM display_tickers WHERE user_id = ?', (user_id,))
         conn.execute('DELETE FROM playlist_items WHERE user_id = ?', (user_id,))
         conn.execute('DELETE FROM zone_playlist_items WHERE user_id = ?', (user_id,))
         media_rows = conn.execute(
@@ -1244,4 +1272,47 @@ def set_display_power_schedule(display_id, weekday, power_on_time, power_off_tim
                    power_off_time = excluded.power_off_time''',
             (display_id, weekday, power_on_time, power_off_time)
         )
+
+
+# ---------- display tickers ----------
+
+def get_display_ticker(display_id, user_id=0):
+    """Return ticker text for (display_id, user_id), or empty string."""
+    with get_db() as conn:
+        row = conn.execute(
+            'SELECT text FROM display_tickers WHERE display_id = ? AND user_id = ?',
+            (display_id, user_id)
+        ).fetchone()
+        return (row['text'] or '') if row else ''
+
+
+def set_display_ticker(display_id, user_id, text):
+    """Insert/update ticker text for (display_id, user_id); delete if empty."""
+    cleaned = (text or '').strip()
+    with get_db() as conn:
+        if not cleaned:
+            conn.execute(
+                'DELETE FROM display_tickers WHERE display_id = ? AND user_id = ?',
+                (display_id, user_id)
+            )
+        else:
+            conn.execute(
+                '''INSERT INTO display_tickers (display_id, user_id, text, updated_at)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT(display_id, user_id) DO UPDATE SET
+                       text = excluded.text,
+                       updated_at = excluded.updated_at''',
+                (display_id, user_id, cleaned, datetime.now())
+            )
+
+
+def get_all_display_tickers(display_id):
+    """Return {user_id: text} for all non-empty tickers of a display."""
+    with get_db() as conn:
+        rows = conn.execute(
+            'SELECT user_id, text FROM display_tickers WHERE display_id = ?',
+            (display_id,)
+        ).fetchall()
+        return {r['user_id']: (r['text'] or '') for r in rows if (r['text'] or '').strip()}
+
 
