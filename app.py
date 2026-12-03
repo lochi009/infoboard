@@ -106,10 +106,10 @@ def _format_display_heartbeat(display_id, now=None):
     ip_suffix = f' ({ip})' if ip else ''
 
     if age <= HEARTBEAT_ONLINE_THRESHOLD_SEC:
-        detail = f'Zuletzt aktiv vor {age} Sek. · {time_str}{ip_suffix}'
+        detail = f'Anzeige-Client zuletzt aktiv vor {age} Sek. · {time_str}{ip_suffix}'
         return {
             'state': 'online',
-            'label': 'Online',
+            'label': 'Anzeige aktiv',
             'detail': detail,
             'last_seen_iso': last_dt.isoformat(timespec='seconds'),
         }
@@ -2465,11 +2465,11 @@ def api_displays_power_status():
         did = d['id']
         sched = get_display_power_schedule(did)
         next_times = get_next_power_times(sched, paused_until=d['power_schedule_paused_until'])
-        st = statuses.get(did) or {'state': 'unknown', 'label': 'Wird geprüft…', 'detail': '', 'updated_at': ''}
+        st = statuses.get(did) or {'state': 'unknown', 'label': 'Bildschirm wird geprüft…', 'detail': '', 'updated_at': ''}
         result[str(did)] = {
             'cec_device': device,
             'state': st.get('state', 'unknown'),
-            'label': st.get('label', 'Status unbekannt'),
+            'label': st.get('label', 'Bildschirmstatus unbekannt'),
             'detail': st.get('detail', ''),
             'updated_at': st.get('updated_at', ''),
             'next_on': next_times['next_on'],
