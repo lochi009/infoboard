@@ -276,6 +276,31 @@ def init_db():
         ''')
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('auto_cleanup_enabled', 'true')")
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('auto_cleanup_days', '180')")
+        conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('log_retention_days', '30')")
+        conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('log_flush_interval_sec', '60')")
+
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS activity_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                category TEXT NOT NULL,
+                action TEXT NOT NULL,
+                actor TEXT NOT NULL,
+                actor_user_id INTEGER,
+                target TEXT NOT NULL DEFAULT '',
+                details TEXT NOT NULL DEFAULT '',
+                ip TEXT NOT NULL DEFAULT '',
+                level TEXT NOT NULL DEFAULT 'info'
+            )
+        ''')
+        conn.execute('''
+            CREATE INDEX IF NOT EXISTS idx_activity_logs_created_at
+            ON activity_logs(created_at DESC)
+        ''')
+        conn.execute('''
+            CREATE INDEX IF NOT EXISTS idx_activity_logs_category
+            ON activity_logs(category)
+        ''')
 
         # --- Migrate legacy pdf_files table if present ---
         legacy_table = conn.execute(
@@ -1321,5 +1346,98 @@ def get_all_display_tickers(display_id):
             (display_id,)
         ).fetchall()
         return {r['user_id']: (r['text'] or '') for r in rows if (r['text'] or '').strip()}
+
+
+# ---------- activity logs ----------
+
+def insert_activity_logs_batch(entries):
+    """Insert a batch of activity log dicts in a single SQLite transaction."""
+    if not entries:
+        return 0
+    rows = [
+        (
+            e.get('created_at') or datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            e.get('category', 'system'),
+            e.get('action', ''),
+            e.get('actor', 'System'),
+            e.get('actor_user_id'),
+            e.get('target', ''),
+            e.get('details', ''),
+            e.get('ip', ''),
+            e.get('level', 'info'),
+        )
+        for e in entries
+    ]
+    with get_db() as conn:
+        conn.executemany(
+            '''INSERT INTO activity_logs
+               (created_at, category, action, actor, actor_user_id, target, details, ip, level)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+            rows,
+        )
+    return len(rows)
+
+
+def _build_activity_log_where(category=None, level=None, search=None, days=None):
+    from datetime import timedelta
+    clauses = []
+    params = []
+    if category:
+        clauses.append('category = ?')
+        params.append(category)
+    if level:
+        clauses.append('level = ?')
+        params.append(level)
+    if days and int(days) > 0:
+        cutoff = (datetime.now() - timedelta(days=int(days))).strftime('%Y-%m-%d %H:%M:%S')
+        clauses.append('created_at >= ?')
+        params.append(cutoff)
+    if search:
+        like = f'%{search.lower()}%'
+        clauses.append(
+            '(LOWER(actor) LIKE ? OR LOWER(action) LIKE ? OR LOWER(target) LIKE ? '
+            'OR LOWER(details) LIKE ? OR LOWER(ip) LIKE ?)'
+        )
+        params.extend([like, like, like, like, like])
+    where = ('WHERE ' + ' AND '.join(clauses)) if clauses else ''
+    return where, params
+
+
+def get_activity_logs(limit=50, offset=0, category=None, level=None, search=None, days=None):
+    where, params = _build_activity_log_where(
+        category=category, level=level, search=search, days=days
+    )
+    with get_db() as conn:
+        sql = f'''SELECT * FROM activity_logs
+                  {where}
+                  ORDER BY created_at DESC, id DESC
+                  LIMIT ? OFFSET ?'''
+        return conn.execute(sql, [*params, int(limit), int(offset)]).fetchall()
+
+
+def get_activity_logs_count(category=None, level=None, search=None, days=None):
+    where, params = _build_activity_log_where(
+        category=category, level=level, search=search, days=days
+    )
+    with get_db() as conn:
+        return conn.execute(f'SELECT COUNT(*) FROM activity_logs {where}', params).fetchone()[0]
+
+
+def purge_old_activity_logs(retention_days):
+    """Delete activity logs older than retention_days. Returns deleted row count."""
+    from datetime import timedelta
+    days = max(1, int(retention_days))
+    cutoff = (datetime.now() - timedelta(days=days)).strftime('%Y-%m-%d %H:%M:%S')
+    with get_db() as conn:
+        cur = conn.execute('DELETE FROM activity_logs WHERE created_at < ?', (cutoff,))
+        return cur.rowcount or 0
+
+
+def clear_activity_logs():
+    """Delete all stored activity log rows."""
+    with get_db() as conn:
+        cur = conn.execute('DELETE FROM activity_logs')
+        return cur.rowcount or 0
+
 
 
