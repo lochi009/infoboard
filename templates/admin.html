@@ -1682,9 +1682,9 @@
             white-space: nowrap;
         }
         .power-state-badge.state-on {
-            background: #eff6ff;
-            border-color: #bfdbfe;
-            color: #1d4ed8;
+            background: #eaf7ee;
+            border-color: #bfe6ca;
+            color: #1e6b34;
         }
         .power-state-badge.state-standby {
             background: #f1f5f9;
@@ -2595,11 +2595,7 @@
             border-color: #3f4f68;
             color: #cbd5e1;
         }
-        html[data-theme="dark"] .power-state-badge.state-on {
-            background: #172554;
-            border-color: #1e40af;
-            color: #93c5fd;
-        }
+        html[data-theme="dark"] .power-state-badge.state-on,
         html[data-theme="dark"] .heartbeat-badge.state-online,
         html[data-theme="dark"] .cec-status-pill,
         html[data-theme="dark"] .media-usage-pill {
@@ -3129,7 +3125,7 @@
                                 <div class="display-name">{{ d.name }}</div>
                             </div>
                             <div class="display-status-row">
-                                {% set hb = display_heartbeats.get(d.id, {'state': 'never', 'label': 'Nicht verbunden', 'detail': ''}) %}
+                                {% set hb = display_heartbeats.get(d.id, {'state': 'never', 'label': 'Client nicht verbunden', 'detail': ''}) %}
                                 <span class="heartbeat-badge state-{{ hb.state }}"
                                       data-heartbeat-display="{{ d.id }}"
                                       title="{{ hb.detail }}">
@@ -5576,7 +5572,7 @@
             var dot = badge.querySelector('[data-heartbeat-dot]');
             if (dot) dot.className = 'heartbeat-dot state-' + state;
             var label = badge.querySelector('[data-heartbeat-label]');
-            if (label) label.textContent = hb.label || 'Nicht verbunden';
+            if (label) label.textContent = hb.label || 'Client nicht verbunden';
         });
     }
 
