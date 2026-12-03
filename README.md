@@ -1,25 +1,38 @@
 # Infoboard
 
-Self-hosted digital signage that runs in any modern browser. No dedicated player software needed — point a browser at a URL and it displays your content. Manage multiple screens and zones from a single web-based admin panel.
+Self-hosted digital signage that runs in any modern browser. No dedicated player software needed — point a browser at a URL and it displays your content. Manage multiple screens, zones, schedules, and users from a single web-based admin panel.
 
 ## Features
 
-- **Multiple displays** — each screen gets its own URL (`/display/<slug>`)
-- **Multi-zone layouts** — split a display into up to 4 zones (7 presets), each with its own playlist
-- **Playlist per display/zone** — drag-and-drop ordering, per-item duration
-- **Media types**: PDF (multi-page), image, image gallery, local video, YouTube embed, website (via proxy)
-- **Server-side PDF rendering** — PDFs pre-rendered to images via poppler-utils, no client-side PDF engine needed; parallel rendering across CPU cores
-- **PDF spread view** — side-by-side page pairs (book/magazine layout), configurable per playlist item
-- **Image galleries** — batch upload, sortable, shown as slideshow
-- **Website proxy** — embeds external pages by stripping X-Frame-Options/CSP headers
-- **Admin panel** — light/dark/system theme toggle; compact tabbed upload (file, gallery, website/YouTube); clearly separated media library card with active-usage badges, inline rename (`✎`), lightbox preview, download, auto-cleanup protection (`🔒`), filtering & sorting; admin login defaults directly to today's scheduled playlist with one-click switching to admin playlists; accordion display drawers (settings incl. copyable kiosk URL, display schedule, power schedule) with visual layout selector, direct live-display button, day-accurate miniature & fullscreen previews (rendering admin content dimmed/grayscale and linking empty permitted zones directly to their playlist editor), and zone playlist cards
-- **Multi-user support** — create additional user accounts (dedicated users tab) with isolated media libraries and playlists; users only see and manage their own uploads and permitted zones
-- **Weekday scheduling & zone permissions** — assign weekdays (Monday–Sunday) per display to specific users and grant per-zone checkboxes matching the active layout; unpermitted zones and empty user playlists automatically fall back to the administrator's content
-- **HDMI-CEC display power scheduling** — configure daily power-on and power-off times per display via `v4l-utils` (`cec-ctl`), select the Raspberry Pi HDMI port (`/dev/cec0` / `/dev/cec1`), automatically wake & switch input after unplanned reboots, and monitor live screen status, next scheduled events, and a confirmation-guarded power toggle directly in the display header
-- **Burn-in / image-retention protection** — per-display configurable client-side Pixel-Shift (±5 px every 5 minutes) and periodic fullscreen RGB/white/black Screen-Wash (~6 s every 30–180 minutes) plus an on-demand screen-wash test trigger, applied live without reloading the kiosk browser
-- **Authentication** — admin account (`config.json`) and database user accounts with bcrypt-hashed passwords
-- **Auto-updating display** — polls for changes every 10 seconds; content, layout changes and new app versions are picked up without a manual refresh
-- **Progress indicator** — per display: progress bar, subtle bar, countdown (default, lowest CPU use) or none
+### Displays & Layouts
+- **Multiple displays** — manage any number of screens, each with its own kiosk URL (`/display/<slug>`) and copyable link in display settings
+- **Multi-zone layouts** — split a display into up to 4 zones (7 visual layout presets), each with its own independent playlist
+- **Header bar & footer ticker** — optional per-display top header (custom title + live date/time) and smooth scrolling bottom ticker with automatic contrast adaptation and admin priority over user tickers
+- **Auto-updating kiosk client** — polls for updates every 10 seconds; content, layout, ticker, and app version changes are picked up automatically without manual reloads
+- **Progress indicators** — configurable per display: progress bar, subtle bar, countdown (default, lowest CPU usage), or none
+
+### Media & Content
+- **Versatile media types** — PDF (multi-page), single images, image galleries, local videos, YouTube embeds, and external websites
+- **Server-side PDF rendering** — PDFs are pre-rendered to PNGs via `poppler-utils` in parallel across CPU cores, requiring no client-side PDF engine
+- **PDF spread view** — side-by-side page pairs (paired/book layout), configurable per playlist item
+- **Image galleries** — batch upload with drag-and-drop sorting, displayed as a slideshow
+- **Website proxy** — embeds external pages by stripping `X-Frame-Options` / CSP headers and hiding cookie banners (`cookie_hide.conf`)
+- **Per-zone playlists** — drag-and-drop ordering and per-item display duration
+
+### Multi-User & Scheduling
+- **Multi-user support** — create user accounts with isolated media libraries and playlists so users only see and manage their own uploads and permitted zones
+- **Weekday scheduling & zone permissions** — assign weekdays (Monday–Sunday) per display to specific users and grant zone-level checkboxes matching the active layout; unpermitted zones and empty user playlists automatically fall back to administrator content
+- **Role-aware authentication** — administrator account (`config.json`) and database user accounts with bcrypt-hashed passwords
+
+### Management Interface & Previews
+- **Modern responsive UI** — light / dark / system theme toggle, collapsible display creation form, and single-open accordion drawers (settings, display schedule, power schedule)
+- **Day-accurate previews** — miniature previews show the next scheduled display day, render admin content dimmed/grayscale (for locked zones and empty permitted user zones), and provide clickable quick-jump buttons on empty permitted zones that highlight and focus the matching playlist editor
+- **Fullscreen day preview & live view** — open the live display directly from the display header, or click the miniature preview to open an access-controlled fullscreen preview of the scheduled day with a persistent preview banner
+- **Media library management** — compact tabbed upload (file, gallery, website/YouTube), active-usage badges, inline rename (`✎`), lightbox preview, download, auto-cleanup protection (`🔒`), filtering, and sorting
+
+### Kiosk Hardware & Screen Protection
+- **HDMI-CEC power scheduling** — configure daily power-on and power-off times per display via `v4l-utils` (`cec-ctl`), select the Raspberry Pi HDMI port (`/dev/cec0` / `/dev/cec1`), automatically wake and switch input after unplanned reboots, and monitor live screen status with a confirmation-guarded power toggle
+- **Burn-in / image-retention protection** — per-display client-side pixel-shift (±5 px every 5 minutes) and periodic fullscreen RGB/white/black screen-wash (~6 s every 30–180 minutes), plus an on-demand test trigger applied live without reloading
 
 ## Technology Stack
 
@@ -27,8 +40,8 @@ Self-hosted digital signage that runs in any modern browser. No dedicated player
 - **WSGI Server**: Waitress (production-ready)
 - **Authentication**: Flask-Login + bcrypt
 - **Database**: SQLite
-- **PDF Rendering**: poppler-utils (`pdftoppm`)
-- **HDMI-CEC Power Control**: v4l-utils (`cec-ctl`, optional)
+- **PDF Rendering**: `poppler-utils` (`pdftoppm`) + Pillow
+- **HDMI-CEC Power Control**: `v4l-utils` (`cec-ctl`, optional)
 - **Frontend**: Vanilla JS + [SortableJS](https://sortablejs.github.io/Sortable/) for drag-and-drop
 
 ## Quick Start
@@ -86,18 +99,18 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for systemd service setup and update procedur
 | `port` | `8080` | Server port |
 | `host` | `0.0.0.0` | Bind address |
 | `upload_folder` | `uploads` | Media storage directory |
-| `render_workers` | `null` | Max parallel PDF render workers (null = all CPU cores) |
+| `render_workers` | `null` | Max parallel PDF render workers (`null` = all CPU cores) |
 
 ## Usage
 
 After starting the server:
 
 - **Display**: `http://localhost:8080/display/<slug>` — open fullscreen in a browser
-- **Admin**: `http://localhost:8080/admin` — manage content and displays
+- **Admin**: `http://localhost:8080/admin` — manage content, users, schedules, and displays
 
 The display polls for updates every 10 seconds. No refresh needed when you change content in the admin panel.
 
-### Kiosk mode (Firefox)
+### Kiosk Mode (Firefox)
 
 ```bash
 ./firefox-kiosk.sh http://localhost:8080/display/<slug>
@@ -134,7 +147,7 @@ infoboard/
 - File uploads restricted to allowed extensions
 - Uploaded files stored with UUID filenames (prevents path traversal)
 - Session management via Flask-Login with role-based access control (`@admin_required` for system/display/user management)
-- Per-user media and playlist isolation enforced on all routes and database queries
+- Per-user media, playlist, and day-preview isolation enforced on all routes and database queries
 
 ## Updating
 
@@ -143,7 +156,7 @@ cd /path/to/infoboard
 ./update.sh
 ```
 
-The update script follows the target chosen during `deploy.sh` (stored in `deployment.conf`): either the latest `main`, or a pinned release tag. It creates a backup tag, pulls the code, runs database migrations, updates dependencies and restarts the service.
+The update script follows the target chosen during `deploy.sh` (stored in `deployment.conf`): either the latest `main`, or a pinned release tag. It creates a backup tag, pulls the code, runs database migrations, updates dependencies, and restarts the service.
 
 ```bash
 ./update.sh --latest        # follow main
