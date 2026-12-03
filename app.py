@@ -50,6 +50,7 @@ from models import (
     set_display_schedule, get_user_weekdays_for_display,
     get_user_zone_permissions, has_user_zone_permission, set_user_zone_permissions,
     get_display_by_cec_device, get_display_power_schedule, set_display_power_schedule,
+    get_display_ticker, set_display_ticker, get_all_display_tickers,
 )
 from cec_control import (
     CEC_DEVICE_LABELS,
@@ -631,6 +632,34 @@ def _effective_user_for_zone(display_id, zone_index):
     return 0
 
 
+def _effective_ticker_text(display):
+    """Return active ticker text for a display.
+    Admin ticker (user_id=0) always takes priority over user tickers;
+    if empty, falls back to today's scheduled user's ticker."""
+    if not display['ticker_enabled']:
+        return ''
+    admin_text = get_display_ticker(display['id'], 0).strip()
+    if admin_text:
+        return admin_text
+    today_wd = datetime.now().weekday()
+    scheduled_uid = get_scheduled_user_for_display(display['id'], today_wd)
+    if scheduled_uid > 0:
+        return get_display_ticker(display['id'], scheduled_uid).strip()
+    return ''
+
+
+def _display_chrome_payload(display):
+    """Header & footer ticker fields shared by display_api and zone_api."""
+    return {
+        'header_enabled': bool(display['header_enabled']),
+        'header_title': display['header_title'] or '',
+        'header_show_clock': bool(display['header_show_clock']),
+        'ticker_enabled': bool(display['ticker_enabled']),
+        'ticker_text': _effective_ticker_text(display),
+        'ticker_speed': display['ticker_speed'] or 60,
+    }
+
+
 def _serialize_playlist(playlist, display):
     items = []
     for pi in playlist:
@@ -659,6 +688,7 @@ def display_api(slug):
         'burn_in_mode': display['burn_in_mode'] or 'off',
         'burn_in_interval': display['burn_in_interval'] or 60,
         'screen_wash_trigger': _manual_screen_wash_tokens.get(display['id'], 0),
+        **_display_chrome_payload(display),
     }
 
     # --- Playlist mode ---
@@ -714,6 +744,7 @@ def zone_api(slug, zone_index):
         'burn_in_mode': display['burn_in_mode'] or 'off',
         'burn_in_interval': display['burn_in_interval'] or 60,
         'screen_wash_trigger': _manual_screen_wash_tokens.get(display['id'], 0),
+        **_display_chrome_payload(display),
     }
 
     # Playlist mode
@@ -1003,6 +1034,19 @@ def admin():
         for d in displays
     }
 
+    display_tickers = {
+        d['id']: get_display_ticker(d['id'], target_user_id)
+        for d in displays
+    }
+    display_admin_tickers = {
+        d['id']: get_display_ticker(d['id'], 0)
+        for d in displays
+    }
+    display_effective_tickers = {
+        d['id']: _effective_ticker_text(d)
+        for d in displays
+    }
+
     youtube_params = {
         item['id']: parse_youtube_params(item['url'])
         for item in media_list
@@ -1122,6 +1166,9 @@ def admin():
         display_zones=display_zones,
         zone_playlists=zone_playlists,
         zone_thumbnails=zone_thumbnails,
+        display_tickers=display_tickers,
+        display_admin_tickers=display_admin_tickers,
+        display_effective_tickers=display_effective_tickers,
     )
 
 
@@ -1185,6 +1232,15 @@ def update_display_settings(display_id):
     cycle_interval = request.form.get('cycle_interval', type=int)
     burn_in_mode = request.form.get('burn_in_mode', 'off').strip()
     burn_in_interval = request.form.get('burn_in_interval', type=int) or display['burn_in_interval'] or 60
+    header_enabled = 1 if request.form.get('header_enabled') else 0
+    if header_enabled:
+        header_title = request.form.get('header_title', '').strip()[:160]
+        header_show_clock = 1 if request.form.get('header_show_clock') else 0
+    else:
+        header_title = display['header_title'] or ''
+        header_show_clock = display['header_show_clock']
+    ticker_enabled = 1 if request.form.get('ticker_enabled') else 0
+    ticker_speed = request.form.get('ticker_speed', type=int) or display['ticker_speed'] or 60
 
     errors = []
     if not name:
@@ -1203,6 +1259,8 @@ def update_display_settings(display_id):
         errors.append('Ungültiger Burn-In-Schutz-Modus')
     if not burn_in_interval or burn_in_interval < 10 or burn_in_interval > 1440:
         errors.append('Ungültiges Screen-Wash-Intervall (10–1440 Minuten)')
+    if ticker_speed not in (40, 60, 90):
+        errors.append('Ungültige Ticker-Geschwindigkeit')
 
     if errors:
         for e in errors:
@@ -1217,7 +1275,12 @@ def update_display_settings(display_id):
                    ambient_bg=ambient_bg,
                    cycle_interval=cycle_interval,
                    burn_in_mode=burn_in_mode,
-                   burn_in_interval=burn_in_interval)
+                   burn_in_interval=burn_in_interval,
+                   header_enabled=header_enabled,
+                   header_title=header_title,
+                   header_show_clock=header_show_clock,
+                   ticker_enabled=ticker_enabled,
+                   ticker_speed=ticker_speed)
 
     if resolution_changed:
         display = get_display(display_id)
@@ -1236,6 +1299,35 @@ def update_display_settings(display_id):
     else:
         flash('Einstellungen gespeichert', 'success')
 
+    return redirect(url_for('admin'))
+
+
+@app.route('/admin/display/<int:display_id>/ticker', methods=['POST'])
+@login_required
+def update_display_ticker_route(display_id):
+    display = get_display(display_id)
+    if not display:
+        flash('Display nicht gefunden', 'error')
+        return redirect(url_for('admin'))
+
+    if current_user.is_admin:
+        target_uid = request.form.get('user_id', 0, type=int) or 0
+        if target_uid > 0 and not get_user(target_uid):
+            flash('Benutzer nicht gefunden', 'error')
+            return redirect(url_for('admin'))
+    else:
+        target_uid = current_user.db_id
+
+    ticker_text = request.form.get('ticker_text', '').strip()[:1000]
+    set_display_ticker(display_id, target_uid, ticker_text)
+
+    if ticker_text:
+        flash(f'Ticker für „{display["name"]}“ gespeichert', 'success')
+    else:
+        flash(f'Ticker für „{display["name"]}“ geleert', 'success')
+
+    if current_user.is_admin:
+        return redirect(url_for('admin', view_user=target_uid))
     return redirect(url_for('admin'))
 
 
