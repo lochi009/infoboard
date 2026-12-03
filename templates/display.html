@@ -315,6 +315,49 @@
             0%   { transform: translate3d(-100%, 0, 0); }
             100% { transform: translate3d(50%, 0, 0); }
         }
+
+        /* Day-preview pill (only rendered in ?preview_user= mode) */
+        #preview-banner {
+            position: fixed;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 950;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.82);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            font-size: 13px;
+            font-weight: 500;
+            line-height: 1.2;
+            max-width: calc(100vw - 24px);
+        }
+        #preview-banner .preview-banner-text {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #preview-banner .preview-banner-close {
+            background: none;
+            border: none;
+            color: #cbd5e1;
+            font-size: 15px;
+            line-height: 1;
+            cursor: pointer;
+            padding: 0 2px;
+            border-radius: 4px;
+        }
+        #preview-banner .preview-banner-close:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.14);
+        }
     </style>
 </head>
 <body class="layout-{{ layout_preset }}">
@@ -360,9 +403,18 @@
         <div id="burn-in-wash-bar"></div>
     </div>
 
+    {% if preview_user_id is not none %}
+    <div id="preview-banner" role="status" aria-live="polite">
+        <span class="preview-banner-text">Vorschau: {{ preview_label }}</span>
+        <button type="button" class="preview-banner-close" title="Hinweis ausblenden" aria-label="Hinweis ausblenden"
+                onclick="var b=document.getElementById('preview-banner'); if(b) b.remove();">&times;</button>
+    </div>
+    {% endif %}
+
     <script>
         var DISPLAY_SLUG = {{ slug | tojson }};
         var LAYOUT_PRESET = {{ layout_preset | tojson }};
+        var PREVIEW_USER_ID = {{ preview_user_id | tojson }};
 
         // Progress bar tick rate: 4x/sec reads as smooth for a slow linear fill
         // without the cost of a continuous CSS transition (each tick is an
@@ -598,7 +650,7 @@
                     if (window.__chromeController) {
                         window.__chromeController.configure(data);
                     }
-                    if (window.__burnInController) {
+                    if (window.__burnInController && PREVIEW_USER_ID === null) {
                         window.__burnInController.configure(data.burn_in_mode || 'off', data.burn_in_interval || 60);
                         window.__burnInController.checkManualTrigger(data.screen_wash_trigger || 0);
                     }
@@ -869,6 +921,9 @@
         // --- Init ---
         var ambientBgEl  = document.getElementById('ambient-bg');
         var ambientImgEl = document.getElementById('ambient-img');
+        var previewQuery = (PREVIEW_USER_ID !== null && PREVIEW_USER_ID !== undefined)
+            ? '?preview_user=' + encodeURIComponent(PREVIEW_USER_ID)
+            : '';
 
         {% for zi in range(zone_count) %}
         (function() {
@@ -879,7 +934,7 @@
             {% endif %}
             new SlideEngine(
                 document.getElementById('zone-{{ zi }}'),
-                '/api/display/' + DISPLAY_SLUG + '/zone/{{ zi }}/current',
+                '/api/display/' + DISPLAY_SLUG + '/zone/{{ zi }}/current' + previewQuery,
                 opts
             ).start();
         })();
