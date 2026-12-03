@@ -1492,30 +1492,12 @@
             border-color: #667eea;
             box-shadow: 0 2px 10px rgba(102, 126, 234, 0.3);
         }
-        .display-preview-hover {
+        .display-preview-link {
             position: absolute;
             inset: 0;
-            z-index: 4;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: rgba(15, 23, 42, 0.28);
-            opacity: 0;
-            transition: opacity 0.15s ease;
-            pointer-events: none;
-        }
-        .display-preview:hover .display-preview-hover,
-        .display-preview:focus-visible .display-preview-hover {
-            opacity: 1;
-        }
-        .display-preview-hover span {
-            background: rgba(15, 23, 42, 0.86);
-            color: #ffffff;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 4px 9px;
-            border-radius: 999px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+            z-index: 2;
+            display: block;
+            text-decoration: none;
         }
         .display-preview-cta {
             display: inline-flex;
@@ -1534,6 +1516,7 @@
         .display-preview .pz {
             position: absolute; overflow: hidden;
             box-shadow: inset 0 0 0 1px rgba(255,255,255,0.45);
+            pointer-events: none;
         }
         .display-preview .pz img {
             width: 100%; height: 100%; object-fit: cover; display: block;
@@ -1565,18 +1548,34 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            z-index: 3;
-            background: rgba(255, 255, 255, 0.92);
+            z-index: 4;
+            background: rgba(255, 255, 255, 0.94);
             color: #4f46e5;
-            border: 1px solid rgba(102, 126, 234, 0.55);
+            border: 1px solid rgba(102, 126, 234, 0.6);
             font-size: 9px;
             font-weight: 700;
             line-height: 1.1;
-            padding: 3px 5px;
+            padding: 3px 6px;
             border-radius: 4px;
             white-space: nowrap;
-            pointer-events: none;
-            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14);
+            cursor: pointer;
+            pointer-events: auto;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+            transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+        }
+        .pz-editable-hint:hover,
+        .pz-editable-hint:focus-visible {
+            background: #667eea;
+            color: #ffffff;
+            border-color: #4f46e5;
+            transform: translate(-50%, -50%) scale(1.05);
+            box-shadow: 0 2px 8px rgba(79, 70, 229, 0.35);
+            outline: none;
+        }
+        .zone-panel.is-highlighted {
+            border-color: #667eea !important;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.32), 0 4px 16px rgba(102, 126, 234, 0.22);
+            transition: border-color 0.2s, box-shadow 0.2s;
         }
         .power-time-fields {
             display: flex;
@@ -2400,9 +2399,19 @@
             outline-color: rgba(147, 168, 255, 0.85);
         }
         html[data-theme="dark"] .pz-editable-hint {
-            background: rgba(15, 23, 42, 0.9);
+            background: rgba(15, 23, 42, 0.92);
             color: #c7d2fe;
-            border-color: rgba(147, 168, 255, 0.6);
+            border-color: rgba(147, 168, 255, 0.65);
+        }
+        html[data-theme="dark"] .pz-editable-hint:hover,
+        html[data-theme="dark"] .pz-editable-hint:focus-visible {
+            background: #667eea;
+            color: #ffffff;
+            border-color: #93a8ff;
+        }
+        html[data-theme="dark"] .zone-panel.is-highlighted {
+            border-color: #93a8ff !important;
+            box-shadow: 0 0 0 3px rgba(147, 168, 255, 0.32), 0 4px 18px rgba(102, 126, 234, 0.28);
         }
         html[data-theme="dark"] .display-card-status {
             background: #18233a;
@@ -3003,13 +3012,20 @@
                                     <span class="meta-label">Auflösung:</span>
                                     <span>{{ d.width }}×{{ d.height }} px</span>
                                 </span>
-                                {% if is_admin and d.cec_device %}
+                                <span class="meta-item">
+                                    <span class="meta-label">Layout:</span>
+                                    <span class="layout-meta-value">{{ preset_info.label }}</span>
+                                </span>
+                            </div>
+                            {% if is_admin and (d.cec_device or d.burn_in_mode in ('shift', 'standard')) %}
+                            <div class="display-meta display-meta-layout">
+                                {% if d.cec_device %}
                                 <span class="meta-item">
                                     <span class="meta-label">HDMI-Port:</span>
                                     <span class="cec-status-pill" style="margin-left:0;" title="HDMI-CEC aktiv">⚡ {{ cec_device_labels.get(d.cec_device, d.cec_device) }}</span>
                                 </span>
                                 {% endif %}
-                                {% if is_admin and d.burn_in_mode in ('shift', 'standard') %}
+                                {% if d.burn_in_mode in ('shift', 'standard') %}
                                 <span class="meta-item">
                                     <span class="meta-label">Burn-In-Schutz:</span>
                                     <span class="burnin-status-pill" title="Schutz vor Geisterbildern aktiv">
@@ -3022,18 +3038,7 @@
                                 </span>
                                 {% endif %}
                             </div>
-                            <div class="display-meta display-meta-layout">
-                                <span class="meta-item">
-                                    <span class="meta-label">Layout:</span>
-                                    <span class="layout-meta-value">
-                                        {% if is_multizone %}
-                                            {{ preset_info.label }} ({{ d_zones|length }} Zonen)
-                                        {% else %}
-                                            {{ preset_info.label }} (1 Zone)
-                                        {% endif %}
-                                    </span>
-                                </span>
-                            </div>
+                            {% endif %}
                         </div>
                         {% if is_admin %}
                         <div class="drawer-tabs">
@@ -3051,7 +3056,10 @@
                     {% set preview_url = url_for('display_by_slug', slug=d.slug, preview_user=target_user_id) %}
                     <div class="display-preview-wrap">
                         <div class="display-preview-caption">{{ display_preview_labels.get(d.id, 'Vorschau') }}</div>
-                        <a href="{{ preview_url }}" target="_blank" class="display-preview" title="Vergrößerte Vorschau für {{ preview_title_name }} ({{ display_preview_labels.get(d.id, 'Darstellungstag') }}) in neuem Tab öffnen ↗">
+                        <div class="display-preview">
+                            <a href="{{ preview_url }}" target="_blank" class="display-preview-link"
+                               title="Vergrößerte Vorschau für {{ preview_title_name }} ({{ display_preview_labels.get(d.id, 'Darstellungstag') }}) in neuem Tab öffnen ↗"
+                               aria-label="Vergrößerte Vorschau für {{ preview_title_name }} öffnen"></a>
                             {% for geo in preset_info.preview %}
                                 {% set zi = loop.index0 %}
                                 {% set slot = preview_slots[zi] if zi < (preview_slots|length) else {'thumb': none, 'content_type': none, 'is_admin_content': false, 'is_locked': false, 'is_editable_empty': false} %}
@@ -3078,12 +3086,13 @@
                                         <div class="pz-empty">{% if not slot.is_editable_empty %}—{% endif %}</div>
                                     {% endif %}
                                     {% if slot.is_editable_empty %}
-                                    <span class="pz-editable-hint">+ Bestückbar</span>
+                                    <button type="button" class="pz-editable-hint"
+                                            onclick="focusPlaylistZone({{ d.id }}, {{ zi }})"
+                                            title="Bereich {{ zi + 1 }} in der Playlist bestücken">+ Bestückbar</button>
                                     {% endif %}
                                 </div>
                             {% endfor %}
-                            <div class="display-preview-hover"><span>🔍 Vergrößern ↗</span></div>
-                        </a>
+                        </div>
                         <a href="{{ preview_url }}" target="_blank" class="display-preview-cta">🔍 Vergrößerte Vorschau öffnen ↗</a>
                     </div>
                 </div>
@@ -3478,7 +3487,7 @@
                 <!-- Playlist column (Vollbild) -->
                 {% set pl_total_dur = pl | map(attribute='duration') | sum %}
                 <div class="zone-panels">
-                    <div class="zone-panel">
+                    <div class="zone-panel" id="zone-panel-{{ d.id }}-0">
                         <div class="zone-panel-header">
                             <div class="zone-panel-title">
                                 <span>Playlist – Vollbild</span>
@@ -3587,7 +3596,7 @@
                     {% if zone.zone_index in permitted_zones %}
                     {% set zpl = zone_playlists.get(zone.id, []) %}
                     {% set zpl_total_dur = zpl | map(attribute='duration') | sum %}
-                    <div class="zone-panel">
+                    <div class="zone-panel" id="zone-panel-{{ d.id }}-{{ zone.zone_index }}">
                         <div class="zone-panel-header">
                             <div class="zone-panel-title">
                                 {% if preset_info.preview %}
@@ -4558,6 +4567,26 @@
         var h = document.getElementById('disp-height-' + displayId);
         if (w) w.value = width;
         if (h) h.value = height;
+    }
+
+    function focusPlaylistZone(displayId, zoneIndex) {
+        var panel = document.getElementById('zone-panel-' + displayId + '-' + zoneIndex);
+        if (!panel) return;
+        panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        panel.classList.remove('is-highlighted');
+        void panel.offsetWidth;
+        panel.classList.add('is-highlighted');
+        if (panel.__highlightTimer) clearTimeout(panel.__highlightTimer);
+        panel.__highlightTimer = setTimeout(function() {
+            panel.classList.remove('is-highlighted');
+        }, 2200);
+        var selectEl = panel.querySelector('select[name="media_id"]');
+        if (selectEl) {
+            setTimeout(function() {
+                try { selectEl.focus({ preventScroll: true }); }
+                catch (e) { selectEl.focus(); }
+            }, 220);
+        }
     }
 
     function copyKioskUrl(btn, path) {
