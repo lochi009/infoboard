@@ -503,7 +503,9 @@ def get_thumbnail_url(media, display_id, gallery_images_map):
         if media['filename']:
             return url_for('serve_upload', filename=media['filename'])
     elif ct == 'gallery':
-        imgs = gallery_images_map.get(media['id'], [])
+        imgs = gallery_images_map.get(media['id'])
+        if imgs is None:
+            imgs = get_gallery_images(media['id'])
         if imgs:
             return url_for('serve_upload', filename=imgs[0]['filename'])
     elif ct == 'youtube':
@@ -582,14 +584,60 @@ def display_legacy():
     return redirect(url_for('display_by_slug', slug=slug))
 
 
+def _resolve_preview_user_id():
+    """Validate and return the optional ?preview_user=<uid> query parameter.
+    Returns None when not in preview mode (normal live display).
+    Aborts with 403/400/404 if unauthorized or invalid."""
+    raw = request.args.get('preview_user')
+    if raw is None or raw == '':
+        return None
+    if not current_user.is_authenticated:
+        abort(403)
+    try:
+        uid = int(raw)
+    except (TypeError, ValueError):
+        abort(400)
+    if uid < 0:
+        abort(400)
+    if current_user.is_admin:
+        if uid > 0 and not get_user(uid):
+            abort(404)
+        return uid
+    if uid != current_user.db_id:
+        abort(403)
+    return uid
+
+
 @app.route('/display/<slug>')
 def display_by_slug(slug):
     display = get_display_by_slug(slug)
     if not display:
         abort(404)
+    raw_preview = request.args.get('preview_user')
+    if raw_preview is not None and raw_preview != '' and not current_user.is_authenticated:
+        return redirect(url_for('login', next=request.full_path))
+    preview_user_id = _resolve_preview_user_id()
+    preview_label = None
+    if preview_user_id is not None:
+        if preview_user_id == 0:
+            name = 'Administrator'
+            schedule = get_display_schedule(display['id'])
+            days = [WEEKDAYS_SHORT[wd] for wd in range(7) if schedule.get(wd, 0) == 0]
+        else:
+            u = get_user(preview_user_id)
+            name = u['display_name'] if u else f'Nutzer #{preview_user_id}'
+            days = [WEEKDAYS_SHORT[wd] for wd in get_user_weekdays_for_display(preview_user_id, display['id'])]
+        preview_label = f'{name} ({", ".join(days)})' if days else name
     layout_preset = display['layout_preset'] if display['layout_preset'] else 'fullscreen'
     zone_count = LAYOUT_PRESETS.get(layout_preset, {'zones': 1})['zones']
-    return render_template('display.html', slug=slug, layout_preset=layout_preset, zone_count=zone_count)
+    return render_template(
+        'display.html',
+        slug=slug,
+        layout_preset=layout_preset,
+        zone_count=zone_count,
+        preview_user_id=preview_user_id,
+        preview_label=preview_label,
+    )
 
 
 def _media_to_item(media, display, spread_mode='none'):
@@ -623,39 +671,46 @@ def _media_to_item(media, display, spread_mode='none'):
     return item
 
 
-def _effective_user_for_zone(display_id, zone_index):
-    """Return today's scheduled user_id if permitted for zone_index, else 0 (Admin)."""
-    today_wd = datetime.now().weekday()
-    scheduled_uid = get_scheduled_user_for_display(display_id, today_wd)
+def _effective_user_for_zone(display_id, zone_index, override_user_id=None):
+    """Return today's scheduled user_id (or override_user_id in preview mode)
+    if permitted for zone_index, else 0 (Admin)."""
+    if override_user_id is not None:
+        scheduled_uid = override_user_id
+    else:
+        today_wd = datetime.now().weekday()
+        scheduled_uid = get_scheduled_user_for_display(display_id, today_wd)
     if scheduled_uid > 0 and has_user_zone_permission(scheduled_uid, display_id, zone_index):
         return scheduled_uid
     return 0
 
 
-def _effective_ticker_text(display):
+def _effective_ticker_text(display, override_user_id=None):
     """Return active ticker text for a display.
     Admin ticker (user_id=0) always takes priority over user tickers;
-    if empty, falls back to today's scheduled user's ticker."""
+    if empty, falls back to today's scheduled user's (or preview user's) ticker."""
     if not display['ticker_enabled']:
         return ''
     admin_text = get_display_ticker(display['id'], 0).strip()
     if admin_text:
         return admin_text
-    today_wd = datetime.now().weekday()
-    scheduled_uid = get_scheduled_user_for_display(display['id'], today_wd)
+    if override_user_id is not None:
+        scheduled_uid = override_user_id
+    else:
+        today_wd = datetime.now().weekday()
+        scheduled_uid = get_scheduled_user_for_display(display['id'], today_wd)
     if scheduled_uid > 0:
         return get_display_ticker(display['id'], scheduled_uid).strip()
     return ''
 
 
-def _display_chrome_payload(display):
+def _display_chrome_payload(display, override_user_id=None):
     """Header & footer ticker fields shared by display_api and zone_api."""
     return {
         'header_enabled': bool(display['header_enabled']),
         'header_title': display['header_title'] or '',
         'header_show_clock': bool(display['header_show_clock']),
         'ticker_enabled': bool(display['ticker_enabled']),
-        'ticker_text': _effective_ticker_text(display),
+        'ticker_text': _effective_ticker_text(display, override_user_id=override_user_id),
         'ticker_speed': display['ticker_speed'] or 60,
     }
 
@@ -679,6 +734,8 @@ def display_api(slug):
     if not display:
         return jsonify({'error': 'Display nicht gefunden'}), 404
 
+    preview_user_id = _resolve_preview_user_id()
+
     common = {
         'background_color': display['background_color'],
         'progress_indicator': display['progress_indicator'],
@@ -688,11 +745,11 @@ def display_api(slug):
         'burn_in_mode': display['burn_in_mode'] or 'off',
         'burn_in_interval': display['burn_in_interval'] or 60,
         'screen_wash_trigger': _manual_screen_wash_tokens.get(display['id'], 0),
-        **_display_chrome_payload(display),
+        **_display_chrome_payload(display, override_user_id=preview_user_id),
     }
 
     # --- Playlist mode ---
-    effective_uid = _effective_user_for_zone(display['id'], 0)
+    effective_uid = _effective_user_for_zone(display['id'], 0, override_user_id=preview_user_id)
     playlist = get_playlist_items(display['id'], user_id=effective_uid)
     if not playlist and effective_uid != 0:
         playlist = get_playlist_items(display['id'], user_id=0)
@@ -735,6 +792,8 @@ def zone_api(slug, zone_index):
     if not zone:
         return jsonify({'error': 'Zone nicht gefunden'}), 404
 
+    preview_user_id = _resolve_preview_user_id()
+
     common = {
         'background_color': display['background_color'],
         'progress_indicator': display['progress_indicator'],
@@ -744,11 +803,11 @@ def zone_api(slug, zone_index):
         'burn_in_mode': display['burn_in_mode'] or 'off',
         'burn_in_interval': display['burn_in_interval'] or 60,
         'screen_wash_trigger': _manual_screen_wash_tokens.get(display['id'], 0),
-        **_display_chrome_payload(display),
+        **_display_chrome_payload(display, override_user_id=preview_user_id),
     }
 
     # Playlist mode
-    effective_uid = _effective_user_for_zone(display['id'], zone_index)
+    effective_uid = _effective_user_for_zone(display['id'], zone_index, override_user_id=preview_user_id)
     playlist = get_zone_playlist_items(zone['id'], user_id=effective_uid)
     if not playlist and effective_uid != 0:
         playlist = get_zone_playlist_items(zone['id'], user_id=0)
@@ -1111,6 +1170,68 @@ def admin():
             else:
                 zone_thumbnails[zone['id']] = None
 
+    def _admin_fallback_media(disp, zone_obj):
+        if zone_obj:
+            admin_pl = get_zone_playlist_items(zone_obj['id'], user_id=0)
+            if admin_pl:
+                return get_media(admin_pl[0]['media_id'])
+            sid = zone_obj['selected_media_id']
+            return get_newest_media(user_id=0) if sid == 0 else get_media(sid)
+        admin_pl = get_playlist_items(disp['id'], user_id=0)
+        if admin_pl:
+            return get_media(admin_pl[0]['media_id'])
+        return display_current.get(disp['id'])
+
+    display_preview_slots = {}
+    for d in displays:
+        preset_key = d['layout_preset'] or 'fullscreen'
+        preset_preview = LAYOUT_PRESETS.get(preset_key, LAYOUT_PRESETS['fullscreen'])['preview']
+        zones_by_idx = {z['zone_index']: z for z in display_zones[d['id']]}
+        permitted = target_zone_perms[d['id']]
+        slots = []
+        for zi in range(len(preset_preview)):
+            zone_obj = None if preset_key == 'fullscreen' else zones_by_idx.get(zi)
+            zone_allowed = zi in permitted
+            media = None
+            is_admin_content = False
+            is_locked = not zone_allowed
+            if target_user_id == 0:
+                if zone_obj:
+                    zpl = zone_playlists.get(zone_obj['id'], [])
+                    if zpl:
+                        media = get_media(zpl[0]['media_id'])
+                elif zi == 0:
+                    dpl = display_playlists.get(d['id'], [])
+                    if dpl:
+                        media = get_media(dpl[0]['media_id'])
+                    else:
+                        media = display_current.get(d['id'])
+            else:
+                if zone_allowed:
+                    if zone_obj:
+                        user_pl = zone_playlists.get(zone_obj['id'], [])
+                    elif zi == 0:
+                        user_pl = display_playlists.get(d['id'], [])
+                    else:
+                        user_pl = []
+                    if user_pl:
+                        media = get_media(user_pl[0]['media_id'])
+                    elif zone_obj or zi == 0:
+                        media = _admin_fallback_media(d, zone_obj)
+                        if media:
+                            is_admin_content = True
+                else:
+                    is_admin_content = True
+                    if zone_obj or zi == 0:
+                        media = _admin_fallback_media(d, zone_obj)
+            slots.append({
+                'thumb': get_thumbnail_url(media, d['id'], gallery_images_map) if media else None,
+                'content_type': media['content_type'] if media else None,
+                'is_admin_content': is_admin_content,
+                'is_locked': is_locked,
+            })
+        display_preview_slots[d['id']] = slots
+
     return render_template(
         'admin.html',
         is_admin=is_admin,
@@ -1166,6 +1287,7 @@ def admin():
         display_zones=display_zones,
         zone_playlists=zone_playlists,
         zone_thumbnails=zone_thumbnails,
+        display_preview_slots=display_preview_slots,
         display_tickers=display_tickers,
         display_admin_tickers=display_admin_tickers,
         display_effective_tickers=display_effective_tickers,
