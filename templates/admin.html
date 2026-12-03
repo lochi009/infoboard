@@ -3100,6 +3100,29 @@
             background: #fff;
             color: #1e293b;
         }
+        .logs-filter-bar .btn-logs-reset {
+            height: 34px;
+            padding: 0 12px;
+            font-size: 12.5px;
+            border-radius: 6px;
+            background: #fff;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: background 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s;
+        }
+        .logs-filter-bar .btn-logs-reset:hover:not(:disabled) {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+            color: #1e293b;
+        }
+        .logs-filter-bar .btn-logs-reset:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
         .logs-table-wrap {
             overflow-x: auto;
             border: 1px solid #e2e8f0;
@@ -3200,6 +3223,16 @@
             background: #0f172a;
             border-color: #334155;
             color: #e2e8f0;
+        }
+        html[data-theme="dark"] .logs-filter-bar .btn-logs-reset {
+            background: #1e293b;
+            border-color: #3b4a62;
+            color: #cbd5e1;
+        }
+        html[data-theme="dark"] .logs-filter-bar .btn-logs-reset:hover:not(:disabled) {
+            background: #283652;
+            border-color: #667eea;
+            color: #e0e7ff;
         }
         html[data-theme="dark"] .logs-buffer-bar {
             border-top-color: #334155;
@@ -4898,6 +4931,7 @@
 
         <div class="logs-filter-bar">
             <input type="text" id="logs-filter-q" placeholder="Suchen (Akteur, Ziel, Details, IP)…"
+                   oninput="updateLogsResetButton()"
                    onkeydown="if(event.key==='Enter'){event.preventDefault(); loadAdminLogs(1);}">
             <select id="logs-filter-category" onchange="loadAdminLogs(1)">
                 <option value="">Alle Kategorien</option>
@@ -4912,6 +4946,7 @@
                 <option value="error">Fehler</option>
             </select>
             <button type="button" class="btn-sm btn-secondary" onclick="loadAdminLogs(1)">↻ Aktualisieren</button>
+            <button type="button" id="logs-filter-reset-btn" class="btn-logs-reset" onclick="resetLogFilters()" disabled>✕ Filter zurücksetzen</button>
         </div>
 
         <div class="logs-table-wrap">
@@ -5971,11 +6006,33 @@
             + ' · Intervall: <strong>' + (status.flush_interval_sec || 60) + ' s</strong>';
     }
 
-    window.loadAdminLogs = function(page) {
-        logsCurrentPage = Math.max(1, page || 1);
+    window.updateLogsResetButton = function() {
+        var btn = document.getElementById('logs-filter-reset-btn');
+        if (!btn) return;
         var q = (document.getElementById('logs-filter-q') || {}).value || '';
         var cat = (document.getElementById('logs-filter-category') || {}).value || '';
         var lvl = (document.getElementById('logs-filter-level') || {}).value || '';
+        btn.disabled = !(q !== '' || cat || lvl);
+    };
+
+    window.resetLogFilters = function() {
+        var qEl = document.getElementById('logs-filter-q');
+        var catEl = document.getElementById('logs-filter-category');
+        var lvlEl = document.getElementById('logs-filter-level');
+        if (qEl) qEl.value = '';
+        if (catEl) catEl.value = '';
+        if (lvlEl) lvlEl.value = '';
+        window.updateLogsResetButton();
+        window.loadAdminLogs(1);
+    };
+
+    window.loadAdminLogs = function(page) {
+        logsCurrentPage = Math.max(1, page || 1);
+        window.updateLogsResetButton();
+        var q = (document.getElementById('logs-filter-q') || {}).value || '';
+        var cat = (document.getElementById('logs-filter-category') || {}).value || '';
+        var lvl = (document.getElementById('logs-filter-level') || {}).value || '';
+        var hasFilters = !!(q.trim() || cat || lvl);
         var params = new URLSearchParams();
         params.set('page', String(logsCurrentPage));
         if (q.trim()) params.set('q', q.trim());
@@ -5996,7 +6053,10 @@
             if (!tbody) return;
             var cats = data.categories || {};
             if (!data.entries || !data.entries.length) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 24px; color: #888;">Keine Einträge im gewählten Zeitraum gefunden.</td></tr>';
+                var emptyMsg = hasFilters
+                    ? 'Keine Einträge für die gewählten Filter gefunden.'
+                    : 'Keine Einträge im gewählten Zeitraum gefunden.';
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 24px; color: #888;">' + emptyMsg + '</td></tr>';
             } else {
                 tbody.innerHTML = data.entries.map(function(e) {
                     var catLabel = cats[e.category] || e.category || 'System';
