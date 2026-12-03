@@ -174,6 +174,21 @@
             color: #7c8798;
             font-weight: 500;
         }
+        .display-card-header .display-meta.display-meta-layout {
+            margin-top: 3px;
+        }
+        .layout-meta-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #667eea;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .layout-meta-value {
+            font-weight: 600;
+            color: #1e293b;
+        }
         .display-card-header .display-meta a { color: #667eea; text-decoration: none; font-weight: 500; }
         .display-card-header .display-meta a:hover { text-decoration: underline; }
         .burnin-status-pill {
@@ -752,24 +767,133 @@
         .schedule-day-row { background: #fff; border: 1px solid #e1e4e8; border-radius: 5px; padding: 8px 10px; min-width: 0; }
         .schedule-day-row.is-today { border-color: #667eea; background: #f5f7ff; }
 
-        /* Display card status bar */
+        /* Display card status / playlist context header */
         .display-card-status {
-            padding: 8px 16px;
-            background: #f0f4ff;
-            border-top: 1px solid #e4eaff;
+            padding: 10px 16px;
+            background: #eef2ff;
+            border-top: 1px solid #d7e0fc;
+            border-left: 4px solid #4f46e5;
             font-size: 13px;
-            color: #555;
+            color: #334155;
             display: flex;
             align-items: center;
-            gap: 8px;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px 14px;
+        }
+        .display-card-status.is-user-view {
+            background: #fffbeb;
+            border-top-color: #fde68a;
+            border-left-color: #d97706;
+            color: #78350f;
         }
         .display-card-status .status-dot {
             width: 8px; height: 8px; border-radius: 50%;
             background: #28a745; flex-shrink: 0;
         }
         .display-card-status .status-dot.mode-playlist { background: #667eea; }
-        .display-card-status .status-label { color: #888; }
-        .display-card-status .status-name { font-weight: 600; color: #333; }
+        .display-card-status .status-label { color: #64748b; }
+        .display-card-status .status-name { font-weight: 600; color: #1e293b; }
+        .playlist-context-main {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px 10px;
+            min-width: 0;
+        }
+        .playlist-context-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #4338ca;
+            margin: 0;
+            white-space: nowrap;
+        }
+        .display-card-status.is-user-view .playlist-context-label {
+            color: #b45309;
+        }
+        .playlist-context-static {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1e293b;
+        }
+        .playlist-view-select {
+            width: auto !important;
+            max-width: 100%;
+            height: 34px;
+            padding: 4px 12px !important;
+            font-size: 14px !important;
+            font-weight: 700;
+            color: #1e293b;
+            background: #fff;
+            border: 1.5px solid #a5b4fc;
+            border-radius: 6px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+            cursor: pointer;
+        }
+        .playlist-view-select:focus {
+            outline: none;
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
+        }
+        .display-card-status.is-user-view .playlist-view-select {
+            border-color: #f59e0b;
+            color: #78350f;
+        }
+        .display-card-status.is-user-view .playlist-view-select:focus {
+            border-color: #d97706;
+            box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.18);
+        }
+        .playlist-active-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .playlist-active-badge.is-today {
+            background: #dcfce7;
+            border: 1px solid #86efac;
+            color: #166534;
+        }
+        .playlist-active-badge.is-other {
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid #cbd5e1;
+            color: #475569;
+        }
+        .playlist-context-actions {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .zone-owner-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0;
+            white-space: nowrap;
+            background: #eef2ff;
+            border: 1px solid #c7d2fe;
+            color: #3730a3;
+        }
+        .zone-owner-pill.is-user {
+            background: #fef3c7;
+            border-color: #fcd34d;
+            color: #92400e;
+        }
 
         /* YouTube options row */
         .yt-opts-row { background: #f8f9fa; }
@@ -1156,21 +1280,16 @@
             border-color: #dc3545;
             color: #c82333;
         }
-        .displays-toolbar {
+        .displays-section-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
             flex-wrap: wrap;
             gap: 10px;
-            padding: 10px 14px;
-            margin-bottom: 16px;
-            background: #f8f9fa;
-            border: 1px solid #e5e9f0;
-            border-radius: 8px;
+            margin-bottom: 14px;
         }
-        .displays-toolbar.is-user-view {
-            background: #fff9e6;
-            border-color: #f3d27a;
+        .displays-section-header h2 {
+            margin-bottom: 0;
         }
         .today-schedule-pill {
             display: inline-flex;
@@ -1178,31 +1297,19 @@
             gap: 6px;
             padding: 4px 11px;
             border-radius: 999px;
-            font-size: 13px;
+            font-size: 12.5px;
             font-weight: 500;
             color: #312e81;
-            background: #eef2ff;
+            background: #fff;
             border: 1px solid #c7d2fe;
             text-decoration: none;
             white-space: nowrap;
             transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
         }
-        .status-layout-info {
-            margin-left: auto;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            white-space: nowrap;
-        }
         a.today-schedule-pill:hover {
             background: #e0e7ff;
             border-color: #818cf8;
             box-shadow: 0 1px 4px rgba(102, 126, 234, 0.2);
-        }
-        .today-schedule-pill.is-current-view {
-            background: #fef9c3;
-            border-color: #facc15;
-            color: #713f12;
         }
         .today-schedule-pill strong {
             font-weight: 700;
@@ -2067,18 +2174,6 @@
             border-color: #667eea;
             color: #e0e7ff;
         }
-        html[data-theme="dark"] .displays-toolbar {
-            background: #162032;
-            border-color: #334155;
-        }
-        html[data-theme="dark"] .displays-toolbar.is-user-view {
-            background: #332a12;
-            border-color: #7c6219;
-        }
-        html[data-theme="dark"] .displays-toolbar label,
-        html[data-theme="dark"] .displays-toolbar span {
-            color: #e2e8f0 !important;
-        }
         html[data-theme="dark"] .display-card {
             border-color: #334155;
             background: #1e293b;
@@ -2086,8 +2181,10 @@
         html[data-theme="dark"] .display-card-header {
             background: #162032;
         }
-        html[data-theme="dark"] .display-card-header .display-meta a,
-        html[data-theme="dark"] .displays-toolbar a {
+        html[data-theme="dark"] .layout-meta-value {
+            color: #e2e8f0;
+        }
+        html[data-theme="dark"] .display-card-header .display-meta a {
             color: #93a8ff;
         }
         html[data-theme="dark"] .display-preview {
@@ -2101,6 +2198,42 @@
         html[data-theme="dark"] .display-card-status {
             background: #18233a;
             border-top-color: #2c3e5e;
+            border-left-color: #667eea;
+            color: #cbd5e1;
+        }
+        html[data-theme="dark"] .display-card-status.is-user-view {
+            background: #2f2611;
+            border-top-color: #6b5418;
+            border-left-color: #f59e0b;
+            color: #fde68a;
+        }
+        html[data-theme="dark"] .display-card-status .status-name,
+        html[data-theme="dark"] .playlist-context-static {
+            color: #f1f5f9;
+        }
+        html[data-theme="dark"] .playlist-context-label {
+            color: #a5b4fc;
+        }
+        html[data-theme="dark"] .display-card-status.is-user-view .playlist-context-label {
+            color: #fcd34d;
+        }
+        html[data-theme="dark"] .playlist-view-select {
+            background: #0f172a !important;
+            color: #f1f5f9 !important;
+            border-color: #4f5f8f !important;
+        }
+        html[data-theme="dark"] .display-card-status.is-user-view .playlist-view-select {
+            border-color: #b45309 !important;
+            color: #fef3c7 !important;
+        }
+        html[data-theme="dark"] .playlist-active-badge.is-today {
+            background: #143322;
+            border-color: #24633e;
+            color: #86efac;
+        }
+        html[data-theme="dark"] .playlist-active-badge.is-other {
+            background: rgba(15, 23, 42, 0.55);
+            border-color: #3f4f68;
             color: #cbd5e1;
         }
         html[data-theme="dark"] .today-schedule-pill {
@@ -2112,7 +2245,12 @@
             background: #2c3966;
             border-color: #667eea;
         }
-        html[data-theme="dark"] .today-schedule-pill.is-current-view {
+        html[data-theme="dark"] .zone-owner-pill {
+            background: #232d52;
+            border-color: #43538c;
+            color: #c7d2fe;
+        }
+        html[data-theme="dark"] .zone-owner-pill.is-user {
             background: #3b3214;
             border-color: #856817;
             color: #fde68a;
@@ -2387,8 +2525,7 @@
         html[data-theme="dark"] input[type="search"],
         html[data-theme="dark"] input[type="time"],
         html[data-theme="dark"] input[type="file"],
-        html[data-theme="dark"] select,
-        html[data-theme="dark"] .displays-toolbar select {
+        html[data-theme="dark"] select {
             background: #0f172a !important;
             color: #e2e8f0 !important;
             border-color: #334155 !important;
@@ -2546,25 +2683,8 @@
     <!-- ===== DISPLAYS ===== -->
     <div class="section">
         {% if is_admin %}
-        <div class="displays-toolbar {{ 'is-user-view' if view_user_id > 0 else '' }}">
-            {% if users %}
-            <form method="GET" action="{{ url_for('admin') }}" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <label for="view-user-select" style="margin: 0; white-space: nowrap; font-weight: 600; color: #334155;">Playlists bearbeiten für:</label>
-                <select id="view-user-select" name="view_user" onchange="this.form.submit()" style="width: auto; padding: 6px 10px; font-size: 13px; background: #fff;">
-                    <option value="0" {% if view_user_id == 0 %}selected{% endif %}>Administrator (Standard &amp; Fallback)</option>
-                    {% for u in users %}
-                    <option value="{{ u.id }}" {% if view_user_id == u.id %}selected{% endif %}>{{ u.display_name }} (@{{ u.username }})</option>
-                    {% endfor %}
-                </select>
-                {% if view_user_id > 0 %}
-                <a href="{{ url_for('admin', view_user=0) }}" class="toolbar-switch-btn" title="Zur Standard- &amp; Fallback-Ansicht des Administrators wechseln">🛡 Admin-Playlist bearbeiten</a>
-                {% elif default_today_user_id > 0 and default_today_user_id in users_by_id %}
-                <a href="{{ url_for('admin', view_user=default_today_user_id) }}" class="toolbar-switch-btn" title="Zur heute geplanten Playlist wechseln">📅 Zu Heute ({{ users_by_id[default_today_user_id].display_name }})</a>
-                {% endif %}
-            </form>
-            {% else %}
-            <span style="font-size: 14px; font-weight: 600; color: #334155;">Displays</span>
-            {% endif %}
+        <div class="displays-section-header">
+            <h2>Displays</h2>
             <button type="button" class="btn btn-sm btn-success" id="btn-new-display-top" onclick="toggleNewDisplayForm()">
                 + Neues Display
             </button>
@@ -2581,6 +2701,10 @@
             {% set sched = display_schedules.get(d.id, {}) %}
             {% set psched = display_power_schedules.get(d.id, {}) %}
             {% set cec_event = cec_last_events.get(d.id) %}
+            {% set is_multizone = d.layout_preset and d.layout_preset != 'fullscreen' %}
+            {% set preset_info = layout_presets.get(d.layout_preset or 'fullscreen', layout_presets['fullscreen']) %}
+            {% set d_zones = display_zones.get(d.id, []) %}
+            {% set active_view_label = users_by_id[view_user_id].display_name if (is_admin and view_user_id > 0 and view_user_id in users_by_id) else 'Administrator' %}
             <div class="display-card">
                 <div class="display-card-header">
                     <div class="display-header-main">
@@ -2659,6 +2783,19 @@
                                 </span>
                                 {% endif %}
                             </div>
+                            <div class="display-meta display-meta-layout">
+                                <span class="meta-item">
+                                    <span class="layout-meta-dot"></span>
+                                    <span class="meta-label">Layout:</span>
+                                    <span class="layout-meta-value">
+                                        {% if is_multizone %}
+                                            {{ preset_info.label }} ({{ d_zones|length }} Zonen)
+                                        {% else %}
+                                            {{ preset_info.label }} (1 Zone)
+                                        {% endif %}
+                                    </span>
+                                </span>
+                            </div>
                         </div>
                         {% if is_admin %}
                         <div class="drawer-tabs">
@@ -2671,8 +2808,6 @@
                         </div>
                         {% endif %}
                     </div>
-                    {% set preset_info = layout_presets.get(d.layout_preset or 'fullscreen', layout_presets['fullscreen']) %}
-                    {% set d_zones = display_zones.get(d.id, []) %}
                     <a href="{{ url_for('display_by_slug', slug=d.slug) }}" target="_blank" class="display-preview" title="Live-Anzeige /display/{{ d.slug }} in neuem Tab öffnen ↗">
                         {% for geo in preset_info.preview %}
                             {% set zi = loop.index0 %}
@@ -3012,50 +3147,68 @@
                 </div>
                 {% endif %}
 
-                {% set is_multizone = d.layout_preset and d.layout_preset != 'fullscreen' %}
                 {% set pl = display_playlists.get(d.id, []) %}
-                <div class="display-card-status">
+                <div class="display-card-status {{ 'is-user-view' if (is_admin and view_user_id > 0) else '' }}">
                     {% if is_admin %}
                         {% set today_uid = sched.get(today_weekday, 0) %}
                         {% set today_label = users_by_id[today_uid].display_name if today_uid in users_by_id else 'Administrator (Standard)' %}
-                        {% if today_uid != view_user_id %}
-                            <a href="{{ url_for('admin', view_user=today_uid) }}" class="today-schedule-pill" title="Klicken, um die Playlists von „{{ today_label }}“ zu bearbeiten">
+                        <div class="playlist-context-main">
+                            {% if users %}
+                            <form method="GET" action="{{ url_for('admin') }}" class="playlist-context-main">
+                                <label for="view-user-select-{{ d.id }}" class="playlist-context-label">
+                                    <span>{{ '👤' if view_user_id > 0 else '🛡' }}</span>
+                                    <span>Angezeigte Playlist:</span>
+                                </label>
+                                <select id="view-user-select-{{ d.id }}" name="view_user" class="playlist-view-select" onchange="this.form.submit()">
+                                    <option value="0" {% if view_user_id == 0 %}selected{% endif %}>🛡 Administrator (Standard &amp; Fallback)</option>
+                                    {% for u in users %}
+                                    <option value="{{ u.id }}" {% if view_user_id == u.id %}selected{% endif %}>👤 {{ u.display_name }} (@{{ u.username }})</option>
+                                    {% endfor %}
+                                </select>
+                            </form>
+                            {% else %}
+                            <span class="playlist-context-label">
+                                <span>🛡</span>
+                                <span>Angezeigte Playlist:</span>
+                            </span>
+                            <span class="playlist-context-static">Administrator (Standard &amp; Fallback)</span>
+                            {% endif %}
+                            {% if today_uid == view_user_id %}
+                            <span class="playlist-active-badge is-today" title="Diese Playlist ist heute ({{ weekdays[today_weekday] }}) auf diesem Display aktiv">● Heute aktiv ({{ weekdays[today_weekday] }})</span>
+                            {% else %}
+                            <span class="playlist-active-badge is-other" title="Heute ({{ weekdays[today_weekday] }}) ist „{{ today_label }}“ für dieses Display geplant">Nicht heute aktiv</span>
+                            {% endif %}
+                        </div>
+                        {% if today_uid != view_user_id or (view_user_id > 0 and today_uid != 0) %}
+                        <div class="playlist-context-actions">
+                            {% if today_uid != view_user_id %}
+                            <a href="{{ url_for('admin', view_user=today_uid) }}" class="today-schedule-pill" title="Klicken, um zur heute aktiven Playlist („{{ today_label }}“) zu wechseln">
                                 <span>📅 Heute ({{ weekdays[today_weekday] }}):</span>
                                 <strong>{{ today_label }}</strong>
                                 <span class="today-arrow">→</span>
                             </a>
-                        {% else %}
-                            <span class="today-schedule-pill is-current-view" title="Aktuell angezeigte Playlist-Ansicht">
-                                <span>📅 Heute ({{ weekdays[today_weekday] }}):</span>
-                                <strong>{{ today_label }}</strong>
-                            </span>
-                        {% endif %}
-                        <span class="status-layout-info">
-                            {% if is_multizone %}
-                                {% set zones = display_zones.get(d.id, []) %}
-                                <span class="status-dot mode-playlist"></span>
-                                <span class="status-label">Layout:</span>
-                                <span class="status-name">{{ layout_presets.get(d.layout_preset, {}).label }} ({{ zones|length }} Zonen)</span>
-                            {% elif pl %}
-                                <span class="status-dot mode-playlist"></span>
-                                <span class="status-label">Playlist:</span>
-                                <span class="status-name">{{ pl|length }} {{ 'Eintrag' if pl|length == 1 else 'Einträge' }}</span>
-                            {% else %}
-                                <span class="status-dot"></span>
-                                <span class="status-label">{{ 'Admin-Fallback aktiv' if target_user_id > 0 else 'Neueste automatisch' }}</span>
                             {% endif %}
-                        </span>
+                            {% if view_user_id > 0 and today_uid != 0 %}
+                            <a href="{{ url_for('admin', view_user=0) }}" class="toolbar-switch-btn" title="Zur Standard- &amp; Fallback-Ansicht des Administrators wechseln">🛡 Admin-Playlist</a>
+                            {% endif %}
+                        </div>
+                        {% endif %}
                     {% else %}
                         {% set my_days = user_display_weekdays.get(d.id, []) %}
-                        <span class="status-dot {{ 'mode-playlist' if my_days else '' }}"></span>
-                        <span class="status-label">Ihre Anzeigezeiten:</span>
-                        <span class="status-name">
-                            {% if my_days %}
-                                {% for wd in my_days %}{{ weekdays[wd] }}{% if not loop.last %}, {% endif %}{% endfor %}
-                            {% else %}
-                                Aktuell keine Wochentage zugewiesen
+                        <div class="playlist-context-main">
+                            <span class="status-dot {{ 'mode-playlist' if my_days else '' }}"></span>
+                            <span class="status-label">Ihre Anzeigezeiten:</span>
+                            <span class="status-name">
+                                {% if my_days %}
+                                    {% for wd in my_days %}{{ weekdays[wd] }}{% if not loop.last %}, {% endif %}{% endfor %}
+                                {% else %}
+                                    Aktuell keine Wochentage zugewiesen
+                                {% endif %}
+                            </span>
+                            {% if today_weekday in my_days %}
+                            <span class="playlist-active-badge is-today">● Heute aktiv ({{ weekdays[today_weekday] }})</span>
                             {% endif %}
-                        </span>
+                        </div>
                     {% endif %}
                 </div>
 
@@ -3068,6 +3221,9 @@
                         <div class="zone-panel-header">
                             <div class="zone-panel-title">
                                 <span>Playlist – Vollbild</span>
+                                {% if is_admin and users %}
+                                <span class="zone-owner-pill {{ 'is-user' if view_user_id > 0 else '' }}">{{ '👤 ' if view_user_id > 0 else '🛡 ' }}{{ active_view_label }}</span>
+                                {% endif %}
                             </div>
                             <span class="zone-summary" data-summary-display="{{ d.id }}" data-empty-label="{{ 'Leer · Admin-Fallback aktiv' if target_user_id > 0 else 'Leer · Neueste automatisch' }}">
                                 {% if pl %}
@@ -3183,6 +3339,9 @@
                                 {% endif %}
                                 <span class="zone-num-badge">{{ zone.zone_index + 1 }}</span>
                                 <span>Playlist – {{ zone_label }}</span>
+                                {% if is_admin and users %}
+                                <span class="zone-owner-pill {{ 'is-user' if view_user_id > 0 else '' }}">{{ '👤 ' if view_user_id > 0 else '🛡 ' }}{{ active_view_label }}</span>
+                                {% endif %}
                             </div>
                             <span class="zone-summary" data-summary-zone="{{ zone.id }}" data-empty-label="{{ 'Leer · Admin-Fallback aktiv' if target_user_id > 0 else 'Leer · Neueste automatisch' }}">
                                 {% if zpl %}
