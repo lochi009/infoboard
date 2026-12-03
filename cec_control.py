@@ -31,14 +31,14 @@ _probe_cache_ts = 0.0
 _WEEKDAYS_FULL = ('Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag')
 
 _PWR_STATE_MAP = {
-    '00': ('on', 'Eingeschaltet'),
-    '01': ('standby', 'Ausgeschaltet'),
-    '02': ('transition_on', 'Schaltet ein…'),
-    '03': ('transition_off', 'Schaltet aus…'),
-    'on': ('on', 'Eingeschaltet'),
-    'standby': ('standby', 'Ausgeschaltet'),
-    'in-transition-standby-to-on': ('transition_on', 'Schaltet ein…'),
-    'in-transition-on-to-standby': ('transition_off', 'Schaltet aus…'),
+    '00': ('on', 'Bildschirm an'),
+    '01': ('standby', 'Bildschirm im Standby'),
+    '02': ('transition_on', 'Bildschirm startet…'),
+    '03': ('transition_off', 'Schaltet ab…'),
+    'on': ('on', 'Bildschirm an'),
+    'standby': ('standby', 'Bildschirm im Standby'),
+    'in-transition-standby-to-on': ('transition_on', 'Bildschirm startet…'),
+    'in-transition-on-to-standby': ('transition_off', 'Schaltet ab…'),
 }
 
 
