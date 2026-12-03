@@ -59,7 +59,7 @@ python3 app.py  # Reinitializes database via models.init_db()
 
 - **`app.py`**: Main Flask application, routes, background PDF rendering, website proxy, authentication, and API endpoints.
 - **`models.py`**: SQLite database schema initialization (`init_db`) and CRUD operations with `get_db()` context manager.
-- **`migrate.py` & `migrations/`**: Numbered migration scripts (`0001_...` through `0011_power_schedule_pause.py`) applied during updates via `./update.sh`.
+- **`migrate.py` & `migrations/`**: Numbered migration scripts (`0001_...` through `0012_activity_logs.py`) applied during updates via `./update.sh`.
 - **`cec_control.py`**: HDMI-CEC display power control (`cec-ctl` from `v4l-utils`) and background scheduler with startup recovery and holiday/closure pause (`power_schedule_paused_until`).
 - **`config.py`**: Loads configuration from `config.json`.
 - **`templates/admin.html`**: Role-aware management UI (displays, playlists, media library, user & schedule management).
@@ -101,6 +101,7 @@ python3 app.py  # Reinitializes database via models.init_db()
    - Playlists are rendered as distinct `.zone-panel` cards with mini layout schematics, live item/duration summaries, preview/remove outline buttons, and an integrated add-item footer (fullscreen playlist is hidden in multi-zone layouts; locked admin zones include a direct `Admin-Playlist bearbeiten →` link for admins).
    - The `Inhalte` tab visually separates a blue-accented tabbed upload card (`Datei`, `Galerie`, `Website / YouTube`) from a framed `.media-library-card` (integrated filter toolbar, `● Aktiv` playlist-usage badges via `get_media_usage_counts()`, inline rename via pencil button `✎`, German date & KB/MB formatting, aligned outline actions `👁`, SVG download, `🔒/🔓`, `Löschen`) and a compact *Automatische Bereinigung* settings subcard.
    - Dedicated `Benutzer` tab (admin-only) to manage user labels, usernames, passwords, per-display zone checkboxes, and weekday assignments.
+   - Dedicated `Logs` tab (admin-only) showing an activity audit log across authentication, displays, playlists, media, users, HDMI-CEC, and system actions with configurable retention period (`log_retention_days`, default 30 days) and SD-card-friendly buffered polling batch writes (`ActivityLogWriter`, `log_flush_interval_sec`, default 60 s, `atexit` flush, plus immediate RAM+DB merged viewing and manual flush/clear controls).
 
 5. **PDF Rendering**:
    - PDFs are pre-rendered in a background thread (`_render_pdf_background`) using `pdftoppm` and Pillow (`_render_pdf_spreads` for `paired`/`book` spreads).
@@ -120,7 +121,8 @@ python3 app.py  # Reinitializes database via models.init_db()
 - `display_schedules`: `id`, `display_id`, `weekday` (`0`–`6`), `user_id` (`0` = Admin)
 - `display_power_schedules`: `id`, `display_id`, `weekday` (`0`–`6`), `power_on_time`, `power_off_time`
 - `user_zone_permissions`: `id`, `user_id`, `display_id`, `zone_index`
-- `settings`: global key/value settings (`auto_cleanup_enabled`, `auto_cleanup_days`)
+- `settings`: global key/value settings (`auto_cleanup_enabled`, `auto_cleanup_days`, `log_retention_days`, `log_flush_interval_sec`)
+- `activity_logs`: `id`, `created_at`, `category`, `action`, `actor`, `actor_user_id`, `target`, `details`, `ip`, `level`
 
 ## Important Patterns
 
@@ -167,6 +169,7 @@ with get_db() as conn:
 - `POST /admin/display/create`, `.../settings`, `.../delete`, `.../layout`, `.../regenerate`, `.../schedule`, `.../power-schedule`, `.../power-action`, `.../screen-wash`
 - `POST /admin/users/create`, `.../update`, `.../delete`, `.../access`
 - `POST /admin/settings`, `POST /admin/cleanup`
+- `GET /api/admin/logs`, `POST /admin/logs/settings`, `POST /admin/logs/flush`, `POST /admin/logs/clear`
 
 ## Workflow
 workflow_initialized = true
