@@ -9,15 +9,6 @@ Diese Datei sammelt Ideen, Erweiterungswünsche und Konzepte für die Weiterentw
 - [ ] **Standard- bzw. Fallback-Anzeige-Inhalte (Thüringer Design Handbuch)**  
   Standard- bzw. Fallback-Inhalte gemäß dem offiziellen Thüringer Design Handbuch erstellen und als Standardbespielung hinzufügen.
 
-- [ ] **Ticker-Editor implementieren**  
-  Einen eigenen Editor in der Verwaltungsoberfläche schaffen, um Lauftexte / Ticker-Meldungen direkt im Browser zu erstellen und zu bearbeiten (ohne dafür PDFs oder externe Webseiten anlegen zu müssen).
-
-- [ ] **Layouts um einen Tickerbalken unten ergänzen**  
-  Die 2- und 3-Spalten-Ansicht (bzw. grundsätzlich alle Layout-Ansichten) um einen optionalen oder integrierten Tickerbalken am unteren Bildschirmrand erweitern.
-
-- [ ] **Uhrzeit-Anzeige ergänzen**  
-  Eine optionale, gut lesbare Uhrzeit- (und ggf. Datums-)Anzeige auf dem Display ergänzen (z. B. als dezentes Overlay oder im Tickerbalken).
-
 ---
 
 ## 🗓️ Als Nächstes geplant
@@ -27,6 +18,8 @@ Diese Datei sammelt Ideen, Erweiterungswünsche und Konzepte für die Weiterentw
 ---
 
 ## ✅ Bereits umgesetzt
+
+- [x] Konfigurierbare Kopfzeile (optionaler Titel links, Live-Datum & Uhrzeit rechts) sowie flüssiger Tickerbalken unten pro Display inkl. Mehrbenutzer-Ticker-Editor mit Admin-Vorrang und automatischer Kontrastanpassung (`migrations/0010_header_footer_ticker.py`, `models.py`, `app.py`, `templates/display.html`, `templates/admin.html`)
 
 - [x] Einstellungsbereich für Displays hinter einem Einstellungs-Button ein- und ausklappbar gemacht (`templates/admin.html`)
 - [x] Bereich „Neues Display hinzufügen“ hinter einem Button verborgen (`templates/admin.html`)
