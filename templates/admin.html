@@ -561,6 +561,111 @@
             font-size: 13px;
             box-shadow: none;
         }
+        /* Display chrome settings & multi-user ticker editor */
+        .chrome-settings-section {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px dashed #d8dee9;
+        }
+        .chrome-settings-heading {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+            margin-bottom: 10px;
+        }
+        .chrome-toggle-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 8px;
+        }
+        .chrome-check-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #334155;
+            cursor: pointer;
+            margin: 0 !important;
+        }
+        .chrome-check-label input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+        }
+        .ticker-editor-wrap {
+            background: #f1f4f9;
+            padding: 0 16px 14px;
+        }
+        .zone-panel.ticker-panel {
+            border-left-color: #0089c1;
+        }
+        .ticker-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #e0f2fe;
+            color: #0369a1;
+        }
+        .ticker-badge.is-admin-override {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        .ticker-override-notice {
+            margin-bottom: 8px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .ticker-textarea {
+            width: 100%;
+            min-height: 58px;
+            padding: 8px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 13px;
+            line-height: 1.45;
+            resize: vertical;
+            background: #fff;
+            color: #1e293b;
+        }
+        .ticker-textarea:focus {
+            outline: none;
+            border-color: #0089c1;
+            box-shadow: 0 0 0 2px rgba(0, 137, 193, 0.15);
+        }
+        .ticker-actions-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 8px;
+        }
+        .ticker-hint {
+            font-size: 12px;
+            color: #64748b;
+        }
+        .ticker-btn-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
         .zone-locked-action {
             margin-left: auto;
             display: inline-flex;
@@ -1861,6 +1966,43 @@
         html[data-theme="dark"] .zone-panel-body {
             background: #1e293b;
         }
+        html[data-theme="dark"] .chrome-settings-section {
+            border-top-color: #2c3b54;
+        }
+        html[data-theme="dark"] .chrome-settings-heading,
+        html[data-theme="dark"] .ticker-hint {
+            color: #94a3b8;
+        }
+        html[data-theme="dark"] .chrome-check-label {
+            color: #e2e8f0;
+        }
+        html[data-theme="dark"] .ticker-editor-wrap {
+            background: #131c2e;
+        }
+        html[data-theme="dark"] .zone-panel.ticker-panel {
+            border-left-color: #38bdf8;
+        }
+        html[data-theme="dark"] .ticker-badge {
+            background: rgba(56, 189, 248, 0.16);
+            color: #7dd3fc;
+        }
+        html[data-theme="dark"] .ticker-badge.is-admin-override {
+            background: rgba(245, 158, 11, 0.18);
+            color: #fcd34d;
+        }
+        html[data-theme="dark"] .ticker-override-notice {
+            background: rgba(245, 158, 11, 0.12);
+            border-color: rgba(245, 158, 11, 0.35);
+            color: #fde68a;
+        }
+        html[data-theme="dark"] .ticker-textarea {
+            background: #0f172a;
+            border-color: #334155;
+            color: #e2e8f0;
+        }
+        html[data-theme="dark"] .ticker-textarea:focus {
+            border-color: #38bdf8;
+        }
         html[data-theme="dark"] .upload-tab-bar {
             background: #162032;
             border-bottom-color: #334155;
@@ -2325,6 +2467,51 @@
                                     </select>
                                 </div>
                             </div>
+                            <div class="chrome-settings-section">
+                                <div class="chrome-settings-heading">Kopfzeile &amp; Tickerbalken</div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <div class="chrome-toggle-row">
+                                            <label class="chrome-check-label">
+                                                <input type="checkbox" name="header_enabled" id="header-enabled-{{ d.id }}"
+                                                       {% if d.header_enabled %}checked{% endif %}
+                                                       onchange="toggleHeaderFields({{ d.id }}, this.checked)">
+                                                Kopfzeile oben anzeigen
+                                            </label>
+                                            <label class="chrome-check-label" id="header-clock-wrap-{{ d.id }}"
+                                                   style="{% if not d.header_enabled %}opacity:0.5;{% endif %}">
+                                                <input type="checkbox" name="header_show_clock" id="header-clock-{{ d.id }}"
+                                                       {% if d.header_show_clock %}checked{% endif %}
+                                                       {% if not d.header_enabled %}disabled{% endif %}>
+                                                Datum &amp; Uhrzeit
+                                            </label>
+                                        </div>
+                                        <input type="text" name="header_title" id="header-title-{{ d.id }}"
+                                               value="{{ d.header_title or '' }}" maxlength="160"
+                                               placeholder="Optionaler Titel links (leer = linke Seite bleibt leer)"
+                                               style="{% if not d.header_enabled %}opacity:0.5;{% endif %}"
+                                               {% if not d.header_enabled %}disabled{% endif %}>
+                                    </div>
+                                    <div class="form-group">
+                                        <div class="chrome-toggle-row">
+                                            <label class="chrome-check-label">
+                                                <input type="checkbox" name="ticker_enabled" id="ticker-enabled-{{ d.id }}"
+                                                       {% if d.ticker_enabled %}checked{% endif %}
+                                                       onchange="toggleTickerFields({{ d.id }}, this.checked)">
+                                                Tickerbalken unten anzeigen
+                                            </label>
+                                        </div>
+                                        {% set ts = d.ticker_speed or 60 %}
+                                        <select name="ticker_speed" id="ticker-speed-{{ d.id }}"
+                                                style="{% if not d.ticker_enabled %}opacity:0.5;{% endif %}"
+                                                {% if not d.ticker_enabled %}disabled{% endif %}>
+                                            <option value="40" {% if ts == 40 %}selected{% endif %}>Geschwindigkeit: Langsam</option>
+                                            <option value="60" {% if ts == 60 %}selected{% endif %}>Geschwindigkeit: Normal</option>
+                                            <option value="90" {% if ts == 90 %}selected{% endif %}>Geschwindigkeit: Schnell</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
                             <div class="settings-subcard-footer">
                                 <button type="submit" class="btn-success" style="height:38px;">Einstellungen speichern</button>
                                 <small style="color:#888;">Eine Auflösungsänderung rendert alle PDFs automatisch neu.</small>
@@ -2765,6 +2952,58 @@
                     </div>
                     {% endif %}
                     {% endfor %}
+                </div>
+                {% endif %}
+
+                {% if d.ticker_enabled %}
+                {% set cur_ticker = display_tickers.get(d.id, '') %}
+                {% set adm_ticker = display_admin_tickers.get(d.id, '') %}
+                <div class="ticker-editor-wrap">
+                    <div class="zone-panel ticker-panel">
+                        <div class="zone-panel-header">
+                            <div class="zone-panel-title">
+                                <span>Tickerbalken (Lauftext)</span>
+                                {% if target_user_id == 0 %}
+                                <span class="ticker-badge is-admin-override" title="Admin-Ticker hat immer Vorrang vor Benutzer-Tickern">🛡 Admin (Vorrang)</span>
+                                {% elif adm_ticker %}
+                                <span class="ticker-badge is-admin-override" title="Der Administrator hat aktuell einen eigenen Ticker gesetzt">🛡 Admin-Ticker aktiv</span>
+                                {% elif cur_ticker %}
+                                <span class="ticker-badge">● Aktiv</span>
+                                {% endif %}
+                            </div>
+                            {% if is_admin and target_user_id > 0 and adm_ticker %}
+                            <a href="{{ url_for('admin', view_user=0) }}" class="zone-locked-action" title="Zur Administrator-Ansicht wechseln, um den Admin-Ticker zu bearbeiten">Admin-Ticker bearbeiten →</a>
+                            {% endif %}
+                        </div>
+                        <div class="zone-panel-body" style="padding: 10px 14px;">
+                            {% if target_user_id > 0 and adm_ticker %}
+                            <div class="ticker-override-notice">
+                                <span><strong>Hinweis:</strong> Aktuell ist ein Admin-Ticker aktiv und hat Vorrang: „{{ adm_ticker[:120] }}{% if adm_ticker|length > 120 %}…{% endif %}“</span>
+                            </div>
+                            {% endif %}
+                            <form method="POST" action="{{ url_for('update_display_ticker_route', display_id=d.id) }}" id="ticker-form-{{ d.id }}">
+                                <input type="hidden" name="user_id" value="{{ target_user_id }}">
+                                <textarea name="ticker_text" id="ticker-input-{{ d.id }}" class="ticker-textarea" rows="2" maxlength="1000"
+                                          placeholder="Meldungen für den Lauftext eingeben – eine Meldung pro Zeile (wird automatisch mit +++ getrennt)">{{ cur_ticker }}</textarea>
+                                <div class="ticker-actions-row">
+                                    <span class="ticker-hint">
+                                        {% if target_user_id == 0 %}
+                                        Admin-Inhalte haben Vorrang. Leer lassen, damit der Ticker des heute geplanten Benutzers läuft.
+                                        {% else %}
+                                        Wird an deinen geplanten Tagen angezeigt, sofern kein Admin-Ticker aktiv ist.
+                                        {% endif %}
+                                    </span>
+                                    <span class="ticker-btn-group">
+                                        {% if cur_ticker %}
+                                        <button type="button" class="btn-outline" style="height:32px;padding:0 10px;font-size:12px;"
+                                                onclick="document.getElementById('ticker-input-{{ d.id }}').value=''; document.getElementById('ticker-form-{{ d.id }}').submit();">Leeren</button>
+                                        {% endif %}
+                                        <button type="submit" style="height:32px;padding:0 14px;font-size:13px;">Ticker speichern</button>
+                                    </span>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
                 </div>
                 {% endif %}
 
@@ -3443,6 +3682,26 @@
         var sel = document.getElementById('burn-in-interval-sel-' + displayId);
         if (wrap) wrap.style.opacity = isStd ? '1' : '0.5';
         if (sel) sel.disabled = !isStd;
+    }
+
+    function toggleHeaderFields(displayId, enabled) {
+        var clockWrap = document.getElementById('header-clock-wrap-' + displayId);
+        var clockCb   = document.getElementById('header-clock-' + displayId);
+        var titleInp  = document.getElementById('header-title-' + displayId);
+        if (clockWrap) clockWrap.style.opacity = enabled ? '1' : '0.5';
+        if (clockCb)   clockCb.disabled = !enabled;
+        if (titleInp) {
+            titleInp.disabled = !enabled;
+            titleInp.style.opacity = enabled ? '1' : '0.5';
+        }
+    }
+
+    function toggleTickerFields(displayId, enabled) {
+        var speedSel = document.getElementById('ticker-speed-' + displayId);
+        if (speedSel) {
+            speedSel.disabled = !enabled;
+            speedSel.style.opacity = enabled ? '1' : '0.5';
+        }
     }
 
     function applyResolutionPreset(displayId, width, height) {
