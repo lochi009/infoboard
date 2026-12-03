@@ -27,11 +27,11 @@ Self-hosted digital signage that runs in any modern browser. No dedicated player
 ### Management Interface & Previews
 - **Modern responsive UI** — light / dark / system theme toggle, collapsible display creation form, and single-open accordion drawers (settings, display schedule, power schedule)
 - **Day-accurate previews** — miniature previews show the next scheduled display day, render admin content dimmed/grayscale (for locked zones and empty permitted user zones), and provide clickable quick-jump buttons on empty permitted zones that highlight and focus the matching playlist editor
-- **Fullscreen day preview & live view** — open the live display directly from the display header, or click the miniature preview to open an access-controlled fullscreen preview of the scheduled day with a persistent preview banner
+- **Interactive fullscreen week preview & live view** — open the live display directly from the display header, or click the miniature preview (or the schedule drawer link) to open an access-controlled interactive 7-day preview (`◀ Mo–So ▶` / `←` `→` keys) showing each weekday's assigned user, power times, and a standby overlay for powered-off days
 - **Media library management** — compact tabbed upload (file, gallery, website/YouTube), active-usage badges, inline rename (`✎`), lightbox preview, download, auto-cleanup protection (`🔒`), filtering, and sorting
 
 ### Kiosk Hardware & Screen Protection
-- **HDMI-CEC power scheduling** — configure daily power-on and power-off times per display via `v4l-utils` (`cec-ctl`), select the Raspberry Pi HDMI port (`/dev/cec0` / `/dev/cec1`), automatically wake and switch input after unplanned reboots, and monitor live screen status with a confirmation-guarded power toggle
+- **HDMI-CEC power scheduling & holiday pause** — configure daily power-on and power-off times per display via `v4l-utils` (`cec-ctl`), select the Raspberry Pi HDMI port (`/dev/cec0` / `/dev/cec1`), temporarily pause automated schedules until an inclusive date (e.g. for holidays or closures) with automatic resumption the next day, automatically wake and switch input after unplanned reboots, and monitor live screen status with a confirmation-guarded power toggle
 - **Burn-in / image-retention protection** — per-display client-side pixel-shift (±5 px every 5 minutes) and periodic fullscreen RGB/white/black screen-wash (~6 s every 30–180 minutes), plus an on-demand test trigger applied live without reloading
 
 ## Technology Stack
