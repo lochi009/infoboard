@@ -19,6 +19,8 @@ Diese Datei sammelt Ideen, Erweiterungswünsche und Konzepte für die Weiterentw
 
 ## ✅ Bereits umgesetzt
 
+- [x] Erweiterte Tages-Vorschau und aufgeräumter Anzeigekopf: Miniaturvorschau stellt nun auch Inhalte der Verwaltung (sowohl in gesperrten Bereichen als auch als Ausweichinhalt in leeren, freigegebenen Nutzerbereichen) blass und entsättigt mit kleinem Verwaltungshinweis dar; darüber steht der nächste geplante Darstellungstag („Vorschau für Wochentag, den Datum“), darunter der Verweis zur vergrößerten Vorschau; leere, freigegebene Bereiche sind gestrichelt umrahmt und tragen eine anklickbare Schaltfläche „+ Bestückbar“, die zur zugehörigen Wiedergabeliste springt, sie auffällig blinkend hervorhebt und den Eingabefokus auf das Auswahlfeld setzt; ein Klick auf die Miniaturvorschau öffnet die berechtigungsgeprüfte Ansicht des geplanten Darstellungstags (inklusive dauerhaftem, großem Vorschau-Hinweisbalken mit Nutzer, Wochentag und Datum); Schaltfläche „Live-Anzeige“ direkt in der Titelzeile, Adresse mit Kopierschaltfläche in den Anzeigeeinstellungen, Metadaten zweizeilig gruppiert (Auflösung und Aufteilung in Zeile 1, Anschluss und Einbrennschutz in Zeile 2) sowie einzelnes, oben aufklappendes Formular für neue Anzeigen (`app.py`, `templates/admin.html`, `templates/display.html`)
+
 - [x] Konfigurierbare Kopfzeile (optionaler Titel links, Live-Datum & Uhrzeit rechts) sowie flüssiger Tickerbalken unten pro Display inkl. Mehrbenutzer-Ticker-Editor mit Admin-Vorrang und automatischer Kontrastanpassung (`migrations/0010_header_footer_ticker.py`, `models.py`, `app.py`, `templates/display.html`, `templates/admin.html`)
 
 - [x] Einstellungsbereich für Displays hinter einem Einstellungs-Button ein- und ausklappbar gemacht (`templates/admin.html`)
