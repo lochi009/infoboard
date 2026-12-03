@@ -584,6 +584,24 @@ def display_legacy():
     return redirect(url_for('display_by_slug', slug=slug))
 
 
+def _resolve_preview_weekday():
+    """Validate and return the optional ?preview_weekday=0..6 query parameter.
+    Any authenticated user may preview all 7 weekdays of a display.
+    Returns None when not set; aborts with 403/400 if unauthorized or invalid."""
+    raw = request.args.get('preview_weekday')
+    if raw is None or raw == '':
+        return None
+    if not current_user.is_authenticated:
+        abort(403)
+    try:
+        wd = int(raw)
+    except (TypeError, ValueError):
+        abort(400)
+    if wd < 0 or wd > 6:
+        abort(400)
+    return wd
+
+
 def _resolve_preview_user_id():
     """Validate and return the optional ?preview_user=<uid> query parameter.
     Returns None when not in preview mode (normal live display).
@@ -608,8 +626,57 @@ def _resolve_preview_user_id():
     return uid
 
 
+def _resolve_preview_override_user_id(display_id):
+    """Resolve the effective preview user_id from ?preview_weekday= (preferred)
+    or ?preview_user= (legacy/fallback). Returns None for normal live mode."""
+    preview_wd = _resolve_preview_weekday()
+    if preview_wd is not None:
+        return get_display_schedule(display_id).get(preview_wd, 0)
+    return _resolve_preview_user_id()
+
+
+def _build_preview_week(display_id):
+    """Build 7-day preview metadata (Mo..So) for a display's interactive week preview."""
+    schedule = get_display_schedule(display_id)
+    power_schedule = get_display_power_schedule(display_id)
+    has_any_power = any(
+        (power_schedule.get(wd) or {}).get('power_on_time')
+        for wd in range(7)
+    )
+    users_by_id = {u['id']: u for u in get_all_users()}
+    today_date = datetime.now().date()
+    today_wd = today_date.weekday()
+    days = []
+    for wd in range(7):
+        offset = (wd - today_wd) % 7
+        target_date = today_date + timedelta(days=offset)
+        uid = schedule.get(wd, 0)
+        if uid == 0:
+            user_name = 'Administrator'
+        else:
+            u = users_by_id.get(uid)
+            user_name = u['display_name'] if u else f'Nutzer #{uid}'
+        dp = power_schedule.get(wd) or {}
+        power_on = dp.get('power_on_time') or None
+        power_off = dp.get('power_off_time') or None
+        is_powered = (not has_any_power) or bool(power_on)
+        days.append({
+            'weekday': wd,
+            'name': WEEKDAYS[wd],
+            'short': WEEKDAYS_SHORT[wd],
+            'date': target_date.strftime('%d.%m.%Y'),
+            'is_today': wd == today_wd,
+            'user_id': uid,
+            'user_name': user_name,
+            'is_powered': is_powered,
+            'power_on_time': power_on,
+            'power_off_time': power_off,
+        })
+    return days
+
+
 def _next_preview_date(schedule, power_schedule, uid):
-    """Return (weekday_name, dd.mm.yyyy) for the next scheduled display day of uid,
+    """Return (weekday_index, weekday_name, dd.mm.yyyy) for the next scheduled display day of uid,
     preferring days with a configured power-on time, or None if no weekday is assigned."""
     active_wds = [wd for wd in range(7) if schedule.get(wd, 0) == uid]
     if not active_wds:
@@ -630,7 +697,7 @@ def _next_preview_date(schedule, power_schedule, uid):
     for offset in range(7):
         cand = today_date + timedelta(days=offset)
         if cand.weekday() in candidate_wds:
-            return WEEKDAYS[cand.weekday()], cand.strftime('%d.%m.%Y')
+            return cand.weekday(), WEEKDAYS[cand.weekday()], cand.strftime('%d.%m.%Y')
     return None
 
 
@@ -639,27 +706,44 @@ def display_by_slug(slug):
     display = get_display_by_slug(slug)
     if not display:
         abort(404)
-    raw_preview = request.args.get('preview_user')
-    if raw_preview is not None and raw_preview != '' and not current_user.is_authenticated:
+    raw_preview_wd = request.args.get('preview_weekday')
+    raw_preview_user = request.args.get('preview_user')
+    wants_preview = (
+        (raw_preview_wd is not None and raw_preview_wd != '')
+        or (raw_preview_user is not None and raw_preview_user != '')
+    )
+    if wants_preview and not current_user.is_authenticated:
         return redirect(url_for('login', next=request.full_path))
-    preview_user_id = _resolve_preview_user_id()
+
+    preview_weekday = _resolve_preview_weekday()
+    preview_user_id = None if preview_weekday is not None else _resolve_preview_user_id()
+    preview_week = None
     preview_label = None
-    if preview_user_id is not None:
-        if preview_user_id == 0:
-            name = 'Administrator'
+
+    if preview_weekday is not None or preview_user_id is not None:
+        preview_week = _build_preview_week(display['id'])
+        if preview_weekday is not None:
+            day = preview_week[preview_weekday]
+            preview_label = f"{day['name']}, den {day['date']} · {day['user_name']}"
         else:
-            u = get_user(preview_user_id)
-            name = u['display_name'] if u else f'Nutzer #{preview_user_id}'
-        next_date = _next_preview_date(
-            get_display_schedule(display['id']),
-            get_display_power_schedule(display['id']),
-            preview_user_id,
-        )
-        if next_date:
-            wd_name, date_str = next_date
-            preview_label = f'{name}, {wd_name}, den {date_str}'
-        else:
-            preview_label = f'{name} (kein Tag zugewiesen)'
+            if preview_user_id == 0:
+                name = 'Administrator'
+            else:
+                u = get_user(preview_user_id)
+                name = u['display_name'] if u else f'Nutzer #{preview_user_id}'
+            next_date = _next_preview_date(
+                get_display_schedule(display['id']),
+                get_display_power_schedule(display['id']),
+                preview_user_id,
+            )
+            if next_date:
+                wd_idx, wd_name, date_str = next_date
+                preview_weekday = wd_idx
+                preview_user_id = None
+                preview_label = f'{wd_name}, den {date_str} · {name}'
+            else:
+                preview_label = f'{name} (kein Tag zugewiesen)'
+
     layout_preset = display['layout_preset'] if display['layout_preset'] else 'fullscreen'
     zone_count = LAYOUT_PRESETS.get(layout_preset, {'zones': 1})['zones']
     return render_template(
@@ -668,6 +752,8 @@ def display_by_slug(slug):
         layout_preset=layout_preset,
         zone_count=zone_count,
         preview_user_id=preview_user_id,
+        preview_weekday=preview_weekday,
+        preview_week=preview_week,
         preview_label=preview_label,
     )
 
@@ -680,6 +766,8 @@ def _media_to_item(media, display, spread_mode='none'):
             renders = get_pdf_spread_renders(media['id'], display['id'], spread_mode)
             if not renders:  # fall back to single pages if spreads not yet generated
                 renders = get_pdf_renders(media['id'], display['id'])
+        elif spread_mode == 'first_page':
+            renders = get_pdf_renders(media['id'], display['id'])[:1]
         else:
             renders = get_pdf_renders(media['id'], display['id'])
         item['pages'] = [
@@ -766,7 +854,7 @@ def display_api(slug):
     if not display:
         return jsonify({'error': 'Display nicht gefunden'}), 404
 
-    preview_user_id = _resolve_preview_user_id()
+    preview_user_id = _resolve_preview_override_user_id(display['id'])
 
     common = {
         'background_color': display['background_color'],
@@ -824,7 +912,7 @@ def zone_api(slug, zone_index):
     if not zone:
         return jsonify({'error': 'Zone nicht gefunden'}), 404
 
-    preview_user_id = _resolve_preview_user_id()
+    preview_user_id = _resolve_preview_override_user_id(display['id'])
 
     common = {
         'background_color': display['background_color'],
@@ -1215,6 +1303,7 @@ def admin():
         return display_current.get(disp['id'])
 
     display_preview_labels = {}
+    display_preview_start_weekday = {}
     for d in displays:
         next_date = _next_preview_date(
             display_schedules[d['id']],
@@ -1222,10 +1311,12 @@ def admin():
             target_user_id,
         )
         if next_date:
-            wd_name, date_str = next_date
+            wd_idx, wd_name, date_str = next_date
             display_preview_labels[d['id']] = f'Vorschau für {wd_name}, den {date_str}'
+            display_preview_start_weekday[d['id']] = wd_idx
         else:
             display_preview_labels[d['id']] = 'Vorschau (kein Tag zugewiesen)'
+            display_preview_start_weekday[d['id']] = None
 
     display_preview_slots = {}
     for d in displays:
@@ -1338,6 +1429,7 @@ def admin():
         zone_thumbnails=zone_thumbnails,
         display_preview_slots=display_preview_slots,
         display_preview_labels=display_preview_labels,
+        display_preview_start_weekday=display_preview_start_weekday,
         display_tickers=display_tickers,
         display_admin_tickers=display_admin_tickers,
         display_effective_tickers=display_effective_tickers,
@@ -1617,7 +1709,7 @@ def playlist_update_dur(display_id, item_id):
 def playlist_update_spread(display_id, item_id):
     target_uid = _resolve_playlist_user_id(display_id, 0)
     spread_mode = request.form.get('spread_mode', 'none')
-    if spread_mode not in ('none', 'paired', 'book'):
+    if spread_mode not in ('none', 'first_page', 'paired', 'book'):
         return jsonify({'ok': False}), 400
     update_playlist_item_spread_mode(item_id, display_id, spread_mode, user_id=target_uid)
     return jsonify({'ok': True})
@@ -2047,7 +2139,7 @@ def zone_playlist_update_spread(zone_id, item_id):
         abort(404)
     target_uid = _resolve_playlist_user_id(zone['display_id'], zone['zone_index'])
     spread_mode = request.form.get('spread_mode', 'none')
-    if spread_mode not in ('none', 'paired', 'book'):
+    if spread_mode not in ('none', 'first_page', 'paired', 'book'):
         return jsonify({'ok': False}), 400
     update_zone_playlist_item_spread_mode(item_id, zone_id, spread_mode, user_id=target_uid)
     return jsonify({'ok': True})
