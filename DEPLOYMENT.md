@@ -10,6 +10,7 @@ This guide covers deploying and updating Infoboard on Linux machines using Git.
 - [Manual Deployment](#manual-deployment)
 - [Rollback Procedure](#rollback-procedure)
 - [Service Management](#service-management)
+- [Firefox Kiosk Autostart (Raspberry Pi)](#firefox-kiosk-autostart-raspberry-pi)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -431,6 +432,43 @@ sudo journalctl -u infoboard
 **Logs since boot:**
 ```bash
 sudo journalctl -u infoboard -b
+```
+
+---
+
+## Firefox Kiosk Autostart (Raspberry Pi)
+
+To launch Firefox automatically in fullscreen kiosk mode after every Raspberry Pi reboot (without running `firefox-kiosk.sh` manually), use the universal setup script:
+
+```bash
+cd /path/to/infoboard
+bash setup-kiosk-autostart.sh
+```
+
+**What it configures:**
+- Automatically detects and configures the desktop autostart for **X11 / LXDE / Openbox** (`~/.config/autostart/infoboard-kiosk.desktop`), **Wayland / labwc** (`~/.config/labwc/autostart`), and **Wayland / wayfire** (`~/.config/wayfire.ini`).
+- Makes `firefox-kiosk.sh` executable.
+- `firefox-kiosk.sh` automatically:
+  - reads the configured port from `config.json` (default `8080`),
+  - prevents duplicate browser instances via `flock`,
+  - waits up to 60 seconds until the local Infoboard server is reachable,
+  - runs Firefox with an **SD-card-friendly RAM profile** under `/dev/shm` (disk cache, session restore, and telemetry disabled; media autoplay enabled),
+  - restarts Firefox with exponential backoff (`2 s → 30 s`) if it crashes.
+
+**Prerequisite – Enable Desktop Auto-Login:**
+```bash
+sudo raspi-config
+# System Options → Boot / Auto Login → Desktop Autologin
+```
+
+**Open a specific display slug (optional):**
+```bash
+bash setup-kiosk-autostart.sh --url http://localhost:8080/display/mein-display
+```
+
+**Disable / remove kiosk autostart:**
+```bash
+bash setup-kiosk-autostart.sh --uninstall
 ```
 
 ---
