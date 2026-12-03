@@ -1572,10 +1572,33 @@
             box-shadow: 0 2px 8px rgba(79, 70, 229, 0.35);
             outline: none;
         }
+        @keyframes zoneHighlightPulse {
+            0%, 100% {
+                border-color: #667eea;
+                box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.25), 0 4px 14px rgba(102, 126, 234, 0.18);
+                background-color: #ffffff;
+            }
+            50% {
+                border-color: #4f46e5;
+                box-shadow: 0 0 0 6px rgba(102, 126, 234, 0.55), 0 6px 24px rgba(79, 70, 229, 0.38);
+                background-color: #eef2ff;
+            }
+        }
+        @keyframes zoneHighlightPulseDark {
+            0%, 100% {
+                border-color: #93a8ff;
+                box-shadow: 0 0 0 2px rgba(147, 168, 255, 0.28), 0 4px 16px rgba(102, 126, 234, 0.22);
+                background-color: #162032;
+            }
+            50% {
+                border-color: #c7d2fe;
+                box-shadow: 0 0 0 6px rgba(147, 168, 255, 0.6), 0 6px 26px rgba(102, 126, 234, 0.45);
+                background-color: #1e2d52;
+            }
+        }
         .zone-panel.is-highlighted {
-            border-color: #667eea !important;
-            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.32), 0 4px 16px rgba(102, 126, 234, 0.22);
-            transition: border-color 0.2s, box-shadow 0.2s;
+            border-color: #4f46e5 !important;
+            animation: zoneHighlightPulse 0.7s ease-in-out 6;
         }
         .power-time-fields {
             display: flex;
@@ -2410,8 +2433,8 @@
             border-color: #93a8ff;
         }
         html[data-theme="dark"] .zone-panel.is-highlighted {
-            border-color: #93a8ff !important;
-            box-shadow: 0 0 0 3px rgba(147, 168, 255, 0.32), 0 4px 18px rgba(102, 126, 234, 0.28);
+            border-color: #c7d2fe !important;
+            animation: zoneHighlightPulseDark 0.7s ease-in-out 6;
         }
         html[data-theme="dark"] .display-card-status {
             background: #18233a;
@@ -4579,7 +4602,7 @@
         if (panel.__highlightTimer) clearTimeout(panel.__highlightTimer);
         panel.__highlightTimer = setTimeout(function() {
             panel.classList.remove('is-highlighted');
-        }, 2200);
+        }, 4300);
         var selectEl = panel.querySelector('select[name="media_id"]');
         if (selectEl) {
             setTimeout(function() {
