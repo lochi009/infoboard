@@ -170,13 +170,111 @@
         body.layout-quad .zone-quad-2 { top: 50%; left: 0;   width: 50%; height: 50%; }
         body.layout-quad .zone-quad-3 { top: 50%; left: 50%; width: 50%; height: 50%; }
 
-        /* ===== Burn-In Protection ===== */
+        /* ===== Burn-In Protection & Display Chrome ===== */
         #display-stage {
             position: fixed;
             inset: 0;
             z-index: 1;
+            display: flex;
+            flex-direction: column;
             transition: transform 1.2s ease-in-out;
             will-change: transform;
+        }
+        #zones-container {
+            position: relative;
+            flex: 1 1 auto;
+            min-height: 0;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        /* Header bar (Title + Clock) */
+        #display-header {
+            display: none;
+            flex: 0 0 auto;
+            height: clamp(54px, 7.4vh, 80px);
+            padding: 0 clamp(20px, 2.2vw, 40px);
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            color: var(--chrome-fg, #ffffff);
+            background: var(--chrome-bg, rgba(0, 0, 0, 0.10));
+            border-bottom: 1px solid var(--chrome-border, rgba(255, 255, 255, 0.18));
+            z-index: 5;
+            user-select: none;
+        }
+        #display-header.visible {
+            display: flex;
+        }
+        .header-title {
+            font-size: clamp(18px, 2.3vh, 30px);
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-width: 0;
+        }
+        .header-clock {
+            margin-left: auto;
+            display: flex;
+            align-items: baseline;
+            gap: clamp(10px, 1.2vw, 18px);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .header-date {
+            font-size: clamp(15px, 1.85vh, 23px);
+            font-weight: 400;
+            opacity: 0.9;
+        }
+        .header-time {
+            font-size: clamp(20px, 2.6vh, 34px);
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.02em;
+        }
+
+        /* Footer ticker bar */
+        #display-ticker {
+            display: none;
+            flex: 0 0 auto;
+            height: clamp(48px, 6.8vh, 74px);
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+            color: var(--chrome-fg, #ffffff);
+            background: var(--chrome-bg, rgba(0, 0, 0, 0.10));
+            border-top: 1px solid var(--chrome-border, rgba(255, 255, 255, 0.18));
+            z-index: 5;
+            user-select: none;
+        }
+        #display-ticker.visible {
+            display: flex;
+        }
+        .ticker-track {
+            display: inline-flex;
+            align-items: center;
+            white-space: nowrap;
+            will-change: transform;
+            animation: tickerScroll 20s linear infinite;
+        }
+        .ticker-segment {
+            display: inline-flex;
+            align-items: center;
+            font-size: clamp(18px, 2.35vh, 30px);
+            font-weight: 500;
+            letter-spacing: 0.01em;
+        }
+        .ticker-sep {
+            display: inline-block;
+            margin: 0 clamp(22px, 2.4vw, 40px);
+            opacity: 0.65;
+            font-weight: 700;
+        }
+        @keyframes tickerScroll {
+            0%   { transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(-50%, 0, 0); }
         }
         #burn-in-wash {
             position: fixed;
@@ -226,22 +324,36 @@
     </div>
 
     <div id="display-stage">
-    {% for zi in range(zone_count) %}
-    <div id="zone-{{ zi }}" class="zone zone-{{ layout_preset }}-{{ zi }}">
-        <div class="zone-loading"><div class="spinner"></div>Wird geladen...</div>
-        <div class="zone-error" style="display:none;"></div>
-        <div class="zone-content"></div>
-        <div class="zone-countdown" style="display:none;"></div>
-        <div class="zone-progress" style="display:none;">
-            <div class="zone-progress-inner">
-                <div class="zone-progress-bar-bg">
-                    <div class="zone-progress-fill"></div>
+        <header id="display-header" aria-label="Kopfzeile">
+            <div class="header-title" id="header-title"></div>
+            <div class="header-clock" id="header-clock">
+                <span class="header-date" id="header-date"></span>
+                <span class="header-time" id="header-time"></span>
+            </div>
+        </header>
+
+        <div id="zones-container">
+        {% for zi in range(zone_count) %}
+        <div id="zone-{{ zi }}" class="zone zone-{{ layout_preset }}-{{ zi }}">
+            <div class="zone-loading"><div class="spinner"></div>Wird geladen...</div>
+            <div class="zone-error" style="display:none;"></div>
+            <div class="zone-content"></div>
+            <div class="zone-countdown" style="display:none;"></div>
+            <div class="zone-progress" style="display:none;">
+                <div class="zone-progress-inner">
+                    <div class="zone-progress-bar-bg">
+                        <div class="zone-progress-fill"></div>
+                    </div>
+                    <span class="zone-page-indicator"></span>
                 </div>
-                <span class="zone-page-indicator"></span>
             </div>
         </div>
-    </div>
-    {% endfor %}
+        {% endfor %}
+        </div>
+
+        <footer id="display-ticker" aria-label="Lauftext">
+            <div class="ticker-track" id="ticker-track"></div>
+        </footer>
     </div>
 
     <div id="burn-in-wash" aria-hidden="true">
@@ -483,6 +595,9 @@
                     }
                     document.body.style.backgroundColor = data.background_color || '#ffffff';
                     self.ambientBgEnabled = !!data.ambient_bg;
+                    if (window.__chromeController) {
+                        window.__chromeController.configure(data);
+                    }
                     if (window.__burnInController) {
                         window.__burnInController.configure(data.burn_in_mode || 'off', data.burn_in_interval || 60);
                         window.__burnInController.checkManualTrigger(data.screen_wash_trigger || 0);
@@ -504,6 +619,167 @@
                 })
                 .catch(function() { self.showError('Kein Inhalt verfügbar'); });
         };
+
+        // --- Display Chrome Controller (Header, Clock & Footer Ticker) ---
+        window.__chromeController = (function() {
+            var headerEl      = document.getElementById('display-header');
+            var titleEl       = document.getElementById('header-title');
+            var clockWrapEl   = document.getElementById('header-clock');
+            var dateEl        = document.getElementById('header-date');
+            var timeEl        = document.getElementById('header-time');
+            var tickerEl      = document.getElementById('display-ticker');
+            var tickerTrackEl = document.getElementById('ticker-track');
+
+            var WEEKDAYS_DE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+            var clockTimer      = null;
+            var lastBg          = null;
+            var lastHeaderKey   = null;
+            var lastTickerKey   = null;
+            var currentSpeed    = 60;
+
+            function applyContrast(hex) {
+                if (!hex || hex === lastBg) return;
+                lastBg = hex;
+                var clean = hex.replace('#', '');
+                if (clean.length !== 6) return;
+                var r = parseInt(clean.slice(0, 2), 16);
+                var g = parseInt(clean.slice(2, 4), 16);
+                var b = parseInt(clean.slice(4, 6), 16);
+                var lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                var root = document.documentElement.style;
+                if (lum < 155) {
+                    root.setProperty('--chrome-fg', '#ffffff');
+                    root.setProperty('--chrome-bg', 'rgba(0, 0, 0, 0.10)');
+                    root.setProperty('--chrome-border', 'rgba(255, 255, 255, 0.18)');
+                } else {
+                    root.setProperty('--chrome-fg', '#1e293b');
+                    root.setProperty('--chrome-bg', 'rgba(15, 23, 42, 0.04)');
+                    root.setProperty('--chrome-border', 'rgba(15, 23, 42, 0.12)');
+                }
+            }
+
+            function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+            function updateClock() {
+                var now = new Date();
+                var wd  = WEEKDAYS_DE[now.getDay()];
+                dateEl.textContent = wd + ', ' + pad2(now.getDate()) + '.' + pad2(now.getMonth() + 1) + '.' + now.getFullYear();
+                timeEl.textContent = pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ' Uhr';
+            }
+
+            function startClock() {
+                updateClock();
+                if (!clockTimer) {
+                    clockTimer = setInterval(updateClock, 5000);
+                }
+            }
+
+            function stopClock() {
+                if (clockTimer) {
+                    clearInterval(clockTimer);
+                    clockTimer = null;
+                }
+            }
+
+            function buildSegment(lines) {
+                var seg = document.createElement('span');
+                seg.className = 'ticker-segment';
+                lines.forEach(function(line, idx) {
+                    if (idx > 0) {
+                        var sep = document.createElement('span');
+                        sep.className = 'ticker-sep';
+                        sep.textContent = '+++';
+                        seg.appendChild(sep);
+                    }
+                    seg.appendChild(document.createTextNode(line));
+                });
+                // Add trailing separator before the duplicate loops seamlessly
+                var endSep = document.createElement('span');
+                endSep.className = 'ticker-sep';
+                endSep.textContent = '+++';
+                seg.appendChild(endSep);
+                return seg;
+            }
+
+            function updateTickerDuration() {
+                if (!tickerEl.classList.contains('visible')) return;
+                var firstSeg = tickerTrackEl.querySelector('.ticker-segment');
+                if (!firstSeg) return;
+                var width = firstSeg.getBoundingClientRect().width;
+                if (width > 0) {
+                    var dur = Math.max(8, width / (currentSpeed || 60));
+                    tickerTrackEl.style.animationDuration = dur.toFixed(2) + 's';
+                }
+            }
+
+            window.addEventListener('resize', updateTickerDuration);
+
+            return {
+                configure: function(data) {
+                    applyContrast(data.background_color || '#ffffff');
+
+                    // Header & Clock
+                    var headerOn   = !!data.header_enabled;
+                    var title      = (data.header_title || '').trim();
+                    var showClock  = data.header_show_clock !== false;
+                    // Hide header cleanly if enabled but both title and clock are empty/off
+                    var showHeader = headerOn && (title.length > 0 || showClock);
+                    var headerKey  = (showHeader ? '1' : '0') + '|' + title + '|' + (showClock ? '1' : '0');
+
+                    if (headerKey !== lastHeaderKey) {
+                        lastHeaderKey = headerKey;
+                        titleEl.textContent = title;
+                        clockWrapEl.style.display = showClock ? 'flex' : 'none';
+                        if (showHeader) {
+                            headerEl.classList.add('visible');
+                            if (showClock) startClock(); else stopClock();
+                        } else {
+                            headerEl.classList.remove('visible');
+                            stopClock();
+                        }
+                    }
+
+                    // Footer Ticker
+                    var tickerOn   = !!data.ticker_enabled;
+                    var rawText    = (data.ticker_text || '').trim();
+                    var speed      = Math.max(20, parseInt(data.ticker_speed, 10) || 60);
+                    var lines      = rawText
+                        ? rawText.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean)
+                        : [];
+                    var showTicker = tickerOn && lines.length > 0;
+                    var tickerKey  = (showTicker ? '1' : '0') + '|' + speed + '|' + lines.join('\n');
+
+                    if (tickerKey !== lastTickerKey) {
+                        lastTickerKey = tickerKey;
+                        currentSpeed  = speed;
+                        if (showTicker) {
+                            tickerTrackEl.innerHTML = '';
+                            // Repeat short texts so one half always spans at least viewport width
+                            var seg1 = buildSegment(lines);
+                            tickerTrackEl.appendChild(seg1);
+                            tickerEl.classList.add('visible');
+                            var vw = window.innerWidth || 1920;
+                            var baseW = seg1.getBoundingClientRect().width;
+                            if (baseW > 0 && baseW < vw) {
+                                var repeats = Math.ceil(vw / baseW);
+                                var expanded = [];
+                                for (var r = 0; r < repeats; r++) {
+                                    expanded = expanded.concat(lines);
+                                }
+                                tickerTrackEl.innerHTML = '';
+                                seg1 = buildSegment(expanded);
+                                tickerTrackEl.appendChild(seg1);
+                            }
+                            tickerTrackEl.appendChild(seg1.cloneNode(true));
+                            updateTickerDuration();
+                        } else {
+                            tickerEl.classList.remove('visible');
+                            tickerTrackEl.innerHTML = '';
+                        }
+                    }
+                }
+            };
+        })();
 
         // --- Burn-In Protection Controller (Pixel-Shift & Screen-Wash) ---
         window.__burnInController = (function() {
