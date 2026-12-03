@@ -1650,8 +1650,15 @@
             flex-wrap: wrap;
             gap: 8px 10px;
         }
+        .display-status-row {
+            margin-top: 6px;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px 8px;
+        }
         .display-power-sched-line {
-            margin-top: 5px;
+            margin-top: 6px;
             font-size: 12.5px;
             color: #555;
             line-height: 1.45;
@@ -1663,7 +1670,7 @@
         .power-state-badge {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
             padding: 3px 10px;
             border-radius: 999px;
             font-size: 12px;
@@ -1675,9 +1682,9 @@
             white-space: nowrap;
         }
         .power-state-badge.state-on {
-            background: #eaf7ee;
-            border-color: #bfe6ca;
-            color: #1e6b34;
+            background: #eff6ff;
+            border-color: #bfdbfe;
+            color: #1d4ed8;
         }
         .power-state-badge.state-standby {
             background: #f1f5f9;
@@ -1690,18 +1697,11 @@
             border-color: #ffe082;
             color: #856404;
         }
-        .power-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
+        .power-icon {
+            font-size: 12px;
+            line-height: 1;
             flex-shrink: 0;
-            background: #adb5bd;
         }
-        .power-dot.state-on { background: #28a745; box-shadow: 0 0 0 2px rgba(40, 167, 69, 0.22); }
-        .power-dot.state-standby { background: #6c757d; }
-        .power-dot.state-transition_on,
-        .power-dot.state-transition_off { background: #ffc107; }
-        .power-dot.state-unknown { background: #adb5bd; }
         .heartbeat-badge {
             display: inline-flex;
             align-items: center;
@@ -2595,7 +2595,11 @@
             border-color: #3f4f68;
             color: #cbd5e1;
         }
-        html[data-theme="dark"] .power-state-badge.state-on,
+        html[data-theme="dark"] .power-state-badge.state-on {
+            background: #172554;
+            border-color: #1e40af;
+            color: #93c5fd;
+        }
         html[data-theme="dark"] .heartbeat-badge.state-online,
         html[data-theme="dark"] .cec-status-pill,
         html[data-theme="dark"] .media-usage-pill {
@@ -3123,6 +3127,8 @@
                         <div {% if d.cec_device %}data-power-display="{{ d.id }}"{% endif %}>
                             <div class="display-title-row">
                                 <div class="display-name">{{ d.name }}</div>
+                            </div>
+                            <div class="display-status-row">
                                 {% set hb = display_heartbeats.get(d.id, {'state': 'never', 'label': 'Nicht verbunden', 'detail': ''}) %}
                                 <span class="heartbeat-badge state-{{ hb.state }}"
                                       data-heartbeat-display="{{ d.id }}"
@@ -3135,9 +3141,10 @@
                                 {% set pnext = display_power_next.get(d.id, {}) %}
                                 {% set pevents = pnext.get('events', []) %}
                                 {% set pstate = pstatus.state if pstatus else 'unknown' %}
-                                {% set plabel = pstatus.label if pstatus else 'Wird geprüft…' %}
+                                {% set plabel = pstatus.label if pstatus else 'Bildschirm wird geprüft…' %}
+                                {% set picon = '⏻' if pstate == 'standby' else ('⏳' if pstate in ('transition_on', 'transition_off') else '🖥') %}
                                 <span class="power-state-badge state-{{ pstate }}" title="{{ pstatus.detail if pstatus and pstatus.detail else d.cec_device }}">
-                                    <span class="power-dot state-{{ pstate }}" data-power-dot></span>
+                                    <span class="power-icon" data-power-icon aria-hidden="true">{{ picon }}</span>
                                     <span data-power-label>{{ plabel }}</span>
                                 </span>
                                 {% if is_admin %}
@@ -5486,13 +5493,17 @@
             var bar = document.querySelector('[data-power-display="' + did + '"]');
             if (!bar) return;
             var state = info.state || 'unknown';
-            var dot = bar.querySelector('[data-power-dot]');
+            var icon = bar.querySelector('[data-power-icon]');
             var label = bar.querySelector('[data-power-label]');
             var badge = bar.querySelector('.power-state-badge');
             var eventsEl = bar.querySelector('[data-power-events]');
             var toggleForm = bar.querySelector('[data-power-toggle-form]');
-            if (dot) dot.className = 'power-dot state-' + state;
-            if (label) label.textContent = info.label || 'Status unbekannt';
+            if (icon) {
+                icon.textContent = (state === 'standby')
+                    ? '⏻'
+                    : ((state === 'transition_on' || state === 'transition_off') ? '⏳' : '🖥');
+            }
+            if (label) label.textContent = info.label || 'Bildschirmstatus unbekannt';
             if (badge) {
                 badge.className = 'power-state-badge state-' + state;
                 badge.title = info.detail || info.cec_device || '';
