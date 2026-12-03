@@ -3449,14 +3449,14 @@
                     {% endif %}
                     <div class="display-preview-wrap">
                         <div class="display-preview-caption">{{ display_preview_labels.get(d.id, 'Vorschau') }}</div>
-                        <div class="display-preview">
+                        <div class="display-preview" data-display-preview="{{ d.id }}">
                             <a href="{{ preview_url }}" target="_blank" class="display-preview-link"
                                title="Wochenvorschau (Start: {{ preview_title_name }} – {{ display_preview_labels.get(d.id, 'Darstellungstag') }}) in neuem Tab öffnen ↗"
                                aria-label="Wochenvorschau für {{ d.name }} öffnen"></a>
                             {% for geo in preset_info.preview %}
                                 {% set zi = loop.index0 %}
                                 {% set slot = preview_slots[zi] if zi < (preview_slots|length) else {'thumb': none, 'content_type': none, 'is_admin_content': false, 'is_locked': false, 'is_editable_empty': false} %}
-                                <div class="pz{% if slot.is_admin_content %} pz-admin{% endif %}{% if slot.is_editable_empty %} pz-editable-empty{% endif %}" style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};">
+                                <div class="pz{% if slot.is_admin_content %} pz-admin{% endif %}{% if slot.is_editable_empty %} pz-editable-empty{% endif %}" data-zone-index="{{ zi }}" style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};">
                                     {% if preset_info.preview|length > 1 %}
                                     <span class="pz-num">{{ zi + 1 }}</span>
                                     {% endif %}
@@ -5363,6 +5363,46 @@
         summaryEl.textContent = label + ' · ' + total + ' s gesamt';
     }
 
+    function updateDisplayPreview(displayId, slots) {
+        if (!displayId || !Array.isArray(slots)) return;
+        var preview = document.querySelector('.display-preview[data-display-preview="' + displayId + '"]');
+        if (!preview) return;
+        var pzEls = preview.querySelectorAll('.pz');
+        var multiZone = pzEls.length > 1;
+        pzEls.forEach(function(pzEl, idx) {
+            var zi = pzEl.dataset.zoneIndex !== undefined ? parseInt(pzEl.dataset.zoneIndex, 10) : idx;
+            var slot = slots[zi];
+            if (!slot) return;
+            pzEl.classList.toggle('pz-admin', !!slot.is_admin_content);
+            pzEl.classList.toggle('pz-editable-empty', !!slot.is_editable_empty);
+            var html = '';
+            if (multiZone) {
+                html += '<span class="pz-num">' + (zi + 1) + '</span>';
+            }
+            if (slot.thumb) {
+                if (slot.is_admin_content) {
+                    html += '<span class="pz-admin-badge">Admin</span>';
+                }
+                html += '<img src="' + escHtml(slot.thumb) + '" alt="">';
+            } else if (slot.content_type === 'url' || slot.content_type === 'video') {
+                if (slot.is_admin_content) {
+                    html += '<span class="pz-admin-badge">Admin</span>';
+                }
+                html += '<div class="pz-empty">' + (slot.content_type === 'url' ? '🌐' : '▶') + '</div>';
+            } else if (slot.is_locked) {
+                html += '<div class="pz-empty" style="font-size:10px;font-weight:600;">Admin</div>';
+            } else {
+                html += '<div class="pz-empty">' + (slot.is_editable_empty ? '' : '—') + '</div>';
+            }
+            if (slot.is_editable_empty) {
+                html += '<button type="button" class="pz-editable-hint" ' +
+                    'onclick="focusPlaylistZone(' + parseInt(displayId, 10) + ', ' + zi + ')" ' +
+                    'title="Bereich ' + (zi + 1) + ' in der Playlist bestücken">+ Bestückbar</button>';
+            }
+            pzEl.innerHTML = html;
+        });
+    }
+
     // Recompute the "N Seiten · ~Xs/Seite" line after a duration or spread_mode change, no reload needed
     function updatePerUnitInfo(cell, duration) {
         var info = cell.querySelector('.per-unit-info');
@@ -5428,6 +5468,7 @@
                 if (empty) empty.style.display = '';
             }
             updatePlaylistSummary(tbody);
+            if (data.preview_slots) updateDisplayPreview(data.display_id || displayId, data.preview_slots);
         });
     });
 
@@ -5443,6 +5484,10 @@
                     method: 'POST',
                     headers: {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
                     body: JSON.stringify({order: ids, user_id: TARGET_USER_ID})
+                }).then(function(r) { return r.json(); }).then(function(data) {
+                    if (data && data.ok && data.preview_slots) {
+                        updateDisplayPreview(data.display_id || displayId, data.preview_slots);
+                    }
                 });
             }
         });
@@ -5467,6 +5512,7 @@
                 var empty = document.querySelector('.playlist-empty-' + displayId);
                 if (empty) empty.style.display = 'none';
                 updatePlaylistSummary(tbody);
+                if (item.preview_slots) updateDisplayPreview(item.display_id || displayId, item.preview_slots);
                 form.reset();
                 // Re-init Sortable on the tbody (already init'd, new row is auto-included)
             });
@@ -5690,6 +5736,7 @@
                 if (empty) empty.style.display = '';
             }
             updatePlaylistSummary(tbody);
+            if (data.preview_slots) updateDisplayPreview(data.display_id, data.preview_slots);
         });
     });
 
@@ -5705,6 +5752,10 @@
                     method: 'POST',
                     headers: {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
                     body: JSON.stringify({order: ids, user_id: TARGET_USER_ID})
+                }).then(function(r) { return r.json(); }).then(function(data) {
+                    if (data && data.ok && data.preview_slots) {
+                        updateDisplayPreview(data.display_id, data.preview_slots);
+                    }
                 });
             }
         });
@@ -5729,6 +5780,7 @@
                 var empty = document.querySelector('.zone-playlist-empty-' + zoneId);
                 if (empty) empty.style.display = 'none';
                 updatePlaylistSummary(tbody);
+                if (item.preview_slots) updateDisplayPreview(item.display_id, item.preview_slots);
                 form.reset();
             });
         });
