@@ -1710,6 +1710,46 @@
             border-color: #b6c2d6;
             color: #222;
         }
+        .live-display-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: #eef2ff;
+            border: 1px solid #c7d2fe;
+            color: #4f46e5;
+            border-radius: 5px;
+            padding: 3px 9px;
+            font-size: 11.5px;
+            font-weight: 600;
+            text-decoration: none;
+            line-height: 1.2;
+            white-space: nowrap;
+            transition: background 0.15s, border-color 0.15s, color 0.15s;
+        }
+        .live-display-btn:hover {
+            background: #e0e7ff;
+            border-color: #667eea;
+            color: #3730a3;
+        }
+        .kiosk-url-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #e5e9f0;
+            font-size: 12px;
+            color: #64748b;
+        }
+        .kiosk-url-bar code {
+            background: #f1f5f9;
+            color: #334155;
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
         .power-toggle-form {
             display: inline-flex;
             margin: 0;
@@ -2763,6 +2803,24 @@
             border-color: #667eea;
             color: #fff;
         }
+        html[data-theme="dark"] .live-display-btn {
+            background: #1e2948;
+            border-color: #3b4f82;
+            color: #a5b4fc;
+        }
+        html[data-theme="dark"] .live-display-btn:hover {
+            background: #28365e;
+            border-color: #667eea;
+            color: #e0e7ff;
+        }
+        html[data-theme="dark"] .kiosk-url-bar {
+            border-top-color: #334155;
+            color: #94a3b8;
+        }
+        html[data-theme="dark"] .kiosk-url-bar code {
+            background: #0f172a;
+            color: #cbd5e1;
+        }
         html[data-theme="dark"] .media-act-btn.is-protect.is-protected {
             background: #3b3214;
             border-color: #856817;
@@ -2922,6 +2980,12 @@
                                     ↻ Status prüfen
                                 </button>
                                 {% endif %}
+                                <a href="{{ url_for('display_by_slug', slug=d.slug) }}"
+                                   target="_blank"
+                                   class="live-display-btn"
+                                   title="Aktuelle Live-Anzeige (/display/{{ d.slug }}) in neuem Tab öffnen">
+                                    📺 Live-Anzeige ↗
+                                </a>
                             </div>
                             {% if d.cec_device %}
                             <div class="display-power-sched-line" data-power-events>
@@ -2968,10 +3032,6 @@
                                             {{ preset_info.label }} (1 Zone)
                                         {% endif %}
                                     </span>
-                                </span>
-                                <span class="meta-item">
-                                    <span class="meta-label">Vorschau aktuelle Anzeige:</span>
-                                    <a href="{{ url_for('display_by_slug', slug=d.slug) }}" target="_blank">/display/{{ d.slug }} ↗</a>
                                 </span>
                             </div>
                         </div>
@@ -3160,6 +3220,14 @@
                                 <small style="color:#888;">Eine Auflösungsänderung rendert alle PDFs automatisch neu.</small>
                             </div>
                         </form>
+                        <div class="kiosk-url-bar">
+                            <span>Kiosk-URL: <code>{{ url_for('display_by_slug', slug=d.slug) }}</code></span>
+                            <button type="button" class="power-refresh-btn"
+                                    data-kiosk-path="{{ url_for('display_by_slug', slug=d.slug) }}"
+                                    onclick="copyKioskUrl(this, this.dataset.kioskPath)">
+                                📋 URL kopieren
+                            </button>
+                        </div>
                     </div>
 
                     <div class="settings-subcard">
@@ -4490,6 +4558,30 @@
         var h = document.getElementById('disp-height-' + displayId);
         if (w) w.value = width;
         if (h) h.value = height;
+    }
+
+    function copyKioskUrl(btn, path) {
+        var fullUrl = window.location.origin + path;
+        var origText = btn.textContent;
+        function markCopied() {
+            btn.textContent = '✓ Kopiert';
+            setTimeout(function() { btn.textContent = origText; }, 1800);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(fullUrl).then(markCopied).catch(function() {
+                window.prompt('Kiosk-URL kopieren:', fullUrl);
+            });
+        } else {
+            var ta = document.createElement('textarea');
+            ta.value = fullUrl;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); markCopied(); }
+            catch (e) { window.prompt('Kiosk-URL kopieren:', fullUrl); }
+            document.body.removeChild(ta);
+        }
     }
 
     function selectLayoutPresetCard(radio) {
