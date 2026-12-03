@@ -59,8 +59,8 @@ python3 app.py  # Reinitializes database via models.init_db()
 
 - **`app.py`**: Main Flask application, routes, background PDF rendering, website proxy, authentication, and API endpoints.
 - **`models.py`**: SQLite database schema initialization (`init_db`) and CRUD operations with `get_db()` context manager.
-- **`migrate.py` & `migrations/`**: Numbered migration scripts (`0001_...` through `0009_media_protection.py`) applied during updates via `./update.sh`.
-- **`cec_control.py`**: HDMI-CEC display power control (`cec-ctl` from `v4l-utils`) and background scheduler with startup recovery.
+- **`migrate.py` & `migrations/`**: Numbered migration scripts (`0001_...` through `0011_power_schedule_pause.py`) applied during updates via `./update.sh`.
+- **`cec_control.py`**: HDMI-CEC display power control (`cec-ctl` from `v4l-utils`) and background scheduler with startup recovery and holiday/closure pause (`power_schedule_paused_until`).
 - **`config.py`**: Loads configuration from `config.json`.
 - **`templates/admin.html`**: Role-aware management UI (displays, playlists, media library, user & schedule management).
 - **`templates/display.html`**: Fullscreen kiosk display client polling `/api/display/<slug>/zone/<zi>/current` every 10 seconds.
@@ -92,7 +92,8 @@ python3 app.py  # Reinitializes database via models.init_db()
    - Header includes a Light / Dark / System theme toggle (`localStorage` key `infoboard_theme`, flash-free early init in `<head>`, live `prefers-color-scheme` listener, full `html[data-theme="dark"]` styling across all tabs including user management).
    - Single-open accordion drawers per display card (`⚙ Einstellungen ▾`, `📅 Anzeigeplan ▾`, `⚡ Ein- und Ausschaltzeiten ▾`) with open drawer state persisted in `sessionStorage` (`openDisplayDrawers`), plus collapsible creation forms (`+ Neues Display`, `+ Neuer Benutzer`).
    - Each display renders as two visually separated cards inside `.display-group`: an upper `.display-info-card` (header + accordion drawers) and a lower `.display-playlist-card` (playlist context header, zone panels, optional ticker).
-   - Display card header shows the enlarged display name (`20 px`), live CEC power status pill, context-sensitive power toggle button (`⏻ Ausschalten` / `⏻ Einschalten` with confirmation dialog, hidden when status is unknown/transitioning), `↻ Status prüfen` button, and a `📺 Live-Anzeige ↗` button (opening `/display/<slug>`) in the title row, with upcoming power events underneath, two grouped metadata lines (line 1: resolution + layout label; line 2 for admins: HDMI port + burn-in status), and on the right a `240×136 px` day-preview block with the next scheduled date caption above (`Vorschau für <Wochentag>, den <TT.MM.JJJJ>`), clickable `🔍 Vergrößerte Vorschau öffnen ↗` link below, grayscale/dimmed admin content (for locked zones and empty permitted user zones) with an `Admin` badge, and a clickable `+ Bestückbar` button on empty permitted user zones that scrolls to, blinks, and focuses the matching `.zone-panel` media selector. Clicking the preview opens `/display/<slug>?preview_user=<target_user_id>` (access-controlled) with a large non-dismissible preview banner showing user, weekday, and date.
+   - Display card header shows the enlarged display name (`20 px`), live CEC power status pill, context-sensitive power toggle button (`⏻ Ausschalten` / `⏻ Einschalten` with confirmation dialog, hidden when status is unknown/transitioning), `↻ Status prüfen` button, and a `📺 Live-Anzeige ↗` button (opening `/display/<slug>`) in the title row, with upcoming power events (and optional `⏸ Pausiert bis einschl. ...` badge when `power_schedule_paused_until` is active) underneath, two grouped metadata lines (line 1: resolution + layout label; line 2 for admins: HDMI port + burn-in status), and on the right a `240×136 px` day-preview block with the next scheduled date caption above (`Vorschau für <Wochentag>, den <TT.MM.JJJJ>`), clickable `🔍 Vergrößerte Vorschau öffnen ↗` link below, grayscale/dimmed admin content (for locked zones and empty permitted user zones) with an `Admin` badge, and a clickable `+ Bestückbar` button on empty permitted user zones that scrolls to, blinks, and focuses the matching `.zone-panel` media selector. Clicking the preview (or the week-preview link in the *Anzeigeplan* drawer) opens `/display/<slug>?preview_weekday=<0..6>` (or `?preview_user=<uid>` fallback) with an interactive 7-day preview banner (`◀ Mo..So ▶` + `←`/`→` keyboard navigation), weekday/user/power-time status, and a dark standby overlay on days without scheduled power-on.
+   - The *Ein- und Ausschaltzeiten* drawer includes an optional `⏸ Schaltzeiten pausieren bis einschließlich` date input (`power_schedule_paused_until`) with a `✕ Pause aufheben` button to temporarily suspend automated CEC power-on/off and startup recovery during holidays or closures; regular scheduling resumes automatically the following day.
    - The `+ Neues Display` button sits once in the top `Displays` section header and toggles `#new-display-form` directly underneath; the kiosk URL with copy button lives in the *Allgemein & Darstellung* settings subcard.
    - At the top of `.display-playlist-card` sits a color-coded playlist context header (`.display-card-status`, indigo for Admin, amber for user view) containing solely the prominent `Angezeigte Playlist:` selector dropdown and an interactive `Aktiv: Mo · Di · Mi · Do · Fr · Sa · So` weekday strip (active days for the displayed playlist in bold green, powered-on other days clickable to switch playlists, days without a power-on schedule grayed out, today underlined). Each `.zone-panel-header` also displays a compact color-coded owner pill for admins when users exist.
    - Weekly schedule grids (`.schedule-grid` in *Anzeigeplan* and *Ein- und Ausschaltzeiten*) use a 5-column desktop layout so Monday–Friday appear in one row with Saturday–Sunday below.
@@ -107,7 +108,8 @@ python3 app.py  # Reinitializes database via models.init_db()
 
 ### Database Schema (`models.py`)
 
-- `displays`: `id`, `name`, `slug`, `width`, `height`, `selected_media_id`, `cycle_interval`, `background_color`, `progress_indicator`, `video_fit`, `ambient_bg`, `layout_preset`, `cec_device`, `burn_in_mode`, `burn_in_interval`
+- `displays`: `id`, `name`, `slug`, `width`, `height`, `selected_media_id`, `cycle_interval`, `background_color`, `progress_indicator`, `video_fit`, `ambient_bg`, `layout_preset`, `cec_device`, `power_schedule_paused_until`, `burn_in_mode`, `burn_in_interval`, `header_enabled`, `header_title`, `header_show_clock`, `ticker_enabled`, `ticker_speed`
+- `display_tickers`: `display_id`, `user_id` (`0` = Admin), `text`, `updated_at`
 - `zones`: `id`, `display_id`, `zone_index`, `selected_media_id`, `cycle_interval`
 - `media_items`: `id`, `content_type`, `filename`, `original_name`, `url`, `upload_date`, `file_size`, `scale_to_fit`, `user_id` (`0` = Admin), `protected` (`0`/`1`)
 - `gallery_images`: `id`, `media_id`, `filename`, `original_name`, `file_size`, `position`
@@ -145,8 +147,8 @@ with get_db() as conn:
 
 **Public / Display Routes**:
 - `GET /` & `GET /display`: Redirect to first display (`/display/<slug>`)
-- `GET /display/<slug>`: Fullscreen kiosk view (also supports authenticated `?preview_user=<uid>` for day-accurate previews)
-- `GET /api/display/<slug>` & `GET /api/display/<slug>/zone/<int:zone_index>/current`: JSON APIs for display/zone content (respecting weekday schedule & zone permissions, or authenticated `?preview_user=<uid>` override)
+- `GET /display/<slug>`: Fullscreen kiosk view (also supports authenticated `?preview_weekday=0..6` interactive 7-day preview and `?preview_user=<uid>` fallback)
+- `GET /api/display/<slug>` & `GET /api/display/<slug>/zone/<int:zone_index>/current`: JSON APIs for display/zone content (respecting weekday schedule & zone permissions, or authenticated `?preview_weekday=` / `?preview_user=` override)
 - `GET /api/current-pdf`: Legacy display API proxy
 - `GET /uploads/<filename>` & `GET /renders/<int:display_id>/<filename>`: Serve media and rendered PDF pages
 - `GET /proxy?url=...`: Website proxy for whitelisted `url`-type media items
