@@ -608,6 +608,32 @@ def _resolve_preview_user_id():
     return uid
 
 
+def _next_preview_date(schedule, power_schedule, uid):
+    """Return (weekday_name, dd.mm.yyyy) for the next scheduled display day of uid,
+    preferring days with a configured power-on time, or None if no weekday is assigned."""
+    active_wds = [wd for wd in range(7) if schedule.get(wd, 0) == uid]
+    if not active_wds:
+        return None
+    has_any_power = any(
+        (power_schedule.get(wd) or {}).get('power_on_time')
+        for wd in range(7)
+    )
+    if has_any_power:
+        powered_wds = [
+            wd for wd in active_wds
+            if (power_schedule.get(wd) or {}).get('power_on_time')
+        ]
+        candidate_wds = powered_wds if powered_wds else active_wds
+    else:
+        candidate_wds = active_wds
+    today_date = datetime.now().date()
+    for offset in range(7):
+        cand = today_date + timedelta(days=offset)
+        if cand.weekday() in candidate_wds:
+            return WEEKDAYS[cand.weekday()], cand.strftime('%d.%m.%Y')
+    return None
+
+
 @app.route('/display/<slug>')
 def display_by_slug(slug):
     display = get_display_by_slug(slug)
@@ -621,13 +647,19 @@ def display_by_slug(slug):
     if preview_user_id is not None:
         if preview_user_id == 0:
             name = 'Administrator'
-            schedule = get_display_schedule(display['id'])
-            days = [WEEKDAYS_SHORT[wd] for wd in range(7) if schedule.get(wd, 0) == 0]
         else:
             u = get_user(preview_user_id)
             name = u['display_name'] if u else f'Nutzer #{preview_user_id}'
-            days = [WEEKDAYS_SHORT[wd] for wd in get_user_weekdays_for_display(preview_user_id, display['id'])]
-        preview_label = f'{name} ({", ".join(days)})' if days else name
+        next_date = _next_preview_date(
+            get_display_schedule(display['id']),
+            get_display_power_schedule(display['id']),
+            preview_user_id,
+        )
+        if next_date:
+            wd_name, date_str = next_date
+            preview_label = f'{name}, {wd_name}, den {date_str}'
+        else:
+            preview_label = f'{name} (kein Tag zugewiesen)'
     layout_preset = display['layout_preset'] if display['layout_preset'] else 'fullscreen'
     zone_count = LAYOUT_PRESETS.get(layout_preset, {'zones': 1})['zones']
     return render_template(
@@ -1182,39 +1214,18 @@ def admin():
             return get_media(admin_pl[0]['media_id'])
         return display_current.get(disp['id'])
 
-    def _next_preview_date_label(schedule, power_schedule, uid):
-        active_wds = [wd for wd in range(7) if schedule.get(wd, 0) == uid]
-        if not active_wds:
-            return 'Vorschau (kein Tag zugewiesen)'
-        has_any_power = any(
-            (power_schedule.get(wd) or {}).get('power_on_time')
-            for wd in range(7)
-        )
-        if has_any_power:
-            powered_wds = [
-                wd for wd in active_wds
-                if (power_schedule.get(wd) or {}).get('power_on_time')
-            ]
-            candidate_wds = powered_wds if powered_wds else active_wds
-        else:
-            candidate_wds = active_wds
-        today_date = datetime.now().date()
-        for offset in range(7):
-            cand = today_date + timedelta(days=offset)
-            if cand.weekday() in candidate_wds:
-                wd_name = WEEKDAYS[cand.weekday()]
-                date_str = cand.strftime('%d.%m.%Y')
-                return f'Vorschau für {wd_name}, den {date_str}'
-        return 'Vorschau'
-
-    display_preview_labels = {
-        d['id']: _next_preview_date_label(
+    display_preview_labels = {}
+    for d in displays:
+        next_date = _next_preview_date(
             display_schedules[d['id']],
             display_power_schedules[d['id']],
             target_user_id,
         )
-        for d in displays
-    }
+        if next_date:
+            wd_name, date_str = next_date
+            display_preview_labels[d['id']] = f'Vorschau für {wd_name}, den {date_str}'
+        else:
+            display_preview_labels[d['id']] = 'Vorschau (kein Tag zugewiesen)'
 
     display_preview_slots = {}
     for d in displays:
