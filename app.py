@@ -778,6 +778,104 @@ def get_thumbnail_url(media, display_id, gallery_images_map):
     return None
 
 
+_UNSET = object()
+
+
+def _build_display_preview_slots(
+    display,
+    target_user_id,
+    zones=None,
+    display_playlist=None,
+    zone_playlists=None,
+    permitted=None,
+    current_media=_UNSET,
+    gallery_images_map=None,
+):
+    """Build preview slot dicts for a display's mini-preview in the admin UI."""
+    preset_key = display['layout_preset'] or 'fullscreen'
+    preset_preview = LAYOUT_PRESETS.get(preset_key, LAYOUT_PRESETS['fullscreen'])['preview']
+    if zones is None:
+        zones = get_zones_for_display(display['id'])
+    zones_by_idx = {z['zone_index']: z for z in zones}
+    if permitted is None:
+        if target_user_id > 0:
+            permitted = get_user_zone_permissions(target_user_id, display['id'])
+        else:
+            zone_cnt = LAYOUT_PRESETS.get(preset_key, {'zones': 1})['zones']
+            permitted = set(range(zone_cnt))
+    if display_playlist is None:
+        display_playlist = get_playlist_items(display['id'], user_id=target_user_id)
+    if zone_playlists is None:
+        zone_playlists = {
+            z['id']: get_zone_playlist_items(z['id'], user_id=target_user_id)
+            for z in zones
+        }
+    if current_media is _UNSET:
+        sid = display['selected_media_id']
+        current_media = get_newest_media(user_id=0) if sid == 0 else get_media(sid)
+    if gallery_images_map is None:
+        gallery_images_map = {}
+
+    def _admin_fallback_media(zone_obj):
+        if zone_obj:
+            admin_pl = get_zone_playlist_items(zone_obj['id'], user_id=0)
+            if admin_pl:
+                return get_media(admin_pl[0]['media_id'])
+            sid = zone_obj['selected_media_id']
+            return get_newest_media(user_id=0) if sid == 0 else get_media(sid)
+        admin_pl = get_playlist_items(display['id'], user_id=0)
+        if admin_pl:
+            return get_media(admin_pl[0]['media_id'])
+        return current_media
+
+    slots = []
+    for zi in range(len(preset_preview)):
+        zone_obj = None if preset_key == 'fullscreen' else zones_by_idx.get(zi)
+        zone_allowed = zi in permitted
+        media = None
+        is_admin_content = False
+        is_locked = not zone_allowed
+        is_editable_empty = False
+        if target_user_id == 0:
+            if zone_obj:
+                zpl = zone_playlists.get(zone_obj['id'], [])
+                if zpl:
+                    media = get_media(zpl[0]['media_id'])
+            elif zi == 0:
+                if display_playlist:
+                    media = get_media(display_playlist[0]['media_id'])
+                else:
+                    media = current_media
+        else:
+            if zone_allowed:
+                if zone_obj:
+                    user_pl = zone_playlists.get(zone_obj['id'], [])
+                elif zi == 0:
+                    user_pl = display_playlist
+                else:
+                    user_pl = []
+                if user_pl:
+                    media = get_media(user_pl[0]['media_id'])
+                else:
+                    is_editable_empty = True
+                    if zone_obj or zi == 0:
+                        media = _admin_fallback_media(zone_obj)
+                        if media:
+                            is_admin_content = True
+            else:
+                is_admin_content = True
+                if zone_obj or zi == 0:
+                    media = _admin_fallback_media(zone_obj)
+        slots.append({
+            'thumb': get_thumbnail_url(media, display['id'], gallery_images_map) if media else None,
+            'content_type': media['content_type'] if media else None,
+            'is_admin_content': is_admin_content,
+            'is_locked': is_locked,
+            'is_editable_empty': is_editable_empty,
+        })
+    return slots
+
+
 # ---------- URL helpers ----------
 
 def make_youtube_embed_with_params(video_id, controls=False, cc=False, cc_lang='', rel=False, vq='hd1080'):
@@ -1566,18 +1664,6 @@ def admin():
             else:
                 zone_thumbnails[zone['id']] = None
 
-    def _admin_fallback_media(disp, zone_obj):
-        if zone_obj:
-            admin_pl = get_zone_playlist_items(zone_obj['id'], user_id=0)
-            if admin_pl:
-                return get_media(admin_pl[0]['media_id'])
-            sid = zone_obj['selected_media_id']
-            return get_newest_media(user_id=0) if sid == 0 else get_media(sid)
-        admin_pl = get_playlist_items(disp['id'], user_id=0)
-        if admin_pl:
-            return get_media(admin_pl[0]['media_id'])
-        return display_current.get(disp['id'])
-
     display_preview_labels = {}
     display_preview_start_weekday = {}
     for d in displays:
@@ -1594,59 +1680,19 @@ def admin():
             display_preview_labels[d['id']] = 'Vorschau (kein Tag zugewiesen)'
             display_preview_start_weekday[d['id']] = None
 
-    display_preview_slots = {}
-    for d in displays:
-        preset_key = d['layout_preset'] or 'fullscreen'
-        preset_preview = LAYOUT_PRESETS.get(preset_key, LAYOUT_PRESETS['fullscreen'])['preview']
-        zones_by_idx = {z['zone_index']: z for z in display_zones[d['id']]}
-        permitted = target_zone_perms[d['id']]
-        slots = []
-        for zi in range(len(preset_preview)):
-            zone_obj = None if preset_key == 'fullscreen' else zones_by_idx.get(zi)
-            zone_allowed = zi in permitted
-            media = None
-            is_admin_content = False
-            is_locked = not zone_allowed
-            is_editable_empty = False
-            if target_user_id == 0:
-                if zone_obj:
-                    zpl = zone_playlists.get(zone_obj['id'], [])
-                    if zpl:
-                        media = get_media(zpl[0]['media_id'])
-                elif zi == 0:
-                    dpl = display_playlists.get(d['id'], [])
-                    if dpl:
-                        media = get_media(dpl[0]['media_id'])
-                    else:
-                        media = display_current.get(d['id'])
-            else:
-                if zone_allowed:
-                    if zone_obj:
-                        user_pl = zone_playlists.get(zone_obj['id'], [])
-                    elif zi == 0:
-                        user_pl = display_playlists.get(d['id'], [])
-                    else:
-                        user_pl = []
-                    if user_pl:
-                        media = get_media(user_pl[0]['media_id'])
-                    else:
-                        is_editable_empty = True
-                        if zone_obj or zi == 0:
-                            media = _admin_fallback_media(d, zone_obj)
-                            if media:
-                                is_admin_content = True
-                else:
-                    is_admin_content = True
-                    if zone_obj or zi == 0:
-                        media = _admin_fallback_media(d, zone_obj)
-            slots.append({
-                'thumb': get_thumbnail_url(media, d['id'], gallery_images_map) if media else None,
-                'content_type': media['content_type'] if media else None,
-                'is_admin_content': is_admin_content,
-                'is_locked': is_locked,
-                'is_editable_empty': is_editable_empty,
-            })
-        display_preview_slots[d['id']] = slots
+    display_preview_slots = {
+        d['id']: _build_display_preview_slots(
+            d,
+            target_user_id,
+            zones=display_zones[d['id']],
+            display_playlist=display_playlists[d['id']],
+            zone_playlists=zone_playlists,
+            permitted=target_zone_perms[d['id']],
+            current_media=display_current.get(d['id']),
+            gallery_images_map=gallery_images_map,
+        )
+        for d in displays
+    }
 
     return render_template(
         'admin.html',
@@ -1952,6 +1998,7 @@ def playlist_add(display_id):
     if is_ajax:
         page_count = get_pdf_page_count(media_id, display_id) if media['content_type'] == 'pdf' else 0
         image_count = len(get_gallery_images(media_id)) if media['content_type'] == 'gallery' else 0
+        preview_slots = _build_display_preview_slots(disp, target_uid) if disp else None
         return jsonify({
             'ok': True,
             'id': new_id,
@@ -1961,6 +2008,8 @@ def playlist_add(display_id):
             'duration': duration,
             'page_count': page_count,
             'image_count': image_count,
+            'display_id': display_id,
+            'preview_slots': preview_slots,
         })
     flash('Inhalt zur Playlist hinzugefügt', 'success')
     return redirect(url_for('admin'))
@@ -1974,7 +2023,8 @@ def playlist_remove(display_id, item_id):
     disp = get_display(display_id)
     log_action('playlist', 'playlist_remove', details=f'Eintrag #{item_id} aus Vollbild-Playlist entfernt', target=disp['name'] if disp else f'Display #{display_id}')
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-        return jsonify({'ok': True})
+        preview_slots = _build_display_preview_slots(disp, target_uid) if disp else None
+        return jsonify({'ok': True, 'display_id': display_id, 'preview_slots': preview_slots})
     return redirect(url_for('admin'))
 
 
@@ -2012,7 +2062,9 @@ def playlist_reorder(display_id):
     target_uid = _resolve_playlist_user_id(display_id, 0)
     ordered_ids = (request.json or {}).get('order', [])
     reorder_playlist_items(display_id, ordered_ids, user_id=target_uid)
-    return jsonify({'ok': True})
+    disp = get_display(display_id)
+    preview_slots = _build_display_preview_slots(disp, target_uid) if disp else None
+    return jsonify({'ok': True, 'display_id': display_id, 'preview_slots': preview_slots})
 
 
 @app.route('/admin/display/<int:display_id>/playlist/item/<int:item_id>/move/<direction>', methods=['POST'])
@@ -2385,6 +2437,7 @@ def zone_playlist_add(zone_id):
     if is_ajax:
         page_count = get_pdf_page_count(media_id, zone['display_id']) if media['content_type'] == 'pdf' else 0
         image_count = len(get_gallery_images(media_id)) if media['content_type'] == 'gallery' else 0
+        preview_slots = _build_display_preview_slots(disp, target_uid) if disp else None
         return jsonify({
             'ok': True, 'id': new_id,
             'media_id': media_id,
@@ -2393,6 +2446,8 @@ def zone_playlist_add(zone_id):
             'duration': duration,
             'page_count': page_count,
             'image_count': image_count,
+            'display_id': zone['display_id'],
+            'preview_slots': preview_slots,
         })
     flash('Inhalt zur Zone-Playlist hinzugefügt', 'success')
     return redirect(url_for('admin'))
@@ -2409,7 +2464,8 @@ def zone_playlist_remove(zone_id, item_id):
     disp = get_display(zone['display_id'])
     log_action('playlist', 'zone_playlist_remove', details=f'Eintrag #{item_id} aus Bereich {zone["zone_index"] + 1} entfernt', target=disp['name'] if disp else f'Display #{zone["display_id"]}')
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-        return jsonify({'ok': True})
+        preview_slots = _build_display_preview_slots(disp, target_uid) if disp else None
+        return jsonify({'ok': True, 'display_id': zone['display_id'], 'preview_slots': preview_slots})
     return redirect(url_for('admin'))
 
 
@@ -2456,7 +2512,9 @@ def zone_playlist_reorder(zone_id):
     target_uid = _resolve_playlist_user_id(zone['display_id'], zone['zone_index'])
     ordered_ids = (request.json or {}).get('order', [])
     reorder_zone_playlist_items(zone_id, ordered_ids, user_id=target_uid)
-    return jsonify({'ok': True})
+    disp = get_display(zone['display_id'])
+    preview_slots = _build_display_preview_slots(disp, target_uid) if disp else None
+    return jsonify({'ok': True, 'display_id': zone['display_id'], 'preview_slots': preview_slots})
 
 
 # --- User & Schedule management ---
