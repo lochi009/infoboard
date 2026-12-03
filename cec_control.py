@@ -17,6 +17,7 @@ ALLOWED_CEC_DEVICES = {opt['device'] for opt in CEC_DEVICE_OPTIONS}
 CEC_DEVICE_LABELS = {opt['device']: opt['label'] for opt in CEC_DEVICE_OPTIONS}
 
 _TIME_RE = re.compile(r'^([01]?\d|2[0-3]):([0-5]\d)$')
+_DATE_RE = re.compile(r'^(\d{4})-(\d{2})-(\d{2})$')
 _PHYS_ADDR_RE = re.compile(r'Physical Address\s*:\s*([0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F])')
 _OSD_NAME_RE = re.compile(r'osd-name:\s*["\']?([^"\'\r\n]+?)["\']?\s*$', re.IGNORECASE | re.MULTILINE)
 _PWR_STATE_RE = re.compile(r'pwr-state:\s*([a-z0-9\-]+)\s*\(0x([0-9a-fA-F]{2})\)', re.IGNORECASE)
@@ -74,6 +75,63 @@ def normalize_time_str(value):
     return f'{int(m.group(1)):02d}:{int(m.group(2)):02d}'
 
 
+def normalize_date_str(value):
+    """Validate and normalize a date string to 'YYYY-MM-DD', or return '' if empty.
+
+    Raises ValueError for invalid formats or calendar dates.
+    """
+    if value is None:
+        return ''
+    text = str(value).strip()
+    if not text:
+        return ''
+    if not _DATE_RE.match(text):
+        raise ValueError(f'Ungültiges Datum: "{text}" (erwartet JJJJ-MM-TT)')
+    try:
+        parsed = datetime.strptime(text, '%Y-%m-%d').date()
+    except ValueError as exc:
+        raise ValueError(f'Ungültiges Datum: "{text}"') from exc
+    return parsed.strftime('%Y-%m-%d')
+
+
+def parse_pause_date(value):
+    """Safely parse a stored 'YYYY-MM-DD' pause date string to a date object, or None."""
+    if not value:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return datetime.strptime(text, '%Y-%m-%d').date()
+    except ValueError:
+        return None
+
+
+def is_power_schedule_paused(paused_until, now=None):
+    """Return True if the power schedule is currently paused (inclusive of paused_until date)."""
+    pause_date = parse_pause_date(paused_until)
+    if pause_date is None:
+        return False
+    today_date = (now or datetime.now()).date()
+    return today_date <= pause_date
+
+
+def format_pause_date_de(paused_until):
+    """Format a 'YYYY-MM-DD' pause date as 'DD.MM.YYYY', or return '' if empty/invalid."""
+    pause_date = parse_pause_date(paused_until)
+    return pause_date.strftime('%d.%m.%Y') if pause_date else ''
+
+
+def _get_display_paused_until(display):
+    """Extract power_schedule_paused_until from a display Row or dict."""
+    if display is None:
+        return ''
+    try:
+        return (display['power_schedule_paused_until'] or '').strip()
+    except (KeyError, IndexError, TypeError):
+        return ''
+
+
 def should_be_powered_on(now_hhmm, power_on_time, power_off_time):
     """Return True if a display should currently be powered on according to today's schedule.
 
@@ -91,34 +149,46 @@ def should_be_powered_on(now_hhmm, power_on_time, power_off_time):
     return False
 
 
-def get_next_power_times(power_schedule, now=None):
+def get_next_power_times(power_schedule, now=None, paused_until=None):
     """Calculate the next upcoming power-on and power-off events in chronological order.
+
+    If `paused_until` is set to today or a future date, scheduled events on or before
+    that date are skipped and the next events are calculated starting the following day.
 
     Returns {
         'next_on': str|None,
         'next_off': str|None,
         'events': [{'action': 'on'|'off', 'prefix': str, 'formatted': str}, ...],
+        'paused': bool,
+        'paused_until': str,
+        'paused_until_formatted': str,
     }
     """
     now = now or datetime.now()
     now_hhmm = now.strftime('%H:%M')
     today_date = now.date()
 
+    pause_date = parse_pause_date(paused_until)
+    is_paused = pause_date is not None and today_date <= pause_date
+    search_start = (pause_date + timedelta(days=1)) if is_paused else today_date
+    search_days = 7 if is_paused else 8
+
     def _find_next(field):
-        for offset in range(8):
-            target_date = today_date + timedelta(days=offset)
+        for offset in range(search_days):
+            target_date = search_start + timedelta(days=offset)
             wd = target_date.weekday()
             day_cfg = power_schedule.get(wd) or {}
             t = day_cfg.get(field)
             if not t:
                 continue
-            if offset == 0 and t <= now_hhmm:
+            days_from_today = (target_date - today_date).days
+            if days_from_today == 0 and t <= now_hhmm:
                 continue
             weekday_name = _WEEKDAYS_FULL[wd]
             date_str = target_date.strftime('%d.%m.%Y')
-            if offset == 0:
+            if days_from_today == 0:
                 formatted = f'Heute, {weekday_name}, {date_str}, {t} Uhr'
-            elif offset == 1:
+            elif days_from_today == 1:
                 formatted = f'Morgen, {weekday_name}, {date_str}, {t} Uhr'
             else:
                 formatted = f'{weekday_name}, {date_str}, {t} Uhr'
@@ -149,6 +219,9 @@ def get_next_power_times(power_schedule, now=None):
         'next_on': next_on,
         'next_off': next_off,
         'events': [item[2] for item in candidates],
+        'paused': is_paused,
+        'paused_until': pause_date.strftime('%Y-%m-%d') if is_paused else '',
+        'paused_until_formatted': pause_date.strftime('%d.%m.%Y') if is_paused else '',
     }
 
 
@@ -450,6 +523,13 @@ class CecPowerScheduler:
             device = (display['cec_device'] or '').strip()
             if not device:
                 continue
+            paused_until = _get_display_paused_until(display)
+            if is_power_schedule_paused(paused_until, now=now):
+                print(
+                    f'[CEC] Zeitplan für "{display["name"]}" pausiert bis einschließlich '
+                    f'{format_pause_date_de(paused_until)} – Neustart-Wiederherstellung übersprungen'
+                )
+                continue
             schedule = self._get_schedule(display['id'])
             day_cfg = schedule.get(weekday, {})
             on_time = day_cfg.get('power_on_time')
@@ -482,6 +562,9 @@ class CecPowerScheduler:
         for display in self._get_displays():
             device = (display['cec_device'] or '').strip()
             if not device:
+                continue
+            paused_until = _get_display_paused_until(display)
+            if is_power_schedule_paused(paused_until, now=now):
                 continue
             schedule = self._get_schedule(display['id'])
             day_cfg = schedule.get(weekday, {})
