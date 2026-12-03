@@ -8,7 +8,8 @@ Self-hosted digital signage that runs in any modern browser. No dedicated player
 - **Multiple displays** — manage any number of screens, each with its own kiosk URL (`/display/<slug>`) and copyable link in display settings
 - **Multi-zone layouts** — split a display into up to 4 zones (7 visual layout presets), each with its own independent playlist
 - **Header bar & footer ticker** — optional per-display top header (custom title + live date/time) and smooth scrolling bottom ticker with automatic contrast adaptation and admin priority over user tickers
-- **Auto-updating kiosk client** — polls for updates every 10 seconds; content, layout, ticker, and app version changes are picked up automatically without manual reloads
+- **Auto-updating kiosk client & clean empty state** — polls for updates every 10 seconds; content, layout, ticker, burn-in, and app version changes are picked up automatically without manual reloads, even when no media is configured yet
+- **Live display heartbeat** — tracks each kiosk's 10-second poll in memory (SD-card friendly, ignoring previews) and displays a live status pill (`Online`, `Seit X Min. offline`, or `Nicht verbunden`) in the admin panel header
 - **Progress indicators** — configurable per display: progress bar, subtle bar, countdown (default, lowest CPU usage), or none
 
 ### Media & Content
