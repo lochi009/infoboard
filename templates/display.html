@@ -61,6 +61,20 @@
             text-align: center; z-index: 10;
             max-width: 80%;
         }
+        .zone-empty {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--chrome-fg, #64748b);
+            opacity: 0.55;
+            font-size: clamp(16px, 2vh, 24px);
+            font-weight: 500;
+            letter-spacing: 0.01em;
+            text-align: center;
+            z-index: 10;
+            max-width: 80%;
+            user-select: none;
+        }
         .zone-content {
             position: absolute; inset: 0;
             display: flex; justify-content: center; align-items: center;
@@ -482,6 +496,7 @@
         <div id="zone-{{ zi }}" class="zone zone-{{ layout_preset }}-{{ zi }}">
             <div class="zone-loading"><div class="spinner"></div>Wird geladen...</div>
             <div class="zone-error" style="display:none;"></div>
+            <div class="zone-empty" style="display:none;"></div>
             <div class="zone-content"></div>
             <div class="zone-countdown" style="display:none;"></div>
             <div class="zone-progress" style="display:none;">
@@ -550,6 +565,7 @@
             this.contentEl       = zoneEl.querySelector('.zone-content');
             this.loadingEl       = zoneEl.querySelector('.zone-loading');
             this.errorEl         = zoneEl.querySelector('.zone-error');
+            this.emptyEl         = zoneEl.querySelector('.zone-empty');
             this.countdownEl     = zoneEl.querySelector('.zone-countdown');
             this.progressEl      = zoneEl.querySelector('.zone-progress');
             this.progressFillEl  = zoneEl.querySelector('.zone-progress-fill');
@@ -586,6 +602,7 @@
             this.countdownEl.style.display = 'none';
             this.progressEl.style.display = 'none';
             this.errorEl.style.display = 'none';
+            if (this.emptyEl) this.emptyEl.style.display = 'none';
             this.loadingEl.style.display = 'none';
             this.clearAmbientBg();
             this.currentStateKey = null;
@@ -612,6 +629,9 @@
         };
 
         SlideEngine.prototype.buildSlides = function(data) {
+            if (data.mode === 'empty') {
+                return [];
+            }
             if (data.mode === 'playlist') {
                 var result = [];
                 (data.items || []).forEach(function(item) {
@@ -650,6 +670,9 @@
         };
 
         SlideEngine.prototype.getStateKey = function(data) {
+            if (data.mode === 'empty') {
+                return 'empty';
+            }
             if (data.mode === 'playlist') {
                 return 'playlist:' + (data.items || []).map(function(i) {
                     var pageCount = i.pages ? i.pages.length : 0;
@@ -663,14 +686,29 @@
 
         SlideEngine.prototype.showError = function(msg) {
             this.loadingEl.style.display = 'none';
+            if (this.emptyEl) this.emptyEl.style.display = 'none';
             this.errorEl.textContent = msg;
             this.errorEl.style.display = 'block';
+        };
+
+        SlideEngine.prototype.showEmpty = function(msg) {
+            this.stopAll();
+            this.slides = [];
+            this.contentEl.innerHTML = '';
+            this.clearAmbientBg();
+            this.loadingEl.style.display = 'none';
+            this.errorEl.style.display = 'none';
+            if (this.emptyEl) {
+                this.emptyEl.textContent = msg || 'Kein Inhalt konfiguriert';
+                this.emptyEl.style.display = 'block';
+            }
         };
 
         SlideEngine.prototype.renderSlide = function(slide) {
             var self = this;
             this.contentEl.innerHTML = '';
             this.errorEl.style.display = 'none';
+            if (this.emptyEl) this.emptyEl.style.display = 'none';
             this.loadingEl.style.display = 'block';
 
             if (this.ambientBgEnabled && slide.type === 'image') {
@@ -811,18 +849,33 @@
                     if (newKey !== self.currentStateKey) {
                         self.currentStateKey   = newKey;
                         self.progressIndicator = newIndicator;
+                        if (data.mode === 'empty') {
+                            self.showEmpty('Kein Inhalt konfiguriert');
+                            return;
+                        }
                         var newSlides = self.buildSlides(data);
-                        if (!newSlides.length) { self.showError('Kein Inhalt verfügbar'); return; }
+                        if (!newSlides.length) {
+                            self.showEmpty('Kein Inhalt konfiguriert');
+                            return;
+                        }
                         self.slides = newSlides;
                         self.startSlide(0);
-                    } else if (newIndicator !== self.progressIndicator) {
-                        self.progressIndicator = newIndicator;
-                        self.updateProgress();
+                    } else {
+                        if (self.errorEl.style.display !== 'none') {
+                            self.errorEl.style.display = 'none';
+                            if (data.mode === 'empty' && self.emptyEl) {
+                                self.emptyEl.style.display = 'block';
+                            }
+                        }
+                        if (newIndicator !== self.progressIndicator) {
+                            self.progressIndicator = newIndicator;
+                            self.updateProgress();
+                        }
                     }
                 })
                 .catch(function() {
                     if (reqSeq !== self.pollSeq || self.paused) return;
-                    self.showError('Kein Inhalt verfügbar');
+                    self.showError('Verbindung zum Server unterbrochen');
                 });
         };
 
