@@ -1911,9 +1911,9 @@ def users_create():
         return redirect(url_for('admin'))
 
     pw_hash = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(rounds=12)).decode('utf-8')
-    create_user(username, pw_hash, display_name, role='user')
+    new_user_id = create_user(username, pw_hash, display_name, role='user')
     flash(f'Benutzer "{display_name}" erstellt. Bitte unten Bereiche und Wochentage festlegen.', 'success')
-    return redirect(url_for('admin'))
+    return redirect(url_for('admin', open_user=new_user_id))
 
 
 @app.route('/admin/users/<int:user_id>/update', methods=['POST'])
