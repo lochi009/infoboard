@@ -1361,6 +1361,7 @@
             position: absolute;
             bottom: 4px;
             left: 4px;
+            z-index: 2;
             background: rgba(15, 23, 42, 0.72);
             color: #fff;
             font-size: 10px;
@@ -1369,6 +1370,21 @@
             padding: 2px 5px;
             border-radius: 3px;
             pointer-events: none;
+        }
+        .pz-admin-badge {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            z-index: 2;
+            background: rgba(15, 23, 42, 0.56);
+            color: #f1f5f9;
+            font-size: 9px;
+            font-weight: 600;
+            line-height: 1;
+            padding: 2px 4px;
+            border-radius: 3px;
+            pointer-events: none;
+            letter-spacing: 0.2px;
         }
         @media (max-width: 760px) {
             .playlist-table { table-layout: auto; }
@@ -1473,6 +1489,19 @@
             width: 100%; height: 100%; background: #dde0e5;
             display: flex; align-items: center; justify-content: center;
             color: #bbb; font-size: 14px;
+        }
+        .display-preview .pz.pz-admin {
+            background: #dde0e5;
+        }
+        .display-preview .pz.pz-admin img {
+            filter: grayscale(100%);
+            opacity: 0.45;
+        }
+        .display-preview .pz.pz-admin .pz-empty {
+            background: #cfd4da;
+            color: #666;
+            filter: grayscale(100%);
+            opacity: 0.7;
         }
         .power-time-fields {
             display: flex;
@@ -2239,6 +2268,13 @@
             background: #1e293b;
             color: #64748b;
         }
+        html[data-theme="dark"] .display-preview .pz.pz-admin {
+            background: #1e293b;
+        }
+        html[data-theme="dark"] .display-preview .pz.pz-admin .pz-empty {
+            background: #1e293b;
+            color: #94a3b8;
+        }
         html[data-theme="dark"] .display-card-status {
             background: #18233a;
             border-left-color: #667eea;
@@ -2861,40 +2897,33 @@
                         </div>
                         {% endif %}
                     </div>
-                    <a href="{{ url_for('display_by_slug', slug=d.slug) }}" target="_blank" class="display-preview" title="Live-Anzeige /display/{{ d.slug }} in neuem Tab öffnen ↗">
+                    {% set preview_slots = display_preview_slots.get(d.id, []) %}
+                    {% set preview_title_name = active_view_label if is_admin else current_user.display_name %}
+                    <a href="{{ url_for('display_by_slug', slug=d.slug, preview_user=target_user_id) }}" target="_blank" class="display-preview" title="Vorschau für {{ preview_title_name }} (Ansicht am Darstellungstag) in neuem Tab öffnen ↗">
                         {% for geo in preset_info.preview %}
                             {% set zi = loop.index0 %}
-                            {% set zone_allowed = (zi in permitted_zones) %}
-                            {% set zone_obj = d_zones | selectattr('zone_index', 'equalto', zi) | first | default(none) %}
-                            {% if not zone_allowed %}
-                                {% set thumb = none %}
-                                {% set first_ct = none %}
-                            {% elif zone_obj %}
-                                {% set thumb = zone_thumbnails.get(zone_obj.id) %}
-                                {% set zpl = zone_playlists.get(zone_obj.id, []) %}
-                                {% set first_ct = zpl[0].content_type if zpl else none %}
-                            {% elif zi == 0 %}
-                                {% set thumb = display_thumbnails.get(d.id) %}
-                                {% set dpl = display_playlists.get(d.id, []) %}
-                                {% set first_ct = dpl[0].content_type if dpl else none %}
-                            {% else %}
-                                {% set thumb = none %}
-                                {% set first_ct = none %}
-                            {% endif %}
-                            <div class="pz" style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};">
+                            {% set slot = preview_slots[zi] if zi < (preview_slots|length) else {'thumb': none, 'content_type': none, 'is_admin_content': false, 'is_locked': false} %}
+                            <div class="pz{% if slot.is_admin_content %} pz-admin{% endif %}" style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};">
                                 {% if preset_info.preview|length > 1 %}
                                 <span class="pz-num">{{ zi + 1 }}</span>
                                 {% endif %}
-                                {% if not zone_allowed %}
-                                    <div class="pz-empty" style="background:#cfd4da;color:#666;font-size:10px;font-weight:600;">Admin</div>
-                                {% elif thumb %}
-                                    <img src="{{ thumb }}" alt="">
-                                {% else %}
+                                {% if slot.thumb %}
+                                    {% if slot.is_admin_content %}
+                                    <span class="pz-admin-badge">Admin</span>
+                                    {% endif %}
+                                    <img src="{{ slot.thumb }}" alt="">
+                                {% elif slot.content_type in ('url', 'video') %}
+                                    {% if slot.is_admin_content %}
+                                    <span class="pz-admin-badge">Admin</span>
+                                    {% endif %}
                                     <div class="pz-empty">
-                                        {% if first_ct == 'url' %}🌐
-                                        {% elif first_ct == 'video' %}▶
-                                        {% else %}—{% endif %}
+                                        {% if slot.content_type == 'url' %}🌐
+                                        {% else %}▶{% endif %}
                                     </div>
+                                {% elif slot.is_locked %}
+                                    <div class="pz-empty" style="font-size:10px;font-weight:600;">Admin</div>
+                                {% else %}
+                                    <div class="pz-empty">—</div>
                                 {% endif %}
                             </div>
                         {% endfor %}
