@@ -58,9 +58,12 @@ from cec_control import (
     ALLOWED_CEC_DEVICES,
     CecPowerScheduler,
     format_cec_device_label,
+    format_pause_date_de,
     get_detected_cec_devices,
     get_next_power_times,
     is_cec_available,
+    is_power_schedule_paused,
+    normalize_date_str,
     normalize_time_str,
     power_off as cec_power_off,
     power_on as cec_power_on,
@@ -1184,12 +1187,17 @@ def admin():
     display_schedules = {d['id']: get_display_schedule(d['id']) for d in displays}
     display_power_schedules = {d['id']: get_display_power_schedule(d['id']) for d in displays}
     display_power_next = {
-        d['id']: get_next_power_times(display_power_schedules[d['id']])
+        d['id']: get_next_power_times(
+            display_power_schedules[d['id']],
+            paused_until=d['power_schedule_paused_until'],
+        )
         for d in displays
     }
     display_power_statuses = cec_scheduler.get_power_statuses()
     cec_device_owners = {d['cec_device']: d for d in displays if d['cec_device']}
-    server_time_str = datetime.now().strftime('%H:%M')
+    now_dt = datetime.now()
+    server_time_str = now_dt.strftime('%H:%M')
+    today_iso = now_dt.strftime('%Y-%m-%d')
     user_zone_perms = {
         u['id']: {d['id']: get_user_zone_permissions(u['id'], d['id']) for d in displays}
         for u in users
@@ -1383,6 +1391,7 @@ def admin():
         weekdays=WEEKDAYS,
         weekdays_short=WEEKDAYS_SHORT,
         today_weekday=today_weekday,
+        today_iso=today_iso,
         server_time_str=server_time_str,
         display_schedules=display_schedules,
         display_power_schedules=display_power_schedules,
@@ -2307,6 +2316,7 @@ def update_display_power_schedule_route(display_id):
 
     parsed_days = {}
     try:
+        paused_until = normalize_date_str(request.form.get('power_schedule_paused_until', ''))
         for wd in range(7):
             on_val = normalize_time_str(request.form.get(f'power_on_{wd}', ''))
             off_val = normalize_time_str(request.form.get(f'power_off_{wd}', ''))
@@ -2316,7 +2326,11 @@ def update_display_power_schedule_route(display_id):
         return redirect(url_for('admin'))
 
     try:
-        update_display(display_id, cec_device=cec_device)
+        update_display(
+            display_id,
+            cec_device=cec_device,
+            power_schedule_paused_until=paused_until,
+        )
     except sqlite3.IntegrityError:
         conflict = get_display_by_cec_device(cec_device, exclude_display_id=display_id)
         owner = f'"{conflict["name"]}"' if conflict else 'einem anderen Display'
@@ -2330,7 +2344,14 @@ def update_display_power_schedule_route(display_id):
         set_display_power_schedule(display_id, wd, on_val, off_val)
 
     cec_scheduler.refresh_power_status(display_id, cec_device)
-    flash(f'Ein-/Ausschaltzeiten (CEC) für "{display["name"]}" gespeichert', 'success')
+    if is_power_schedule_paused(paused_until):
+        flash(
+            f'Ein-/Ausschaltzeiten (CEC) für "{display["name"]}" gespeichert '
+            f'(pausiert bis einschl. {format_pause_date_de(paused_until)})',
+            'success'
+        )
+    else:
+        flash(f'Ein-/Ausschaltzeiten (CEC) für "{display["name"]}" gespeichert', 'success')
     return redirect(url_for('admin'))
 
 
@@ -2376,7 +2397,7 @@ def api_displays_power_status():
             continue
         did = d['id']
         sched = get_display_power_schedule(did)
-        next_times = get_next_power_times(sched)
+        next_times = get_next_power_times(sched, paused_until=d['power_schedule_paused_until'])
         st = statuses.get(did) or {'state': 'unknown', 'label': 'Wird geprüft…', 'detail': '', 'updated_at': ''}
         result[str(did)] = {
             'cec_device': device,
@@ -2387,6 +2408,9 @@ def api_displays_power_status():
             'next_on': next_times['next_on'],
             'next_off': next_times['next_off'],
             'events': next_times['events'],
+            'paused': next_times['paused'],
+            'paused_until': next_times['paused_until'],
+            'paused_until_formatted': next_times['paused_until_formatted'],
         }
     return jsonify(result)
 
