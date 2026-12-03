@@ -439,11 +439,12 @@ def get_power_status(device):
 class CecPowerScheduler:
     """Background daemon that triggers scheduled CEC power on/off actions."""
 
-    def __init__(self, get_displays_fn, get_schedule_fn, poll_interval=20, startup_delay=12):
+    def __init__(self, get_displays_fn, get_schedule_fn, poll_interval=20, startup_delay=12, on_log_event=None):
         self._get_displays = get_displays_fn
         self._get_schedule = get_schedule_fn
         self._poll_interval = poll_interval
         self._startup_delay = startup_delay
+        self._on_log_event = on_log_event
         self._stop_event = threading.Event()
         self._thread = None
         self._lock = threading.Lock()
@@ -475,6 +476,11 @@ class CecPowerScheduler:
                 'message': message,
                 'source': source,
             }
+        if self._on_log_event and source != 'manual':
+            try:
+                self._on_log_event(display_id, action, ok, message, source)
+            except Exception:
+                pass
 
     def get_last_events(self):
         with self._lock:
