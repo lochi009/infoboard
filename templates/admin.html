@@ -4909,7 +4909,7 @@
                         <div class="zone-panel-body">
                             <div class="zone-panel-empty-bar playlist-empty-{{ d.id }}" {% if pl %}style="display:none;"{% endif %}>
                                 <p class="zone-panel-empty">
-                                    {{ 'Leer — an Ihren Tagen wird automatisch der Administrator-Standard angezeigt.' if target_user_id > 0 else 'Leer — neuester Inhalt wird automatisch angezeigt.' }}
+                                    {{ 'Ohne eigene Inhalte werden hier automatisch die Standardinhalte des Administrators angezeigt.' if target_user_id > 0 else 'Leer — neuester Inhalt wird automatisch angezeigt.' }}
                                 </p>
                             </div>
                             <table class="playlist-table" {% if not pl %}style="display:none;"{% endif %}>
@@ -5035,7 +5035,7 @@
                         <div class="zone-panel-body">
                             <div class="zone-panel-empty-bar zone-playlist-empty-{{ zone.id }}" {% if zpl %}style="display:none;"{% endif %}>
                                 <p class="zone-panel-empty">
-                                    {{ 'Leer — an Ihren Tagen wird automatisch der Administrator-Standard angezeigt.' if target_user_id > 0 else 'Leer — neuester Inhalt wird automatisch angezeigt.' }}
+                                    {{ 'Ohne eigene Inhalte werden in dieser Spalte automatisch die Standardinhalte des Administrators angezeigt.' if target_user_id > 0 else 'Leer — neuester Inhalt wird automatisch angezeigt.' }}
                                 </p>
                             </div>
                             <table class="playlist-table" {% if not zpl %}style="display:none;"{% endif %}>
@@ -5961,7 +5961,7 @@
         <div class="picker-modal-footer">
             <button type="button" class="btn-outline" style="height:32px;padding:0 12px;font-size:12px;"
                     onclick="closePlaylistPicker(); switchTab('content', document.querySelector('[data-tab=&quot;content&quot;]'));">
-                + Neuen Inhalt in die Inhaltsbibliothek hochladen
+                + neuen Inhalt in die Medienbibliothek hochladen
             </button>
             <button type="button" class="btn-secondary" style="height:32px;padding:0 14px;font-size:12.5px;" onclick="closePlaylistPicker()">Fertig</button>
         </div>
