@@ -1924,6 +1924,15 @@
             overflow: hidden;
             margin-bottom: 12px;
         }
+        form.is-cec-disabled .power-manual-bar,
+        form.is-cec-disabled .power-pause-box,
+        form.is-cec-disabled .power-week-card {
+            opacity: 0.45;
+            filter: grayscale(0.85);
+            pointer-events: none;
+            user-select: none;
+            transition: opacity 0.15s ease, filter 0.15s ease;
+        }
         .power-week-header {
             display: flex;
             align-items: center;
@@ -4217,7 +4226,7 @@
                     </div>
                     {% endif %}
 
-                    <form method="POST" action="{{ url_for('update_display_power_schedule_route', display_id=d.id) }}" id="power-form-{{ d.id }}">
+                    <form method="POST" action="{{ url_for('update_display_power_schedule_route', display_id=d.id) }}" id="power-form-{{ d.id }}" class="{{ 'is-cec-disabled' if not d.cec_device else '' }}">
                         {% set pnext_drawer = display_power_next.get(d.id, {}) %}
                         {% set is_power_paused = pnext_drawer.get('paused', False) %}
                         {% set is_pause_scheduled = pnext_drawer.get('pause_scheduled', False) %}
@@ -4231,7 +4240,7 @@
                             <div class="power-config-card">
                                 <div>
                                     <div class="power-card-title" style="margin-bottom:8px;">HDMI-Ausgang (Raspberry Pi CEC)</div>
-                                    <select name="cec_device">
+                                    <select name="cec_device" onchange="updatePowerCecEnabledUI({{ d.id }}, this.value)">
                                         <option value="" {% if not d.cec_device %}selected{% endif %}>Deaktiviert (kein CEC)</option>
                                         {% for opt in cec_device_options %}
                                             {% set owner = cec_device_owners.get(opt.device) %}
@@ -5845,13 +5854,29 @@
         if (fromInput) fromInput.focus();
     }
 
-    // Initialize live durations for all rendered power schedules
+    function updatePowerCecEnabledUI(displayId, cecDeviceValue) {
+        var form = document.getElementById('power-form-' + displayId);
+        if (!form) return;
+        var isDisabled = !cecDeviceValue;
+        form.classList.toggle('is-cec-disabled', isDisabled);
+        form.querySelectorAll('.power-manual-bar, .power-pause-box, .power-week-card').forEach(function(section) {
+            section.setAttribute('aria-disabled', isDisabled ? 'true' : 'false');
+            section.querySelectorAll('input, button, select').forEach(function(ctrl) {
+                if (isDisabled) ctrl.setAttribute('tabindex', '-1');
+                else ctrl.removeAttribute('tabindex');
+            });
+        });
+    }
+
+    // Initialize live durations and CEC disabled state for all rendered power schedules
     document.querySelectorAll('form[id^="power-form-"]').forEach(function(form) {
         var did = form.id.replace('power-form-', '');
         for (var wd = 0; wd < 7; wd++) {
             _refreshPowerDayRow(did, wd);
         }
         _refreshPowerActiveCount(did);
+        var cecSel = form.querySelector('select[name="cec_device"]');
+        if (cecSel) updatePowerCecEnabledUI(did, cecSel.value);
     });
 
     _restoreAccordionDrawers();
