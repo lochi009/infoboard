@@ -994,12 +994,37 @@
             color: #64748b;
             margin-bottom: 10px;
         }
+        .chrome-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+            align-items: start;
+        }
+        @media (max-width: 820px) {
+            .chrome-cards-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .chrome-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .chrome-card-hint {
+            font-size: 11.5px;
+            color: #64748b;
+            line-height: 1.4;
+        }
         .chrome-toggle-row {
             display: flex;
             align-items: center;
             flex-wrap: wrap;
             gap: 14px;
-            margin-bottom: 8px;
+            margin-bottom: 2px;
         }
         .chrome-check-label {
             display: inline-flex;
@@ -3063,6 +3088,13 @@
         html[data-theme="dark"] .chrome-settings-section {
             border-top-color: #2c3b54;
         }
+        html[data-theme="dark"] .chrome-card {
+            background: #162032;
+            border-color: #2c3b54;
+        }
+        html[data-theme="dark"] .chrome-card-hint {
+            color: #94a3b8;
+        }
         html[data-theme="dark"] .chrome-settings-heading,
         html[data-theme="dark"] .ticker-hint {
             color: #94a3b8;
@@ -3832,6 +3864,8 @@
                         <div class="drawer-tabs">
                             <button type="button" class="drawer-toggle-btn toggle-settings-btn" id="btn-toggle-settings-{{ d.id }}"
                                     onclick="toggleDisplaySettings({{ d.id }})">⚙ Einstellungen ▾</button>
+                            <button type="button" class="drawer-toggle-btn toggle-layout-btn" id="btn-toggle-layout-{{ d.id }}"
+                                    onclick="toggleDisplayLayout({{ d.id }})">⊞ Layout ▾</button>
                             <button type="button" class="drawer-toggle-btn toggle-schedule-btn" id="btn-toggle-schedule-{{ d.id }}"
                                     onclick="toggleDisplaySchedule({{ d.id }})">📅 Anzeigeplan ▾</button>
                             <button type="button" class="drawer-toggle-btn toggle-power-btn" id="btn-toggle-power-{{ d.id }}"
@@ -3894,13 +3928,13 @@
                 <!-- Settings drawer (hidden by default) -->
                 <div class="display-settings-drawer" id="display-settings-{{ d.id }}" style="display: none;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                        <h3 style="margin-bottom:0;">Display-Einstellungen</h3>
+                        <h3 style="margin-bottom:0;">Display-Einstellungen für „{{ d.name }}“</h3>
                         <button type="button" class="drawer-close-btn" onclick="toggleDisplaySettings({{ d.id }})">✕ Schließen</button>
                     </div>
 
                     <div class="settings-subcard">
                         <div class="settings-subcard-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-                            <span>Allgemein &amp; Darstellung</span>
+                            <span>Allgemein &amp; Hardware</span>
                             <span class="res-presets" title="Auflösung schnell ausfüllen">
                                 <span style="font-size:11px;font-weight:500;color:#94a3b8;text-transform:none;letter-spacing:0;">Auflösung:</span>
                                 <button type="button" class="res-preset-chip" onclick="applyResolutionPreset({{ d.id }}, 1920, 1080)">Full HD</button>
@@ -3908,7 +3942,8 @@
                                 <button type="button" class="res-preset-chip" onclick="applyResolutionPreset({{ d.id }}, 4096, 2160)">4K DCI</button>
                             </span>
                         </div>
-                        <form method="POST" action="{{ url_for('update_display_settings', display_id=d.id) }}" enctype="multipart/form-data">
+                        <form method="POST" action="{{ url_for('update_display_settings', display_id=d.id) }}">
+                            <input type="hidden" name="settings_section" value="general">
                             <div class="form-row">
                                 <div class="form-group">
                                     <label>Name</label>
@@ -3925,30 +3960,6 @@
                                 <div class="form-group form-group-sm">
                                     <label>Standard-Dauer (s)</label>
                                     <input type="number" name="cycle_interval" value="{{ d.cycle_interval }}" min="1" required>
-                                </div>
-                            </div>
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label>Hintergrund</label>
-                                    <div class="color-picker-wrap">
-                                        <input type="color" name="background_color" value="{{ d.background_color }}" required
-                                               title="Hintergrundfarbe wählen"
-                                               oninput="document.getElementById('bg-hex-{{ d.id }}').textContent = this.value.toUpperCase()">
-                                        <span class="color-hex-label" id="bg-hex-{{ d.id }}">{{ d.background_color|upper }}</span>
-                                        <label class="ambient-check-label" title="Zeigt bei Fotos einen weichgezeichneten Hintergrund statt der festen Farbe">
-                                            <input type="checkbox" name="ambient_bg" {% if d.ambient_bg %}checked{% endif %}>
-                                            Dynamisch (Foto)
-                                        </label>
-                                    </div>
-                                </div>
-                                <div class="form-group">
-                                    <label>Fortschrittsanzeige</label>
-                                    <select name="progress_indicator" required>
-                                        <option value="progress"  {% if d.progress_indicator == 'progress'  %}selected{% endif %}>Fortschrittsbalken</option>
-                                        <option value="subtle"    {% if d.progress_indicator == 'subtle'    %}selected{% endif %}>Dezenter Balken</option>
-                                        <option value="countdown" {% if d.progress_indicator == 'countdown' %}selected{% endif %}>Countdown</option>
-                                        <option value="none"      {% if d.progress_indicator == 'none'      %}selected{% endif %}>Keine</option>
-                                    </select>
                                 </div>
                             </div>
                             <div class="form-row" style="margin-bottom:0;">
@@ -3972,10 +3983,111 @@
                                     </select>
                                 </div>
                             </div>
+                            <div class="settings-subcard-footer">
+                                <button type="submit" class="btn-success" style="height:38px;">Einstellungen speichern</button>
+                                <small style="color:#888;">Eine Auflösungsänderung rendert alle PDFs automatisch neu.</small>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title">Kiosk-URL &amp; Wartung</div>
+                        <div class="kiosk-url-bar" style="margin-top:0; padding-top:0; border-top:none;">
+                            <span>Kiosk-URL: <code>{{ url_for('display_by_slug', slug=d.slug) }}</code></span>
+                            <button type="button" class="power-refresh-btn"
+                                    data-kiosk-path="{{ url_for('display_by_slug', slug=d.slug) }}"
+                                    onclick="copyKioskUrl(this, this.dataset.kioskPath)">
+                                📋 URL kopieren
+                            </button>
+                        </div>
+                        <div class="layout-maintenance-bar">
+                            <div class="maintenance-actions">
+                                <span class="maintenance-label">Wartung:</span>
+                                <form method="POST" action="{{ url_for('regenerate_renders', display_id=d.id) }}"
+                                      onsubmit="return confirm('Alle PDFs für dieses Display neu rendern?');">
+                                    <button type="submit" class="btn-outline">↻ PDFs neu rendern</button>
+                                </form>
+                                <button type="button" class="btn-outline"
+                                        onclick="triggerManualScreenWash({{ d.id }}, this)"
+                                        title="Startet den ~6-sekündigen Screen-Wash einmalig sofort auf dem Display">
+                                    Screen-Wash testen
+                                </button>
+                                {% if displays|length > 1 %}
+                                <form method="POST" action="{{ url_for('delete_display_route', display_id=d.id) }}"
+                                      onsubmit="return confirm('Display &quot;{{ d.name }}&quot; wirklich löschen?');">
+                                    <button type="submit" class="btn-outline-danger">Display löschen</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <small id="screen-wash-msg-{{ d.id }}" style="display:none;margin-top:8px;font-size:12px;color:#28a745;"></small>
+                    </div>
+                </div>
+
+                <!-- Layout & appearance drawer (hidden by default) -->
+                <div class="display-settings-drawer" id="display-layout-{{ d.id }}" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                        <h3 style="margin-bottom:0;">Layout &amp; Darstellung für „{{ d.name }}“</h3>
+                        <button type="button" class="drawer-close-btn" onclick="toggleDisplayLayout({{ d.id }})">✕ Schließen</button>
+                    </div>
+
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title">Zonen-Aufteilung</div>
+                        <form id="layout-form-{{ d.id }}" method="POST" action="{{ url_for('update_display_layout', display_id=d.id) }}">
+                            <div class="layout-preset-grid" data-layout-grid="{{ d.id }}">
+                                {% for key, preset in layout_presets.items() %}
+                                <label class="layout-preset-card {{ 'is-selected' if (d.layout_preset or 'fullscreen') == key else '' }}">
+                                    <input type="radio" name="layout_preset" value="{{ key }}"
+                                           {% if (d.layout_preset or 'fullscreen') == key %}checked{% endif %}
+                                           onchange="selectLayoutPresetCard(this)">
+                                    <span class="layout-preset-thumb">
+                                        {% for geo in preset.preview %}
+                                        <span style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};"></span>
+                                        {% endfor %}
+                                    </span>
+                                    <span class="layout-preset-name">{{ preset.label }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                            <div class="settings-subcard-footer">
+                                <button type="submit" style="height:38px;">Layout anwenden</button>
+                                <small style="color:#888;">Bestimmt die Anzahl und Anordnung der Inhaltsbereiche auf diesem Display.</small>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title">Darstellung, Kopfzeile &amp; Ticker</div>
+                        <form method="POST" action="{{ url_for('update_display_settings', display_id=d.id) }}" enctype="multipart/form-data">
+                            <input type="hidden" name="settings_section" value="appearance">
+                            <div class="form-row" style="margin-bottom:0;">
+                                <div class="form-group">
+                                    <label>Hintergrund</label>
+                                    <div class="color-picker-wrap">
+                                        <input type="color" name="background_color" value="{{ d.background_color }}" required
+                                               title="Hintergrundfarbe wählen"
+                                               oninput="document.getElementById('bg-hex-{{ d.id }}').textContent = this.value.toUpperCase()">
+                                        <span class="color-hex-label" id="bg-hex-{{ d.id }}">{{ d.background_color|upper }}</span>
+                                        <label class="ambient-check-label" title="Zeigt bei Fotos einen weichgezeichneten Hintergrund statt der festen Farbe">
+                                            <input type="checkbox" name="ambient_bg" {% if d.ambient_bg %}checked{% endif %}>
+                                            Dynamisch (Foto)
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Fortschrittsanzeige</label>
+                                    <select name="progress_indicator" required>
+                                        <option value="progress"  {% if d.progress_indicator == 'progress'  %}selected{% endif %}>Fortschrittsbalken</option>
+                                        <option value="subtle"    {% if d.progress_indicator == 'subtle'    %}selected{% endif %}>Dezenter Balken</option>
+                                        <option value="countdown" {% if d.progress_indicator == 'countdown' %}selected{% endif %}>Countdown</option>
+                                        <option value="none"      {% if d.progress_indicator == 'none'      %}selected{% endif %}>Keine</option>
+                                    </select>
+                                </div>
+                            </div>
                             <div class="chrome-settings-section">
                                 <div class="chrome-settings-heading">Kopfzeile &amp; Tickerbalken</div>
-                                <div class="form-row">
-                                    <div class="form-group">
+                                <div class="chrome-cards-grid">
+                                    <div class="chrome-card">
                                         <div class="chrome-toggle-row">
                                             <label class="chrome-check-label">
                                                 <input type="checkbox" name="header_enabled" id="header-enabled-{{ d.id }}"
@@ -3997,7 +4109,7 @@
                                                style="{% if not d.header_enabled %}opacity:0.5;{% endif %}"
                                                {% if not d.header_enabled %}disabled{% endif %}>
                                         <div class="header-logo-setting" id="header-logo-wrap-{{ d.id }}"
-                                             style="{% if not d.header_enabled %}opacity:0.5;{% endif %}">
+                                             style="margin-top:0; {% if not d.header_enabled %}opacity:0.5;{% endif %}">
                                             <div class="header-logo-setting-title">Grafisches Logo (erstes Element links in der Kopfzeile)</div>
                                             {% if d.header_logo %}
                                             <div class="header-logo-preview-row">
@@ -4022,7 +4134,7 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="form-group">
+                                    <div class="chrome-card">
                                         <div class="chrome-toggle-row">
                                             <label class="chrome-check-label">
                                                 <input type="checkbox" name="ticker_enabled" id="ticker-enabled-{{ d.id }}"
@@ -4039,65 +4151,16 @@
                                             <option value="60" {% if ts == 60 %}selected{% endif %}>Geschwindigkeit: Normal</option>
                                             <option value="90" {% if ts == 90 %}selected{% endif %}>Geschwindigkeit: Schnell</option>
                                         </select>
+                                        <div class="chrome-card-hint">
+                                            Bei aktiviertem Tickerbalken erscheint das Eingabefeld für den Lauftext direkt unter den Zonen auf der Display-Karte.
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                             <div class="settings-subcard-footer">
-                                <button type="submit" class="btn-success" style="height:38px;">Einstellungen speichern</button>
-                                <small style="color:#888;">Eine Auflösungsänderung rendert alle PDFs automatisch neu.</small>
+                                <button type="submit" class="btn-success" style="height:38px;">Darstellung speichern</button>
                             </div>
                         </form>
-                        <div class="kiosk-url-bar">
-                            <span>Kiosk-URL: <code>{{ url_for('display_by_slug', slug=d.slug) }}</code></span>
-                            <button type="button" class="power-refresh-btn"
-                                    data-kiosk-path="{{ url_for('display_by_slug', slug=d.slug) }}"
-                                    onclick="copyKioskUrl(this, this.dataset.kioskPath)">
-                                📋 URL kopieren
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="settings-subcard">
-                        <div class="settings-subcard-title">Layout &amp; Wartung</div>
-                        <form id="layout-form-{{ d.id }}" method="POST" action="{{ url_for('update_display_layout', display_id=d.id) }}">
-                            <div class="layout-preset-grid" data-layout-grid="{{ d.id }}">
-                                {% for key, preset in layout_presets.items() %}
-                                <label class="layout-preset-card {{ 'is-selected' if (d.layout_preset or 'fullscreen') == key else '' }}">
-                                    <input type="radio" name="layout_preset" value="{{ key }}"
-                                           {% if (d.layout_preset or 'fullscreen') == key %}checked{% endif %}
-                                           onchange="selectLayoutPresetCard(this)">
-                                    <span class="layout-preset-thumb">
-                                        {% for geo in preset.preview %}
-                                        <span style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};"></span>
-                                        {% endfor %}
-                                    </span>
-                                    <span class="layout-preset-name">{{ preset.label }}</span>
-                                </label>
-                                {% endfor %}
-                            </div>
-                        </form>
-                        <div class="layout-maintenance-bar">
-                            <button type="submit" form="layout-form-{{ d.id }}" style="height:38px;">Layout anwenden</button>
-                            <div class="maintenance-actions">
-                                <span class="maintenance-label">Wartung:</span>
-                                <form method="POST" action="{{ url_for('regenerate_renders', display_id=d.id) }}"
-                                      onsubmit="return confirm('Alle PDFs für dieses Display neu rendern?');">
-                                    <button type="submit" class="btn-outline">↻ PDFs neu rendern</button>
-                                </form>
-                                <button type="button" class="btn-outline"
-                                        onclick="triggerManualScreenWash({{ d.id }}, this)"
-                                        title="Startet den ~6-sekündigen Screen-Wash einmalig sofort auf dem Display">
-                                    Screen-Wash testen
-                                </button>
-                                {% if displays|length > 1 %}
-                                <form method="POST" action="{{ url_for('delete_display_route', display_id=d.id) }}"
-                                      onsubmit="return confirm('Display &quot;{{ d.name }}&quot; wirklich löschen?');">
-                                    <button type="submit" class="btn-outline-danger">Display löschen</button>
-                                </form>
-                                {% endif %}
-                            </div>
-                        </div>
-                        <small id="screen-wash-msg-{{ d.id }}" style="display:none;margin-top:8px;font-size:12px;color:#28a745;text-align:right;"></small>
                     </div>
                 </div>
 
@@ -5467,6 +5530,7 @@
     // Accordion display drawer helper (only one drawer open per display at a time)
     var DISPLAY_DRAWERS = {
         settings: { prefix: 'display-settings-', btnPrefix: 'btn-toggle-settings-', label: '⚙ Einstellungen' },
+        layout:   { prefix: 'display-layout-',   btnPrefix: 'btn-toggle-layout-',   label: '⊞ Layout' },
         schedule: { prefix: 'display-schedule-', btnPrefix: 'btn-toggle-schedule-', label: '📅 Anzeigeplan' },
         power:    { prefix: 'display-power-',    btnPrefix: 'btn-toggle-power-',    label: '⚡ Ein- und Ausschaltzeiten' }
     };
@@ -5507,6 +5571,7 @@
     }
 
     function toggleDisplaySettings(id) { _toggleAccordionDrawer('settings', id); }
+    function toggleDisplayLayout(id)   { _toggleAccordionDrawer('layout', id); }
     function toggleDisplaySchedule(id) { _toggleAccordionDrawer('schedule', id); }
     function toggleDisplayPower(id)    { _toggleAccordionDrawer('power', id); }
 

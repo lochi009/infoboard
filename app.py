@@ -1837,104 +1837,133 @@ def update_display_settings(display_id):
         flash('Display nicht gefunden', 'error')
         return redirect(url_for('admin'))
 
-    name = request.form.get('name', '').strip()
-    width = request.form.get('width', type=int)
-    height = request.form.get('height', type=int)
-    background_color = request.form.get('background_color', '').strip()
-    progress_indicator = request.form.get('progress_indicator', '').strip()
-    ambient_bg = 1 if request.form.get('ambient_bg') else 0
-    cycle_interval = request.form.get('cycle_interval', type=int)
-    burn_in_mode = request.form.get('burn_in_mode', 'off').strip()
-    burn_in_interval = request.form.get('burn_in_interval', type=int) or display['burn_in_interval'] or 60
-    old_header_logo = (display['header_logo'] or '').strip() if 'header_logo' in display.keys() else ''
-    header_logo = old_header_logo
+    section = request.form.get('settings_section', 'all').strip().lower()
+    if section not in ('all', 'general', 'appearance'):
+        section = 'all'
+    save_general = section in ('all', 'general')
+    save_appearance = section in ('all', 'appearance')
+
+    errors = []
+    updates = {}
+    resolution_changed = False
     pending_logo_bytes = None
     pending_logo_ext = ''
     remove_header_logo = False
+    old_header_logo = (display['header_logo'] or '').strip() if 'header_logo' in display.keys() else ''
+    header_logo = old_header_logo
 
-    header_enabled = 1 if request.form.get('header_enabled') else 0
-    if header_enabled:
-        header_title = request.form.get('header_title', '').strip()[:160]
-        header_show_clock = 1 if request.form.get('header_show_clock') else 0
-        remove_header_logo = bool(request.form.get('remove_header_logo'))
-        logo_upload = request.files.get('header_logo')
-    else:
-        header_title = display['header_title'] or ''
-        header_show_clock = display['header_show_clock']
-        logo_upload = None
-    ticker_enabled = 1 if request.form.get('ticker_enabled') else 0
-    ticker_speed = request.form.get('ticker_speed', type=int) or display['ticker_speed'] or 60
+    name = display['name']
+    width = display['width']
+    height = display['height']
 
-    errors = []
-    if logo_upload and logo_upload.filename:
-        ext = logo_upload.filename.rsplit('.', 1)[-1].lower() if '.' in logo_upload.filename else ''
-        if ext not in LOGO_EXTENSIONS:
-            errors.append('Ungültiges Logo-Format (erlaubt: PNG, SVG, JPG, WebP, GIF)')
+    if save_general:
+        name = request.form.get('name', '').strip()
+        width = request.form.get('width', type=int)
+        height = request.form.get('height', type=int)
+        cycle_interval = request.form.get('cycle_interval', type=int)
+        burn_in_mode = request.form.get('burn_in_mode', 'off').strip()
+        burn_in_interval = request.form.get('burn_in_interval', type=int) or display['burn_in_interval'] or 60
+
+        if not name:
+            errors.append('Name darf nicht leer sein')
+        if not width or width < 1:
+            errors.append('Ungültige Breite')
+        if not height or height < 1:
+            errors.append('Ungültige Höhe')
+        if not cycle_interval or cycle_interval < 1:
+            errors.append('Ungültige Standard-Dauer')
+        if burn_in_mode not in ('off', 'shift', 'standard'):
+            errors.append('Ungültiger Burn-In-Schutz-Modus')
+        if not burn_in_interval or burn_in_interval < 10 or burn_in_interval > 1440:
+            errors.append('Ungültiges Screen-Wash-Intervall (10–1440 Minuten)')
+
+        updates.update(
+            name=name,
+            width=width,
+            height=height,
+            cycle_interval=cycle_interval,
+            burn_in_mode=burn_in_mode,
+            burn_in_interval=burn_in_interval,
+        )
+
+    if save_appearance:
+        background_color = request.form.get('background_color', '').strip()
+        progress_indicator = request.form.get('progress_indicator', '').strip()
+        ambient_bg = 1 if request.form.get('ambient_bg') else 0
+
+        header_enabled = 1 if request.form.get('header_enabled') else 0
+        if header_enabled:
+            header_title = request.form.get('header_title', '').strip()[:160]
+            header_show_clock = 1 if request.form.get('header_show_clock') else 0
+            remove_header_logo = bool(request.form.get('remove_header_logo'))
+            logo_upload = request.files.get('header_logo')
         else:
-            raw = logo_upload.read(MAX_LOGO_SIZE_BYTES + 1)
-            if not raw:
-                errors.append('Logo-Datei ist leer')
-            elif len(raw) > MAX_LOGO_SIZE_BYTES:
-                errors.append('Logo-Datei ist zu groß (maximal 5 MB)')
+            header_title = display['header_title'] or ''
+            header_show_clock = display['header_show_clock']
+            logo_upload = None
+        ticker_enabled = 1 if request.form.get('ticker_enabled') else 0
+        ticker_speed = request.form.get('ticker_speed', type=int) or display['ticker_speed'] or 60
+
+        if logo_upload and logo_upload.filename:
+            ext = logo_upload.filename.rsplit('.', 1)[-1].lower() if '.' in logo_upload.filename else ''
+            if ext not in LOGO_EXTENSIONS:
+                errors.append('Ungültiges Logo-Format (erlaubt: PNG, SVG, JPG, WebP, GIF)')
             else:
-                pending_logo_bytes = raw
-                pending_logo_ext = ext
-                remove_header_logo = False
-    if not name:
-        errors.append('Name darf nicht leer sein')
-    if not width or width < 1:
-        errors.append('Ungültige Breite')
-    if not height or height < 1:
-        errors.append('Ungültige Höhe')
-    if not (background_color and len(background_color) == 7 and background_color.startswith('#')):
-        errors.append('Ungültige Hintergrundfarbe')
-    if progress_indicator not in ('progress', 'subtle', 'countdown', 'none'):
-        errors.append('Ungültige Fortschrittsanzeige')
-    if not cycle_interval or cycle_interval < 1:
-        errors.append('Ungültige Standard-Dauer')
-    if burn_in_mode not in ('off', 'shift', 'standard'):
-        errors.append('Ungültiger Burn-In-Schutz-Modus')
-    if not burn_in_interval or burn_in_interval < 10 or burn_in_interval > 1440:
-        errors.append('Ungültiges Screen-Wash-Intervall (10–1440 Minuten)')
-    if ticker_speed not in (40, 60, 90):
-        errors.append('Ungültige Ticker-Geschwindigkeit')
+                raw = logo_upload.read(MAX_LOGO_SIZE_BYTES + 1)
+                if not raw:
+                    errors.append('Logo-Datei ist leer')
+                elif len(raw) > MAX_LOGO_SIZE_BYTES:
+                    errors.append('Logo-Datei ist zu groß (maximal 5 MB)')
+                else:
+                    pending_logo_bytes = raw
+                    pending_logo_ext = ext
+                    remove_header_logo = False
+
+        if not (background_color and len(background_color) == 7 and background_color.startswith('#')):
+            errors.append('Ungültige Hintergrundfarbe')
+        if progress_indicator not in ('progress', 'subtle', 'countdown', 'none'):
+            errors.append('Ungültige Fortschrittsanzeige')
+        if ticker_speed not in (40, 60, 90):
+            errors.append('Ungültige Ticker-Geschwindigkeit')
+
+        updates.update(
+            background_color=background_color,
+            progress_indicator=progress_indicator,
+            ambient_bg=ambient_bg,
+            header_enabled=header_enabled,
+            header_title=header_title,
+            header_show_clock=header_show_clock,
+            ticker_enabled=ticker_enabled,
+            ticker_speed=ticker_speed,
+        )
 
     if errors:
         for e in errors:
             flash(e, 'error')
         return redirect(url_for('admin'))
 
-    resolution_changed = (width != display['width'] or height != display['height'])
+    if save_general:
+        resolution_changed = (width != display['width'] or height != display['height'])
 
     logo_log_note = ''
-    if pending_logo_bytes is not None:
-        os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-        new_logo_filename = f'logo_{uuid.uuid4()}.{pending_logo_ext}'
-        logo_path = os.path.join(app.config['UPLOAD_FOLDER'], new_logo_filename)
-        with open(logo_path, 'wb') as f:
-            f.write(pending_logo_bytes)
-        if old_header_logo:
+    if save_appearance:
+        if pending_logo_bytes is not None:
+            os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+            new_logo_filename = f'logo_{uuid.uuid4()}.{pending_logo_ext}'
+            logo_path = os.path.join(app.config['UPLOAD_FOLDER'], new_logo_filename)
+            with open(logo_path, 'wb') as f:
+                f.write(pending_logo_bytes)
+            if old_header_logo:
+                _delete_upload_file(old_header_logo)
+            header_logo = new_logo_filename
+            logo_log_note = ', Kopfzeilen-Logo aktualisiert'
+        elif remove_header_logo and old_header_logo:
             _delete_upload_file(old_header_logo)
-        header_logo = new_logo_filename
-        logo_log_note = ', Kopfzeilen-Logo aktualisiert'
-    elif remove_header_logo and old_header_logo:
-        _delete_upload_file(old_header_logo)
-        header_logo = ''
-        logo_log_note = ', Kopfzeilen-Logo entfernt'
+            header_logo = ''
+            logo_log_note = ', Kopfzeilen-Logo entfernt'
+        updates['header_logo'] = header_logo
 
-    update_display(display_id, name=name, width=width, height=height,
-                   background_color=background_color,
-                   progress_indicator=progress_indicator,
-                   ambient_bg=ambient_bg,
-                   cycle_interval=cycle_interval,
-                   burn_in_mode=burn_in_mode,
-                   burn_in_interval=burn_in_interval,
-                   header_enabled=header_enabled,
-                   header_title=header_title,
-                   header_show_clock=header_show_clock,
-                   header_logo=header_logo,
-                   ticker_enabled=ticker_enabled,
-                   ticker_speed=ticker_speed)
+    update_display(display_id, **updates)
 
     if resolution_changed:
         display = get_display(display_id)
@@ -1949,11 +1978,16 @@ def update_display_settings(display_id):
         if render_errors:
             flash('Einstellungen gespeichert. Render-Fehler: ' + '; '.join(render_errors), 'error')
         else:
-            flash(f'Einstellungen gespeichert, PDFs für neue Auflösung neu gerendert', 'success')
+            flash('Einstellungen gespeichert, PDFs für neue Auflösung neu gerendert', 'success')
+    elif section == 'appearance':
+        flash('Darstellung gespeichert', 'success')
     else:
         flash('Einstellungen gespeichert', 'success')
 
-    log_action('display', 'display_settings_update', details=f'Display-Einstellungen gespeichert ({width}×{height} px{logo_log_note})', target=name)
+    if section == 'appearance':
+        log_action('display', 'display_settings_update', details=f'Display-Darstellung gespeichert{logo_log_note}', target=name)
+    else:
+        log_action('display', 'display_settings_update', details=f'Display-Einstellungen gespeichert ({width}×{height} px{logo_log_note})', target=name)
     return redirect(url_for('admin'))
 
 
