@@ -4184,7 +4184,7 @@
 
     <div class="tab-bar">
         <button class="tab-btn active" data-tab="displays" onclick="switchTab('displays', this)">{{ 'Displays' if is_admin else 'Meine Displays' }}</button>
-        <button class="tab-btn" data-tab="content" onclick="switchTab('content', this)">{{ 'Inhalte' if is_admin else 'Meine Inhalte' }}</button>
+        <button class="tab-btn" data-tab="content" onclick="switchTab('content', this)">{{ 'Medienbibliothek' if is_admin else 'Meine Medienbibliothek' }}</button>
         {% if is_admin %}
         <button class="tab-btn" data-tab="users" onclick="switchTab('users', this)">Benutzer</button>
         <button class="tab-btn" data-tab="logs" onclick="switchTab('logs', this)">Logs</button>
@@ -5285,7 +5285,7 @@
     <div id="tab-content" style="display:none">
     <!-- ===== UPLOAD (COMPACT TABBED CARD) ===== -->
     <div class="section" style="margin-bottom: 26px;">
-        <h2 style="margin-bottom: 12px;">Inhalt hinzufügen</h2>
+        <h2 style="margin-bottom: 12px;">Inhalte zur Medienbibliothek von {{ 'Administrator' if is_admin else current_user.display_name }} hinzufügen</h2>
         <div class="upload-card">
             <div class="upload-tab-bar" role="tablist">
                 <button type="button" class="upload-tab-btn active" data-upload-tab="file" onclick="switchUploadTab('file', this)">Datei hochladen</button>
@@ -5371,7 +5371,7 @@
 
     <div class="section content-section-divider">
         <div class="media-header-row">
-            <h2>{{ 'Medienbibliothek' if is_admin else 'Meine Medienbibliothek' }}</h2>
+            <h2>{{ 'Medienbibliothek' if is_admin else ('Medienbibliothek von ' ~ current_user.display_name) }}</h2>
             <span class="media-filter-count">
                 {% if media_filters_active %}
                     {{ total_media }} von {{ total_media_unfiltered }} Einträgen
