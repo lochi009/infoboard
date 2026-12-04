@@ -1368,6 +1368,23 @@
         .zone-panel-empty-bar .zone-panel-empty {
             margin: 0;
         }
+        .zone-empty-inline-link {
+            display: inline;
+            padding: 0;
+            margin-left: 4px;
+            background: none;
+            border: none;
+            color: #4f46e5;
+            font-size: inherit;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .zone-empty-inline-link:hover {
+            text-decoration: underline;
+            background: none;
+            color: #3730a3;
+        }
         .playlist-table {
             width: 100%;
             border-collapse: collapse;
@@ -3436,6 +3453,12 @@
             border-color: #667eea;
             color: #ffffff;
         }
+        html[data-theme="dark"] .zone-empty-inline-link {
+            color: #93a8ff;
+        }
+        html[data-theme="dark"] .zone-empty-inline-link:hover {
+            color: #c7d2fe;
+        }
         html[data-theme="dark"] .pl-thumb,
         html[data-theme="dark"] .picker-item-thumb {
             background: #0f172a;
@@ -4909,7 +4932,13 @@
                         <div class="zone-panel-body">
                             <div class="zone-panel-empty-bar playlist-empty-{{ d.id }}" {% if pl %}style="display:none;"{% endif %}>
                                 <p class="zone-panel-empty">
-                                    {{ 'Ohne eigene Inhalte werden hier automatisch die Standardinhalte des Administrators angezeigt.' if target_user_id > 0 else 'Leer — neuester Inhalt wird automatisch angezeigt.' }}
+                                    {% if target_user_id > 0 %}
+                                    Ohne eigene Inhalte werden hier automatisch die Standardinhalte des Administrators angezeigt.
+                                    <button type="button" class="zone-empty-inline-link"
+                                            onclick="openPlaylistPicker('display', {{ d.id }}, 'Vollbild', {{ d.cycle_interval }})">Jetzt einen Inhalt hinzufügen →</button>
+                                    {% else %}
+                                    Leer — neuester Inhalt wird automatisch angezeigt.
+                                    {% endif %}
                                 </p>
                             </div>
                             <table class="playlist-table" {% if not pl %}style="display:none;"{% endif %}>
@@ -5035,7 +5064,14 @@
                         <div class="zone-panel-body">
                             <div class="zone-panel-empty-bar zone-playlist-empty-{{ zone.id }}" {% if zpl %}style="display:none;"{% endif %}>
                                 <p class="zone-panel-empty">
-                                    {{ 'Ohne eigene Inhalte werden in dieser Spalte automatisch die Standardinhalte des Administrators angezeigt.' if target_user_id > 0 else 'Leer — neuester Inhalt wird automatisch angezeigt.' }}
+                                    {% if target_user_id > 0 %}
+                                    Ohne eigene Inhalte werden in dieser Spalte automatisch die Standardinhalte des Administrators angezeigt.
+                                    <button type="button" class="zone-empty-inline-link"
+                                            data-picker-label="{{ zone_label }}"
+                                            onclick="openPlaylistPicker('zone', {{ zone.id }}, this.dataset.pickerLabel, {{ d.cycle_interval }})">Jetzt einen Inhalt hinzufügen →</button>
+                                    {% else %}
+                                    Leer — neuester Inhalt wird automatisch angezeigt.
+                                    {% endif %}
                                 </p>
                             </div>
                             <table class="playlist-table" {% if not zpl %}style="display:none;"{% endif %}>
