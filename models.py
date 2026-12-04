@@ -484,12 +484,16 @@ _MEDIA_SORT_COLUMNS = {
 }
 
 
-def _build_media_where(user_id=None, search=None, content_type=None, protected=None):
+def _build_media_where(user_id=None, search=None, content_type=None, protected=None, include_shared=False):
     clauses = []
     params = []
     if user_id is not None:
-        clauses.append('m.user_id = ?')
-        params.append(user_id)
+        if include_shared and user_id > 0:
+            clauses.append('m.user_id IN (?, -1)')
+            params.append(user_id)
+        else:
+            clauses.append('m.user_id = ?')
+            params.append(user_id)
     if search:
         clauses.append('LOWER(m.original_name) LIKE ?')
         params.append(f'%{search.lower()}%')
@@ -504,14 +508,20 @@ def _build_media_where(user_id=None, search=None, content_type=None, protected=N
 
 
 def get_all_media(limit=None, offset=0, user_id=None, search=None, content_type=None,
-                  protected=None, sort_by='date', sort_dir='desc'):
+                  protected=None, sort_by='date', sort_dir='desc', include_shared=False):
     where, params = _build_media_where(
-        user_id=user_id, search=search, content_type=content_type, protected=protected
+        user_id=user_id, search=search, content_type=content_type,
+        protected=protected, include_shared=include_shared
     )
     sort_col = _MEDIA_SORT_COLUMNS.get(sort_by, _MEDIA_SORT_COLUMNS['date'])
     direction = 'ASC' if str(sort_dir).lower() == 'asc' else 'DESC'
     with get_db() as conn:
-        sql = f'''SELECT m.*, COALESCE(u.display_name, 'Admin') AS owner_name
+        sql = f'''SELECT m.*,
+                         CASE
+                             WHEN m.user_id = -1 THEN 'Alle'
+                             WHEN m.user_id = 0 THEN 'Admin'
+                             ELSE COALESCE(u.display_name, 'Admin')
+                         END AS owner_name
                   FROM media_items m
                   LEFT JOIN users u ON m.user_id = u.id
                   {where}
@@ -537,9 +547,10 @@ def get_all_pdf_media():
         ).fetchall()
 
 
-def get_media_count(user_id=None, search=None, content_type=None, protected=None):
+def get_media_count(user_id=None, search=None, content_type=None, protected=None, include_shared=False):
     where, params = _build_media_where(
-        user_id=user_id, search=search, content_type=content_type, protected=protected
+        user_id=user_id, search=search, content_type=content_type,
+        protected=protected, include_shared=include_shared
     )
     with get_db() as conn:
         return conn.execute(

@@ -1514,7 +1514,9 @@ def admin():
         target_user_id = view_user_id
 
         media_owner = request.args.get('media_owner', '').strip()
-        if media_owner == '0':
+        if media_owner == '-1':
+            media_filter_user_id = -1
+        elif media_owner == '0':
             media_filter_user_id = 0
         elif media_owner.isdigit() and int(media_owner) in users_by_id:
             media_filter_user_id = int(media_owner)
@@ -1536,7 +1538,7 @@ def admin():
             search=media_q, content_type=media_type or None,
             protected=protected_flag, sort_by=media_sort, sort_dir=media_dir
         )
-        all_media = get_all_media(user_id=target_user_id) if target_user_id > 0 else get_all_media()
+        all_media = get_all_media(user_id=target_user_id, include_shared=True) if target_user_id > 0 else get_all_media()
     else:
         users = []
         users_by_id = {}
@@ -1544,10 +1546,10 @@ def admin():
         target_user_id = current_user.db_id
         media_owner = ''
 
-        total_media_unfiltered = get_media_count(user_id=current_user.db_id)
+        total_media_unfiltered = get_media_count(user_id=current_user.db_id, include_shared=True)
         total_media = get_media_count(
             user_id=current_user.db_id, search=media_q,
-            content_type=media_type or None, protected=protected_flag
+            content_type=media_type or None, protected=protected_flag, include_shared=True
         )
         total_pages = max(1, (total_media + per_page - 1) // per_page) if total_media else 0
         if total_pages and page > total_pages:
@@ -1556,9 +1558,10 @@ def admin():
         media_list = get_all_media(
             limit=per_page, offset=offset, user_id=current_user.db_id,
             search=media_q, content_type=media_type or None,
-            protected=protected_flag, sort_by=media_sort, sort_dir=media_dir
+            protected=protected_flag, sort_by=media_sort, sort_dir=media_dir,
+            include_shared=True
         )
-        all_media = get_all_media(user_id=current_user.db_id)
+        all_media = get_all_media(user_id=current_user.db_id, include_shared=True)
 
     media_filters_active = bool(media_q or media_type or media_owner or media_protected)
 
@@ -1736,6 +1739,7 @@ def admin():
             'name': item['original_name'],
             'content_type': item['content_type'],
             'thumb': media_thumbnails.get(item['id']),
+            'shared': item['user_id'] == -1,
             'page_count': pdf_media_page_counts.get(item['id'], 0) if item['content_type'] == 'pdf' else 0,
             'image_count': gallery_image_counts.get(item['id'], 0) if item['content_type'] == 'gallery' else 0,
         }
@@ -2116,7 +2120,7 @@ def playlist_add(display_id):
     default_dur = disp['cycle_interval'] or 10
     duration = max(1, request.form.get('duration', default_dur, type=int))
     media = get_media(media_id) if media_id else None
-    if not media or (not current_user.is_admin and media['user_id'] != current_user.db_id):
+    if not media or (not current_user.is_admin and media['user_id'] not in (current_user.db_id, -1)):
         if is_ajax:
             return jsonify({'ok': False, 'error': 'Inhalt nicht gefunden'}), 404
         flash('Inhalt nicht gefunden', 'error')
@@ -2483,13 +2487,15 @@ def update_media_owner_route(media_id):
         return redirect(url_for('admin'))
 
     new_user_id = request.form.get('user_id', type=int)
-    if new_user_id is None or new_user_id < 0:
+    if new_user_id is None or new_user_id < -1:
         if is_ajax:
             return jsonify({'ok': False, 'error': 'Ungültiger Benutzer'}), 400
         flash('Ungültiger Benutzer', 'error')
         return redirect(url_for('admin'))
 
-    if new_user_id == 0:
+    if new_user_id == -1:
+        owner_name = 'Alle'
+    elif new_user_id == 0:
         owner_name = 'Administrator'
     else:
         target_user = get_user(new_user_id)
@@ -2596,7 +2602,7 @@ def zone_playlist_add(zone_id):
     default_dur = (disp['cycle_interval'] if disp and disp['cycle_interval'] else 10)
     duration = max(1, request.form.get('duration', default_dur, type=int))
     media = get_media(media_id) if media_id else None
-    if not media or (not current_user.is_admin and media['user_id'] != current_user.db_id):
+    if not media or (not current_user.is_admin and media['user_id'] not in (current_user.db_id, -1)):
         if is_ajax:
             return jsonify({'ok': False, 'error': 'Inhalt nicht gefunden'}), 404
         flash('Inhalt nicht gefunden', 'error')
@@ -3017,7 +3023,7 @@ def toggle_media_protection(media_id):
 @login_required
 def api_media_preview(media_id):
     media = get_media(media_id)
-    if not media or not _can_access_media(media):
+    if not media or (not _can_access_media(media) and media['user_id'] != -1):
         return jsonify({'ok': False, 'error': 'Kein Zugriff auf dieses Medium'}), 403
 
     ct = media['content_type']

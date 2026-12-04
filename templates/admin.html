@@ -5431,8 +5431,9 @@
             </select>
             {% if is_admin %}
             <select name="media_owner" onchange="this.form.submit()">
-                <option value=""  {% if media_owner == '' %}selected{% endif %}>Alle Besitzer</option>
-                <option value="0" {% if media_owner == '0' %}selected{% endif %}>Admin</option>
+                <option value=""   {% if media_owner == '' %}selected{% endif %}>Alle Besitzer</option>
+                <option value="-1" {% if media_owner == '-1' %}selected{% endif %}>Alle (geteilt)</option>
+                <option value="0"  {% if media_owner == '0' %}selected{% endif %}>Admin</option>
                 {% for u in users %}
                 <option value="{{ u.id }}" {% if media_owner == (u.id|string) %}selected{% endif %}>{{ u.display_name }}</option>
                 {% endfor %}
@@ -5468,7 +5469,11 @@
                     <tr data-media-id="{{ item.id }}">
                         <td>
                             <span class="media-name-text">{{ item.original_name }}</span>
+                            {% if is_admin or item.user_id == current_user.db_id %}
                             <button type="button" class="rename-trigger-btn" onclick="toggleRename({{ item.id }})" title="Umbenennen" aria-label="Umbenennen">✎</button>
+                            {% elif item.user_id == -1 %}
+                            <span class="badge" style="background:#0d9488;margin-left:5px;font-size:10px;" title="Vom Administrator für alle Benutzer freigegeben">Alle</span>
+                            {% endif %}
                             {% if item.content_type == 'pdf' %}
                             {% set pc = pdf_media_page_counts.get(item.id, 0) %}
                             {% if pc > 1 %}<span class="media-meta-sub">{{ pc }} Seiten</span>{% endif %}
@@ -5492,12 +5497,11 @@
                         </td>
                         {% if is_admin %}
                         <td style="white-space:nowrap;">
-                            {% if users %}
                             <button type="button"
                                     class="owner-badge-btn"
                                     id="owner-badge-{{ item.id }}"
                                     data-owner-id="{{ item.user_id }}"
-                                    style="background:{{ '#667eea' if item.user_id == 0 else '#6c757d' }};"
+                                    style="background:{{ '#0d9488' if item.user_id == -1 else ('#667eea' if item.user_id == 0 else '#6c757d') }};"
                                     onclick="openMediaOwnerSelect({{ item.id }})"
                                     title="Klicken, um einen anderen Besitzer zuzuweisen">
                                 <span class="owner-badge-label">{{ item.owner_name }}</span>
@@ -5510,14 +5514,12 @@
                                     onchange="saveMediaOwner({{ item.id }}, this)"
                                     onblur="closeMediaOwnerSelect({{ item.id }})"
                                     onkeydown="if (event.key === 'Escape') { this.value = document.getElementById('owner-badge-{{ item.id }}').dataset.ownerId; closeMediaOwnerSelect({{ item.id }}); }">
-                                <option value="0" {% if item.user_id == 0 %}selected{% endif %}>Administrator</option>
+                                <option value="-1" {% if item.user_id == -1 %}selected{% endif %}>Alle</option>
+                                <option value="0"  {% if item.user_id == 0 %}selected{% endif %}>Administrator</option>
                                 {% for u in users %}
                                 <option value="{{ u.id }}" {% if item.user_id == u.id %}selected{% endif %}>{{ u.display_name }}</option>
                                 {% endfor %}
                             </select>
-                            {% else %}
-                            <span class="badge" style="background:{{ '#667eea' if item.user_id == 0 else '#6c757d' }};">{{ item.owner_name }}</span>
-                            {% endif %}
                         </td>
                         {% endif %}
                         <td style="white-space:nowrap;">
@@ -5539,16 +5541,17 @@
                             {% endif %}
                         </td>
                         <td class="col-actions">
+                            {% set can_edit_item = is_admin or (item.user_id == current_user.db_id) %}
                             <div class="media-actions">
-                                {% if item.content_type == 'url' %}
+                                {% if can_edit_item and item.content_type == 'url' %}
                                     <button type="button" class="media-act-btn is-text"
                                             onclick="toggleUrlOpts({{ item.id }})">Optionen</button>
                                 {% endif %}
-                                {% if item.content_type == 'youtube' %}
+                                {% if can_edit_item and item.content_type == 'youtube' %}
                                     <button type="button" class="media-act-btn is-text"
                                             onclick="toggleYtOpts({{ item.id }})">Optionen</button>
                                 {% endif %}
-                                {% if item.content_type == 'gallery' %}
+                                {% if can_edit_item and item.content_type == 'gallery' %}
                                     {% set img_c = gallery_image_counts.get(item.id, 0) %}
                                     <button type="button" class="media-act-btn is-text"
                                             onclick="toggleGalleryEditor({{ item.id }})">Bilder ({{ img_c }})</button>
@@ -5571,6 +5574,7 @@
                                 {% else %}
                                     <span class="media-act-spacer" aria-hidden="true"></span>
                                 {% endif %}
+                                {% if can_edit_item %}
                                 <button type="button"
                                         class="media-act-btn is-protect {{ 'is-protected' if item.protected else '' }}"
                                         data-protect-btn="{{ item.id }}"
@@ -5583,6 +5587,7 @@
                                       onsubmit="return confirmMediaDelete({{ item.id }}, {{ item.original_name | tojson }});">
                                     <button type="submit" class="media-act-btn is-danger">Löschen</button>
                                 </form>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>
@@ -6667,9 +6672,9 @@
                 return;
             }
             badge.dataset.ownerId = String(data.user_id);
-            badge.style.background = data.user_id === 0 ? '#667eea' : '#6c757d';
+            badge.style.background = data.user_id === -1 ? '#0d9488' : (data.user_id === 0 ? '#667eea' : '#6c757d');
             var lbl = badge.querySelector('.owner-badge-label');
-            if (lbl) lbl.textContent = data.owner_name;
+            if (lbl) lbl.textContent = data.owner_name === 'Administrator' ? 'Admin' : data.owner_name;
             closeMediaOwnerSelect(mediaId);
             badge.style.boxShadow = '0 0 0 2px #22c55e';
             setTimeout(function() { badge.style.boxShadow = ''; }, 1000);
@@ -7015,6 +7020,9 @@
             } else if (item.content_type === 'gallery' && item.image_count > 0) {
                 extraInfo = '<span>' + item.image_count + ' Bilder</span>';
             }
+            var sharedTag = item.shared
+                ? '<span class="badge" style="background:#0d9488;font-size:10px;">Alle</span>'
+                : '';
             var inListTag = existing[String(item.id)]
                 ? '<span class="picker-in-list-tag">✓ In dieser Playlist</span>'
                 : '';
@@ -7024,6 +7032,7 @@
                     '<div class="picker-item-name" title="' + escHtml(item.name) + '">' + escHtml(item.name) + '</div>' +
                     '<div class="picker-item-sub">' +
                         '<span class="badge badge-' + item.content_type + '" style="font-size:10px;">' + escHtml(typeLabel) + '</span>' +
+                        sharedTag +
                         extraInfo +
                         inListTag +
                     '</div>' +
