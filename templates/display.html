@@ -365,7 +365,6 @@
             box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
-            width: min(620px, calc(100vw - 24px));
             max-width: calc(100vw - 24px);
             pointer-events: auto;
             user-select: none;
@@ -472,7 +471,6 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            width: 100%;
             max-width: 100%;
             text-align: center;
         }
@@ -1241,6 +1239,40 @@
             var prevBtn       = document.getElementById('preview-prev-btn');
             var nextBtn       = document.getElementById('preview-next-btn');
 
+            function formatDayBannerPlainText(day) {
+                if (!day) return '';
+                var timePart = '';
+                if (day.power_on_time && day.power_off_time) {
+                    timePart = ' · ' + day.power_on_time + '–' + day.power_off_time;
+                } else if (day.power_on_time) {
+                    timePart = ' · ab ' + day.power_on_time;
+                }
+                if (day.is_powered) {
+                    return 'Vorschau: ' + day.name + ', den ' + day.date + ' · ' + day.user_name + timePart;
+                }
+                return 'Vorschau: ' + day.name + ', den ' + day.date + ' · Display ausgeschaltet';
+            }
+
+            function lockBannerWidth() {
+                if (!bannerEl || !bannerTextEl || !Array.isArray(PREVIEW_WEEK)) return;
+                bannerEl.style.width = '';
+                var savedHtml = bannerTextEl.innerHTML;
+                var maxW = 0;
+                PREVIEW_WEEK.forEach(function(day) {
+                    bannerTextEl.textContent = formatDayBannerPlainText(day);
+                    var w = bannerEl.getBoundingClientRect().width;
+                    if (w > maxW) maxW = w;
+                });
+                bannerTextEl.innerHTML = savedHtml;
+                if (maxW > 0) {
+                    var capped = Math.min(Math.ceil(maxW), Math.max(240, window.innerWidth - 24));
+                    bannerEl.style.width = capped + 'px';
+                }
+            }
+
+            // Lock width to the longest weekday label so switching days never resizes the overlay
+            lockBannerWidth();
+
             // Draggable preview banner (mouse & touch via Pointer Events)
             (function initDraggablePreviewBanner() {
                 if (!bannerEl) return;
@@ -1340,6 +1372,7 @@
                 });
 
                 window.addEventListener('resize', function() {
+                    lockBannerWidth();
                     if (!hasCustomPos) return;
                     var rect = bannerEl.getBoundingClientRect();
                     applyPos(rect.left, rect.top);
