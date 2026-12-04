@@ -5961,7 +5961,7 @@
         <div class="picker-modal-footer">
             <button type="button" class="btn-outline" style="height:32px;padding:0 12px;font-size:12px;"
                     onclick="closePlaylistPicker(); switchTab('content', document.querySelector('[data-tab=&quot;content&quot;]'));">
-                + Neuen Inhalt hochladen
+                + Neuen Inhalt in die Inhaltsbibliothek hochladen
             </button>
             <button type="button" class="btn-secondary" style="height:32px;padding:0 14px;font-size:12.5px;" onclick="closePlaylistPicker()">Fertig</button>
         </div>
@@ -6738,7 +6738,7 @@
         var durEl = document.getElementById('picker-duration-input');
         if (!modal) return;
 
-        if (titleEl) titleEl.textContent = 'Inhalt zu „' + _pickerState.label + '“ hinzufügen';
+        if (titleEl) titleEl.textContent = 'Inhalt zur Playlist für ' + _pickerState.label + ' hinzufügen';
         if (searchEl) searchEl.value = '';
         if (durEl) durEl.value = Math.max(1, parseInt(defaultDuration, 10) || 10);
 
@@ -6806,7 +6806,7 @@
                         inListTag +
                     '</div>' +
                 '</div>' +
-                '<button type="button" class="picker-add-btn" onclick="addMediaFromPicker(' + item.id + ', this)">+ Hinzufügen</button>' +
+                '<button type="button" class="picker-add-btn" onclick="addMediaFromPicker(' + item.id + ', this)">+ zur Playlist hinzufügen</button>' +
             '</div>';
         }).join('');
     }
@@ -6834,7 +6834,7 @@
             body: body
         }).then(function(r) { return r.json(); }).then(function(item) {
             if (!item || !item.ok) {
-                if (btn) { btn.disabled = false; btn.textContent = '+ Hinzufügen'; }
+                if (btn) { btn.disabled = false; btn.textContent = '+ zur Playlist hinzufügen'; }
                 return;
             }
             var tbody = _getPickerTargetTbody();
@@ -6857,7 +6857,7 @@
                 }, 550);
             }
         }).catch(function() {
-            if (btn) { btn.disabled = false; btn.textContent = '+ Hinzufügen'; }
+            if (btn) { btn.disabled = false; btn.textContent = '+ zur Playlist hinzufügen'; }
         });
     }
 
