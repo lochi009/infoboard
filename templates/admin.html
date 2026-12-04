@@ -1837,15 +1837,218 @@
             white-space: nowrap;
         }
         .power-pause-box {
-            margin-bottom: 14px;
-            padding: 12px 14px;
-            border-radius: 6px;
+            padding: 14px 16px;
+            border-radius: 8px;
             background: #f8fafc;
             border: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
         }
         .power-pause-box.is-paused {
             background: #fffbeb;
             border-color: #f59e0b;
+        }
+        .power-top-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        @media (max-width: 820px) {
+            .power-top-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .power-config-card {
+            padding: 14px 16px;
+            border-radius: 8px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .power-card-title {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+            margin: 0;
+        }
+        .power-manual-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding-top: 8px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .power-manual-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+        }
+        .power-week-card {
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+        .power-week-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 10px 14px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .power-week-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .power-week-count {
+            font-size: 11.5px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #e0e7ff;
+            color: #3730a3;
+        }
+        .power-week-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .power-quick-btn {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            color: #334155;
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        .power-quick-btn:hover {
+            background: #eef2ff;
+            border-color: #667eea;
+            color: #3730a3;
+        }
+        .power-quick-btn.is-danger:hover {
+            background: #fef2f2;
+            border-color: #ef4444;
+            color: #b91c1c;
+        }
+        .power-week-list {
+            display: flex;
+            flex-direction: column;
+        }
+        .power-day-row {
+            display: grid;
+            grid-template-columns: 160px minmax(0, 1fr) 96px;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 14px;
+            border-bottom: 1px solid #f1f5f9;
+            transition: background 0.15s ease, opacity 0.15s ease;
+        }
+        .power-day-row:last-child {
+            border-bottom: none;
+        }
+        .power-day-row.is-weekend-start {
+            border-top: 2px solid #e2e8f0;
+        }
+        .power-day-row.is-today {
+            background: #f5f7ff;
+        }
+        .power-day-row.is-inactive {
+            background: #fafbfc;
+        }
+        .power-day-row.is-inactive .power-day-inputs {
+            opacity: 0.45;
+        }
+        .power-day-name {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #1e293b;
+            cursor: pointer;
+            margin: 0 !important;
+            user-select: none;
+        }
+        .power-day-name input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            margin: 0;
+            accent-color: #667eea;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .power-day-today-tag {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: #e0e7ff;
+            color: #4338ca;
+        }
+        .power-day-inputs {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .power-day-inputs label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            color: #64748b;
+            margin: 0;
+            font-weight: 500;
+        }
+        .power-day-inputs input[type="time"] {
+            width: 112px;
+            padding: 5px 8px;
+            font-size: 13px;
+            border-radius: 6px;
+        }
+        .power-day-sep {
+            color: #94a3b8;
+            font-weight: 600;
+        }
+        .power-day-duration {
+            text-align: right;
+            font-size: 12px;
+            font-weight: 600;
+            color: #16a34a;
+            white-space: nowrap;
+        }
+        .power-day-row.is-inactive .power-day-duration {
+            color: #94a3b8;
+            font-weight: 500;
+        }
+        @media (max-width: 680px) {
+            .power-day-row {
+                grid-template-columns: 1fr auto;
+                gap: 6px 10px;
+            }
+            .power-day-inputs {
+                grid-column: 1 / -1;
+                padding-left: 24px;
+            }
         }
         .power-pause-row {
             display: flex;
@@ -3089,9 +3292,69 @@
             border-color: #b45309;
             color: #fcd34d;
         }
-        html[data-theme="dark"] .power-pause-box {
+        html[data-theme="dark"] .power-pause-box,
+        html[data-theme="dark"] .power-config-card {
             background: #162032;
             border-color: #334155;
+        }
+        html[data-theme="dark"] .power-card-title,
+        html[data-theme="dark"] .power-manual-label {
+            color: #94a3b8;
+        }
+        html[data-theme="dark"] .power-manual-bar {
+            border-top-color: #2c3b54;
+        }
+        html[data-theme="dark"] .power-week-card {
+            background: #111827;
+            border-color: #2c3b54;
+        }
+        html[data-theme="dark"] .power-week-header {
+            background: #162032;
+            border-bottom-color: #2c3b54;
+        }
+        html[data-theme="dark"] .power-week-count,
+        html[data-theme="dark"] .power-day-today-tag {
+            background: rgba(99, 102, 241, 0.25);
+            color: #c7d2fe;
+        }
+        html[data-theme="dark"] .power-quick-btn {
+            background: #1e293b;
+            border-color: #334155;
+            color: #e2e8f0;
+        }
+        html[data-theme="dark"] .power-quick-btn:hover {
+            background: rgba(99, 102, 241, 0.22);
+            border-color: #818cf8;
+            color: #ffffff;
+        }
+        html[data-theme="dark"] .power-quick-btn.is-danger:hover {
+            background: rgba(239, 68, 68, 0.2);
+            border-color: #f87171;
+            color: #fca5a5;
+        }
+        html[data-theme="dark"] .power-day-row {
+            border-bottom-color: #1e293b;
+        }
+        html[data-theme="dark"] .power-day-row.is-weekend-start {
+            border-top-color: #334155;
+        }
+        html[data-theme="dark"] .power-day-row.is-today {
+            background: rgba(99, 102, 241, 0.10);
+        }
+        html[data-theme="dark"] .power-day-row.is-inactive {
+            background: #0f172a;
+        }
+        html[data-theme="dark"] .power-day-name {
+            color: #f1f5f9;
+        }
+        html[data-theme="dark"] .power-day-inputs label {
+            color: #94a3b8;
+        }
+        html[data-theme="dark"] .power-day-duration {
+            color: #4ade80;
+        }
+        html[data-theme="dark"] .power-day-row.is-inactive .power-day-duration {
+            color: #64748b;
         }
         html[data-theme="dark"] .power-pause-box.is-paused {
             background: #2c1c07;
@@ -3874,97 +4137,143 @@
                     {% endif %}
 
                     <form method="POST" action="{{ url_for('update_display_power_schedule_route', display_id=d.id) }}" id="power-form-{{ d.id }}">
-                        <div class="form-row" style="margin-bottom: 14px; align-items: flex-end;">
-                            <div class="form-group" style="max-width: 480px;">
-                                <label>HDMI-Ausgang (Raspberry Pi CEC)</label>
-                                <select name="cec_device">
-                                    <option value="" {% if not d.cec_device %}selected{% endif %}>Deaktiviert (kein CEC)</option>
-                                    {% for opt in cec_device_options %}
-                                        {% set owner = cec_device_owners.get(opt.device) %}
-                                        {% set used_by_other = owner and owner.id != d.id %}
-                                        {% set probe_info = cec_device_probe.get(opt.device) %}
-                                        <option value="{{ opt.device }}"
-                                                {% if d.cec_device == opt.device %}selected{% endif %}
-                                                {% if used_by_other %}disabled{% endif %}>
-                                            {{ opt.label }}{% if used_by_other %} – bereits zugewiesen an „{{ owner.name }}“{% elif probe_info %} – {{ probe_info.status_text }}{% endif %}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div style="margin-bottom: 2px;">
-                                <button type="button" class="btn-sm btn-secondary" onclick="copyMondayPowerTimes({{ d.id }})">
-                                    Mo auf Di–Fr übernehmen
-                                </button>
-                            </div>
-                        </div>
-
                         {% set pnext_drawer = display_power_next.get(d.id, {}) %}
                         {% set is_power_paused = pnext_drawer.get('paused', False) %}
                         {% set active_pause_iso = pnext_drawer.get('paused_until', '') %}
                         {% set active_pause_fmt = pnext_drawer.get('paused_until_formatted', '') %}
-                        <div class="power-pause-box {{ 'is-paused' if is_power_paused else '' }}">
-                            <label for="power-pause-{{ d.id }}" style="margin-bottom: 6px; font-weight: 600;">
-                                ⏸ Schaltzeiten pausieren bis einschließlich (z. B. Schließzeiten)
-                            </label>
-                            <div class="power-pause-row">
-                                <input type="date"
-                                       id="power-pause-{{ d.id }}"
-                                       name="power_schedule_paused_until"
-                                       value="{{ active_pause_iso }}"
-                                       min="{{ today_iso }}">
-                                <button type="button" class="btn-sm btn-secondary" onclick="clearPowerPause({{ d.id }})">
-                                    ✕ Pause aufheben
-                                </button>
-                            </div>
-                            <div class="power-pause-hint">
-                                {% if is_power_paused %}
-                                    <strong>Aktiv pausiert bis einschließlich {{ active_pause_fmt }}.</strong> Während dieser Zeit werden keine automatischen Ein-/Ausschaltzeiten ausgeführt. Am Folgetag läuft der Zeitplan automatisch weiter.
-                                {% else %}
-                                    Leer lassen für regulären Betrieb. Bei gesetztem Datum werden bis einschließlich diesem Tag keine automatischen Ein-/Ausschaltzeiten ausgeführt.
+
+                        <div class="power-top-grid">
+                            <div class="power-config-card">
+                                <div>
+                                    <div class="power-card-title" style="margin-bottom:8px;">HDMI-Ausgang (Raspberry Pi CEC)</div>
+                                    <select name="cec_device">
+                                        <option value="" {% if not d.cec_device %}selected{% endif %}>Deaktiviert (kein CEC)</option>
+                                        {% for opt in cec_device_options %}
+                                            {% set owner = cec_device_owners.get(opt.device) %}
+                                            {% set used_by_other = owner and owner.id != d.id %}
+                                            {% set probe_info = cec_device_probe.get(opt.device) %}
+                                            <option value="{{ opt.device }}"
+                                                    {% if d.cec_device == opt.device %}selected{% endif %}
+                                                    {% if used_by_other %}disabled{% endif %}>
+                                                {{ opt.label }}{% if used_by_other %} – bereits zugewiesen an „{{ owner.name }}“{% elif probe_info %} – {{ probe_info.status_text }}{% endif %}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                {% if d.cec_device %}
+                                <div class="power-manual-bar">
+                                    <span class="power-manual-label">Manueller Test ({{ d.cec_device }}):</span>
+                                    <button type="submit" form="power-action-on-{{ d.id }}" class="btn-sm btn-info">▶ Einschalten</button>
+                                    <button type="submit" form="power-action-off-{{ d.id }}" class="btn-sm btn-secondary">⏹ Ausschalten</button>
+                                </div>
                                 {% endif %}
                             </div>
-                        </div>
 
-                        <div class="schedule-grid">
-                            {% for wd in range(7) %}
-                            {% set day_power = psched.get(wd, {}) %}
-                            <div class="schedule-day-row {{ 'is-today' if wd == today_weekday else '' }}">
-                                <label style="margin-bottom: 6px; font-weight: 600;">
-                                    {{ weekdays[wd] }}{% if wd == today_weekday %} <span style="color:#667eea;font-size:11px;">(Heute)</span>{% endif %}
-                                </label>
-                                <div class="power-time-fields">
-                                    <label>
-                                        <span>Ein:</span>
-                                        <input type="time" name="power_on_{{ wd }}" value="{{ day_power.power_on_time or '' }}">
+                            <div class="power-pause-box {{ 'is-paused' if is_power_paused else '' }}" id="power-pause-box-{{ d.id }}">
+                                <div>
+                                    <label for="power-pause-{{ d.id }}" class="power-card-title" style="display:block; margin-bottom:8px;">
+                                        ⏸ Ferien- &amp; Schließzeiten-Pause (bis einschl.)
                                     </label>
-                                    <label>
-                                        <span>Aus:</span>
-                                        <input type="time" name="power_off_{{ wd }}" value="{{ day_power.power_off_time or '' }}">
-                                    </label>
+                                    <div class="power-pause-row">
+                                        <input type="date"
+                                               id="power-pause-{{ d.id }}"
+                                               name="power_schedule_paused_until"
+                                               value="{{ active_pause_iso }}"
+                                               min="{{ today_iso }}"
+                                               onchange="updatePowerPauseUI({{ d.id }})"
+                                               oninput="updatePowerPauseUI({{ d.id }})">
+                                        <button type="button"
+                                                id="power-pause-clear-{{ d.id }}"
+                                                class="power-quick-btn is-danger"
+                                                style="{% if not active_pause_iso %}display:none;{% endif %}"
+                                                onclick="clearPowerPause({{ d.id }})">
+                                            ✕ Aufheben
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="power-pause-hint">
+                                    {% if is_power_paused %}
+                                        <strong>Aktiv pausiert bis einschl. {{ active_pause_fmt }}.</strong> Am Folgetag läuft der Plan automatisch weiter.
+                                    {% else %}
+                                        Leer lassen für regulären Betrieb. Bis zum gewählten Datum werden keine Schaltzeiten ausgeführt.
+                                    {% endif %}
                                 </div>
                             </div>
-                            {% endfor %}
                         </div>
 
-                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;">
+                        {% set active_days_ns = namespace(count=0) %}
+                        {% for wd in range(7) %}
+                            {% set dp_cnt = psched.get(wd, {}) %}
+                            {% if dp_cnt.get('power_on_time') or dp_cnt.get('power_off_time') %}
+                                {% set active_days_ns.count = active_days_ns.count + 1 %}
+                            {% endif %}
+                        {% endfor %}
+                        <div class="power-week-card">
+                            <div class="power-week-header">
+                                <div class="power-week-title-wrap">
+                                    <span class="power-card-title">Wochenzeitplan</span>
+                                    <span class="power-week-count" id="power-active-count-{{ d.id }}">{{ active_days_ns.count }} / 7 Tage aktiv</span>
+                                </div>
+                                <div class="power-week-actions">
+                                    <button type="button" class="power-quick-btn" onclick="applyWorkweekPowerPreset({{ d.id }}, '07:00', '18:00')" title="Montag bis Freitag auf 07:00–18:00 setzen">Mo–Fr 07:00–18:00</button>
+                                    <button type="button" class="power-quick-btn" onclick="copyMondayPowerTimes({{ d.id }}, 4)" title="Zeiten von Montag auf Dienstag bis Freitag kopieren">Mo → Di–Fr</button>
+                                    <button type="button" class="power-quick-btn" onclick="copyMondayPowerTimes({{ d.id }}, 6)" title="Zeiten von Montag auf alle Tage kopieren">Mo → Alle</button>
+                                    <button type="button" class="power-quick-btn is-danger" onclick="clearAllPowerTimes({{ d.id }})" title="Alle Schaltzeiten leeren">Alle leeren</button>
+                                </div>
+                            </div>
+                            <div class="power-week-list">
+                                {% for wd in range(7) %}
+                                {% set day_power = psched.get(wd, {}) %}
+                                {% set p_on = day_power.power_on_time or '' %}
+                                {% set p_off = day_power.power_off_time or '' %}
+                                {% set day_active = (p_on != '') or (p_off != '') %}
+                                <div class="power-day-row {{ 'is-today' if wd == today_weekday else '' }} {{ 'is-weekend-start' if wd == 5 else '' }} {{ 'is-inactive' if not day_active else '' }}"
+                                     data-power-day-row="{{ wd }}">
+                                    <label class="power-day-name">
+                                        <input type="checkbox"
+                                               class="power-day-toggle"
+                                               data-wd="{{ wd }}"
+                                               {% if day_active %}checked{% endif %}
+                                               onchange="togglePowerDay({{ d.id }}, {{ wd }}, this.checked)">
+                                        <span>{{ weekdays[wd] }}</span>
+                                        {% if wd == today_weekday %}<span class="power-day-today-tag">Heute</span>{% endif %}
+                                    </label>
+                                    <div class="power-day-inputs">
+                                        <label>
+                                            <span>Ein</span>
+                                            <input type="time" name="power_on_{{ wd }}" value="{{ p_on }}"
+                                                   oninput="onPowerTimeChanged({{ d.id }}, {{ wd }})"
+                                                   onchange="onPowerTimeChanged({{ d.id }}, {{ wd }})">
+                                        </label>
+                                        <span class="power-day-sep">–</span>
+                                        <label>
+                                            <span>Aus</span>
+                                            <input type="time" name="power_off_{{ wd }}" value="{{ p_off }}"
+                                                   oninput="onPowerTimeChanged({{ d.id }}, {{ wd }})"
+                                                   onchange="onPowerTimeChanged({{ d.id }}, {{ wd }})">
+                                        </label>
+                                    </div>
+                                    <span class="power-day-duration" id="power-dur-{{ d.id }}-{{ wd }}">
+                                        {% if not day_active %}Inaktiv{% elif p_on and p_off %}Aktiv{% elif p_on %}Nur Ein{% else %}Nur Aus{% endif %}
+                                    </span>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="settings-subcard-footer" style="margin-top:0; padding-top:10px;">
                             <button type="submit" class="btn-success">CEC-Zeitplan speichern</button>
-                            <small style="color:#888;">Leere Felder = keine Aktion an diesem Tag. Nach einem ungeplanten Neustart wird das Display innerhalb aktiver Zeiten automatisch wieder eingeschaltet und der HDMI-Eingang aktiviert.</small>
+                            <small style="color:#888;">Inaktive Tage führen keine Aktion aus. Nach einem Neustart innerhalb aktiver Zeiten wird das Display automatisch wieder eingeschaltet.</small>
                         </div>
                     </form>
 
                     {% if d.cec_device %}
-                    <hr style="margin:14px 0;border:none;border-top:1px solid #e1e1e1;">
-                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                        <span style="font-size:13px;font-weight:600;color:#444;">Manueller Test ({{ d.cec_device }}):</span>
-                        <form method="POST" action="{{ url_for('trigger_display_power_action_route', display_id=d.id) }}" style="display:inline;">
-                            <input type="hidden" name="action" value="on">
-                            <button type="submit" class="btn-sm btn-info">▶ Jetzt einschalten</button>
-                        </form>
-                        <form method="POST" action="{{ url_for('trigger_display_power_action_route', display_id=d.id) }}" style="display:inline;">
-                            <input type="hidden" name="action" value="off">
-                            <button type="submit" class="btn-sm btn-secondary">⏹ Jetzt ausschalten</button>
-                        </form>
-                    </div>
+                    <form id="power-action-on-{{ d.id }}" method="POST" action="{{ url_for('trigger_display_power_action_route', display_id=d.id) }}" style="display:none;">
+                        <input type="hidden" name="action" value="on">
+                    </form>
+                    <form id="power-action-off-{{ d.id }}" method="POST" action="{{ url_for('trigger_display_power_action_route', display_id=d.id) }}" style="display:none;">
+                        <input type="hidden" name="action" value="off">
+                    </form>
                     {% endif %}
 
                     {% if cec_event %}
@@ -5290,26 +5599,146 @@
             });
     }
 
-    function copyMondayPowerTimes(displayId) {
+    function _formatPowerDuration(onVal, offVal) {
+        if (!onVal && !offVal) return 'Inaktiv';
+        if (onVal && !offVal) return 'Nur Ein';
+        if (!onVal && offVal) return 'Nur Aus';
+        var onParts = onVal.split(':');
+        var offParts = offVal.split(':');
+        if (onParts.length < 2 || offParts.length < 2) return 'Aktiv';
+        var onMin = parseInt(onParts[0], 10) * 60 + parseInt(onParts[1], 10);
+        var offMin = parseInt(offParts[0], 10) * 60 + parseInt(offParts[1], 10);
+        if (isNaN(onMin) || isNaN(offMin)) return 'Aktiv';
+        var diff = offMin - onMin;
+        if (diff <= 0) diff += 24 * 60;
+        var h = Math.floor(diff / 60);
+        var m = diff % 60;
+        return h + 'h ' + (m < 10 ? '0' : '') + m + 'm';
+    }
+
+    function _refreshPowerDayRow(displayId, wd) {
         var form = document.getElementById('power-form-' + displayId);
         if (!form) return;
+        var row = form.querySelector('[data-power-day-row="' + wd + '"]');
+        var onInput = form.querySelector('input[name="power_on_' + wd + '"]');
+        var offInput = form.querySelector('input[name="power_off_' + wd + '"]');
+        var cb = row ? row.querySelector('.power-day-toggle') : null;
+        var durEl = document.getElementById('power-dur-' + displayId + '-' + wd);
+        var onVal = onInput ? onInput.value : '';
+        var offVal = offInput ? offInput.value : '';
+        var active = !!(onVal || offVal);
+        if (cb) cb.checked = active;
+        if (row) row.classList.toggle('is-inactive', !active);
+        if (durEl) durEl.textContent = _formatPowerDuration(onVal, offVal);
+    }
+
+    function _refreshPowerActiveCount(displayId) {
+        var form = document.getElementById('power-form-' + displayId);
+        var badge = document.getElementById('power-active-count-' + displayId);
+        if (!form || !badge) return;
+        var count = 0;
+        for (var wd = 0; wd < 7; wd++) {
+            var onInput = form.querySelector('input[name="power_on_' + wd + '"]');
+            var offInput = form.querySelector('input[name="power_off_' + wd + '"]');
+            if ((onInput && onInput.value) || (offInput && offInput.value)) count++;
+        }
+        badge.textContent = count + ' / 7 Tage aktiv';
+    }
+
+    function onPowerTimeChanged(displayId, wd) {
+        _refreshPowerDayRow(displayId, wd);
+        _refreshPowerActiveCount(displayId);
+    }
+
+    function togglePowerDay(displayId, wd, enabled) {
+        var form = document.getElementById('power-form-' + displayId);
+        if (!form) return;
+        var onInput = form.querySelector('input[name="power_on_' + wd + '"]');
+        var offInput = form.querySelector('input[name="power_off_' + wd + '"]');
+        if (!onInput || !offInput) return;
+        if (!enabled) {
+            if (onInput.value) onInput.dataset.prevVal = onInput.value;
+            if (offInput.value) offInput.dataset.prevVal = offInput.value;
+            onInput.value = '';
+            offInput.value = '';
+        } else {
+            if (!onInput.value && !offInput.value) {
+                onInput.value = onInput.dataset.prevVal || '07:00';
+                offInput.value = offInput.dataset.prevVal || '18:00';
+            }
+        }
+        _refreshPowerDayRow(displayId, wd);
+        _refreshPowerActiveCount(displayId);
+    }
+
+    function copyMondayPowerTimes(displayId, endWd) {
+        var form = document.getElementById('power-form-' + displayId);
+        if (!form) return;
+        var lastWd = (typeof endWd === 'number') ? endWd : 4;
         var monOn = form.querySelector('input[name="power_on_0"]').value;
         var monOff = form.querySelector('input[name="power_off_0"]').value;
-        for (var wd = 1; wd <= 4; wd++) {
+        for (var wd = 1; wd <= lastWd; wd++) {
             var onInput = form.querySelector('input[name="power_on_' + wd + '"]');
             var offInput = form.querySelector('input[name="power_off_' + wd + '"]');
             if (onInput) onInput.value = monOn;
             if (offInput) offInput.value = monOff;
+            _refreshPowerDayRow(displayId, wd);
         }
+        _refreshPowerActiveCount(displayId);
+    }
+
+    function applyWorkweekPowerPreset(displayId, onTime, offTime) {
+        var form = document.getElementById('power-form-' + displayId);
+        if (!form) return;
+        for (var wd = 0; wd <= 4; wd++) {
+            var onInput = form.querySelector('input[name="power_on_' + wd + '"]');
+            var offInput = form.querySelector('input[name="power_off_' + wd + '"]');
+            if (onInput) onInput.value = onTime;
+            if (offInput) offInput.value = offTime;
+            _refreshPowerDayRow(displayId, wd);
+        }
+        _refreshPowerActiveCount(displayId);
+    }
+
+    function clearAllPowerTimes(displayId) {
+        var form = document.getElementById('power-form-' + displayId);
+        if (!form) return;
+        for (var wd = 0; wd < 7; wd++) {
+            var onInput = form.querySelector('input[name="power_on_' + wd + '"]');
+            var offInput = form.querySelector('input[name="power_off_' + wd + '"]');
+            if (onInput) onInput.value = '';
+            if (offInput) offInput.value = '';
+            _refreshPowerDayRow(displayId, wd);
+        }
+        _refreshPowerActiveCount(displayId);
+    }
+
+    function updatePowerPauseUI(displayId) {
+        var input = document.getElementById('power-pause-' + displayId);
+        var clearBtn = document.getElementById('power-pause-clear-' + displayId);
+        var box = document.getElementById('power-pause-box-' + displayId);
+        var hasVal = !!(input && input.value);
+        if (clearBtn) clearBtn.style.display = hasVal ? '' : 'none';
+        if (box) box.classList.toggle('is-paused', hasVal);
     }
 
     function clearPowerPause(displayId) {
         var input = document.getElementById('power-pause-' + displayId);
         if (input) {
             input.value = '';
+            updatePowerPauseUI(displayId);
             input.focus();
         }
     }
+
+    // Initialize live durations for all rendered power schedules
+    document.querySelectorAll('form[id^="power-form-"]').forEach(function(form) {
+        var did = form.id.replace('power-form-', '');
+        for (var wd = 0; wd < 7; wd++) {
+            _refreshPowerDayRow(did, wd);
+        }
+        _refreshPowerActiveCount(did);
+    });
 
     _restoreAccordionDrawers();
 
