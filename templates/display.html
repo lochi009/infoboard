@@ -365,6 +365,7 @@
             box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
+            width: min(620px, calc(100vw - 24px));
             max-width: calc(100vw - 24px);
             pointer-events: auto;
             user-select: none;
@@ -471,7 +472,9 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            max-width: calc(100vw - 64px);
+            width: 100%;
+            max-width: 100%;
+            text-align: center;
         }
         .preview-banner-status-off {
             color: #fca5a5;
