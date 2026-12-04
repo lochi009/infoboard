@@ -858,6 +858,9 @@ def _build_display_preview_slots(
                 zpl = zone_playlists.get(zone_obj['id'], [])
                 if zpl:
                     media = get_media(zpl[0]['media_id'])
+                else:
+                    sid = zone_obj['selected_media_id']
+                    media = get_newest_media(user_id=0) if sid == 0 else get_media(sid)
             elif zi == 0:
                 if display_playlist:
                     media = get_media(display_playlist[0]['media_id'])
