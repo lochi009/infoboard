@@ -220,6 +220,22 @@
         #display-header.visible {
             display: flex;
         }
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: clamp(12px, 1.4vw, 22px);
+            min-width: 0;
+            flex: 1 1 auto;
+        }
+        .header-logo {
+            display: none;
+            max-height: calc(clamp(54px, 7.4vh, 80px) - 16px);
+            max-width: clamp(120px, 18vw, 320px);
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
         .header-title {
             font-size: clamp(18px, 2.3vh, 30px);
             font-weight: 600;
@@ -484,7 +500,10 @@
 
     <div id="display-stage">
         <header id="display-header" aria-label="Kopfzeile">
-            <div class="header-title" id="header-title"></div>
+            <div class="header-brand">
+                <img class="header-logo" id="header-logo" src="" alt="Logo">
+                <div class="header-title" id="header-title"></div>
+            </div>
             <div class="header-clock" id="header-clock">
                 <span class="header-date" id="header-date"></span>
                 <span class="header-time" id="header-time"></span>
@@ -882,7 +901,13 @@
         // --- Display Chrome Controller (Header, Clock & Footer Ticker) ---
         window.__chromeController = (function() {
             var headerEl      = document.getElementById('display-header');
+            var logoEl        = document.getElementById('header-logo');
             var titleEl       = document.getElementById('header-title');
+            if (logoEl) {
+                logoEl.addEventListener('error', function() {
+                    logoEl.style.display = 'none';
+                });
+            }
             var clockWrapEl   = document.getElementById('header-clock');
             var dateEl        = document.getElementById('header-date');
             var timeEl        = document.getElementById('header-time');
@@ -977,17 +1002,28 @@
                 configure: function(data) {
                     applyContrast(data.background_color || '#ffffff');
 
-                    // Header & Clock
+                    // Header, Logo & Clock
                     var headerOn   = !!data.header_enabled;
+                    var logoUrl    = (data.header_logo_url || '').trim();
                     var title      = (data.header_title || '').trim();
                     var showClock  = data.header_show_clock !== false;
-                    // Hide header cleanly if enabled but both title and clock are empty/off
-                    var showHeader = headerOn && (title.length > 0 || showClock);
-                    var headerKey  = (showHeader ? '1' : '0') + '|' + title + '|' + (showClock ? '1' : '0');
+                    // Hide header cleanly if enabled but logo, title, and clock are all empty/off
+                    var showHeader = headerOn && (logoUrl.length > 0 || title.length > 0 || showClock);
+                    var headerKey  = (showHeader ? '1' : '0') + '|' + logoUrl + '|' + title + '|' + (showClock ? '1' : '0');
 
                     if (headerKey !== lastHeaderKey) {
                         lastHeaderKey = headerKey;
+                        if (logoEl) {
+                            if (logoUrl) {
+                                logoEl.src = logoUrl;
+                                logoEl.style.display = 'block';
+                            } else {
+                                logoEl.removeAttribute('src');
+                                logoEl.style.display = 'none';
+                            }
+                        }
                         titleEl.textContent = title;
+                        titleEl.style.display = title ? 'block' : 'none';
                         clockWrapEl.style.display = showClock ? 'flex' : 'none';
                         if (showHeader) {
                             headerEl.classList.add('visible');

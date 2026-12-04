@@ -97,6 +97,7 @@ The `deploy.sh` script automates the entire setup process.
 
 **What the script does:**
 - ✅ Checks Python 3 and pip installation
+- ✅ Checks recommended fonts (offers optional installation), installs Firefox (`firefox` / `firefox-esr`) if missing, and offers to install `v4l-utils` (HDMI-CEC)
 - ✅ Creates virtual environment (optional)
 - ✅ Installs Python dependencies
 - ✅ Creates `uploads/` directory

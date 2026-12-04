@@ -1015,6 +1015,75 @@
             width: auto;
             margin: 0;
         }
+        .header-logo-setting {
+            margin-top: 10px;
+            padding: 10px 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #f8fafc;
+        }
+        .header-logo-setting-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 8px;
+        }
+        .header-logo-preview-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+        .header-logo-thumb {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: repeating-conic-gradient(#e2e8f0 0% 25%, #f8fafc 0% 50%) 50% / 12px 12px;
+            min-height: 40px;
+            max-width: 180px;
+        }
+        .header-logo-thumb img {
+            max-height: 36px;
+            max-width: 160px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            display: block;
+        }
+        .header-logo-remove-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: #b91c1c;
+            cursor: pointer;
+            margin: 0 !important;
+        }
+        .header-logo-remove-label input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+        }
+        .header-logo-file-row {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .header-logo-file-row input[type="file"] {
+            font-size: 12.5px;
+            padding: 4px 0;
+            border: none;
+            background: transparent;
+            height: auto;
+        }
+        .header-logo-hint {
+            font-size: 11.5px;
+            color: #64748b;
+        }
         .ticker-editor-wrap {
             background: #f1f4f9;
             padding: 0 16px 14px;
@@ -2783,6 +2852,23 @@
         html[data-theme="dark"] .chrome-check-label {
             color: #e2e8f0;
         }
+        html[data-theme="dark"] .header-logo-setting {
+            background: #131c2e;
+            border-color: #2c3b54;
+        }
+        html[data-theme="dark"] .header-logo-setting-title {
+            color: #cbd5e1;
+        }
+        html[data-theme="dark"] .header-logo-thumb {
+            border-color: #334155;
+            background: repeating-conic-gradient(#1e293b 0% 25%, #334155 0% 50%) 50% / 12px 12px;
+        }
+        html[data-theme="dark"] .header-logo-remove-label {
+            color: #f87171;
+        }
+        html[data-theme="dark"] .header-logo-hint {
+            color: #94a3b8;
+        }
         html[data-theme="dark"] .ticker-editor-wrap {
             background: #131c2e;
         }
@@ -3541,7 +3627,7 @@
                                 <button type="button" class="res-preset-chip" onclick="applyResolutionPreset({{ d.id }}, 4096, 2160)">4K DCI</button>
                             </span>
                         </div>
-                        <form method="POST" action="{{ url_for('update_display_settings', display_id=d.id) }}">
+                        <form method="POST" action="{{ url_for('update_display_settings', display_id=d.id) }}" enctype="multipart/form-data">
                             <div class="form-row">
                                 <div class="form-group">
                                     <label>Name</label>
@@ -3626,9 +3712,34 @@
                                         </div>
                                         <input type="text" name="header_title" id="header-title-{{ d.id }}"
                                                value="{{ d.header_title or '' }}" maxlength="160"
-                                               placeholder="Optionaler Titel links (leer = linke Seite bleibt leer)"
+                                               placeholder="Optionaler Titel links (leer = kein Titel)"
                                                style="{% if not d.header_enabled %}opacity:0.5;{% endif %}"
                                                {% if not d.header_enabled %}disabled{% endif %}>
+                                        <div class="header-logo-setting" id="header-logo-wrap-{{ d.id }}"
+                                             style="{% if not d.header_enabled %}opacity:0.5;{% endif %}">
+                                            <div class="header-logo-setting-title">Grafisches Logo (erstes Element links in der Kopfzeile)</div>
+                                            {% if d.header_logo %}
+                                            <div class="header-logo-preview-row">
+                                                <div class="header-logo-thumb">
+                                                    <img src="{{ url_for('serve_upload', filename=d.header_logo) }}" alt="Kopfzeilen-Logo">
+                                                </div>
+                                                <label class="header-logo-remove-label">
+                                                    <input type="checkbox" name="remove_header_logo" value="1"
+                                                           id="header-logo-remove-{{ d.id }}"
+                                                           {% if not d.header_enabled %}disabled{% endif %}>
+                                                    Logo entfernen
+                                                </label>
+                                            </div>
+                                            {% endif %}
+                                            <div class="header-logo-file-row">
+                                                <input type="file" name="header_logo" id="header-logo-file-{{ d.id }}"
+                                                       accept=".png,.jpg,.jpeg,.webp,.gif,.svg,image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                                                       {% if not d.header_enabled %}disabled{% endif %}>
+                                                <span class="header-logo-hint">
+                                                    {% if d.header_logo %}Neue Datei wählen, um das aktuelle Logo zu ersetzen · {% endif %}PNG, SVG, JPG, WebP oder GIF (max. 5 MB)
+                                                </span>
+                                            </div>
+                                        </div>
                                     </div>
                                     <div class="form-group">
                                         <div class="chrome-toggle-row">
@@ -5064,12 +5175,18 @@
         var clockWrap = document.getElementById('header-clock-wrap-' + displayId);
         var clockCb   = document.getElementById('header-clock-' + displayId);
         var titleInp  = document.getElementById('header-title-' + displayId);
+        var logoWrap  = document.getElementById('header-logo-wrap-' + displayId);
+        var logoFile  = document.getElementById('header-logo-file-' + displayId);
+        var logoRem   = document.getElementById('header-logo-remove-' + displayId);
         if (clockWrap) clockWrap.style.opacity = enabled ? '1' : '0.5';
         if (clockCb)   clockCb.disabled = !enabled;
         if (titleInp) {
             titleInp.disabled = !enabled;
             titleInp.style.opacity = enabled ? '1' : '0.5';
         }
+        if (logoWrap) logoWrap.style.opacity = enabled ? '1' : '0.5';
+        if (logoFile) logoFile.disabled = !enabled;
+        if (logoRem)  logoRem.disabled  = !enabled;
     }
 
     function toggleTickerFields(displayId, enabled) {

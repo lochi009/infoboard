@@ -387,6 +387,23 @@ ALLOWED_EXTENSIONS = {
     'mp4': 'video', 'webm': 'video', 'mov': 'video',
 }
 
+# Allowed header logo formats and max size (5 MB)
+LOGO_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'}
+MAX_LOGO_SIZE_BYTES = 5 * 1024 * 1024
+
+
+def _delete_upload_file(filename):
+    """Safely remove a file from UPLOAD_FOLDER if it exists."""
+    if not filename:
+        return
+    safe_name = os.path.basename(filename)
+    path = os.path.join(app.config['UPLOAD_FOLDER'], safe_name)
+    if os.path.isfile(path):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
 
 WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
 WEEKDAYS_SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
@@ -1185,10 +1202,12 @@ def _effective_ticker_text(display, override_user_id=None):
 
 def _display_chrome_payload(display, override_user_id=None):
     """Header & footer ticker fields shared by display_api and zone_api."""
+    logo_file = (display['header_logo'] or '').strip() if 'header_logo' in display.keys() else ''
     return {
         'header_enabled': bool(display['header_enabled']),
         'header_title': display['header_title'] or '',
         'header_show_clock': bool(display['header_show_clock']),
+        'header_logo_url': url_for('serve_upload', filename=logo_file) if logo_file else '',
         'ticker_enabled': bool(display['ticker_enabled']),
         'ticker_text': _effective_ticker_text(display, override_user_id=override_user_id),
         'ticker_speed': display['ticker_speed'] or 60,
@@ -1823,17 +1842,40 @@ def update_display_settings(display_id):
     cycle_interval = request.form.get('cycle_interval', type=int)
     burn_in_mode = request.form.get('burn_in_mode', 'off').strip()
     burn_in_interval = request.form.get('burn_in_interval', type=int) or display['burn_in_interval'] or 60
+    old_header_logo = (display['header_logo'] or '').strip() if 'header_logo' in display.keys() else ''
+    header_logo = old_header_logo
+    pending_logo_bytes = None
+    pending_logo_ext = ''
+    remove_header_logo = False
+
     header_enabled = 1 if request.form.get('header_enabled') else 0
     if header_enabled:
         header_title = request.form.get('header_title', '').strip()[:160]
         header_show_clock = 1 if request.form.get('header_show_clock') else 0
+        remove_header_logo = bool(request.form.get('remove_header_logo'))
+        logo_upload = request.files.get('header_logo')
     else:
         header_title = display['header_title'] or ''
         header_show_clock = display['header_show_clock']
+        logo_upload = None
     ticker_enabled = 1 if request.form.get('ticker_enabled') else 0
     ticker_speed = request.form.get('ticker_speed', type=int) or display['ticker_speed'] or 60
 
     errors = []
+    if logo_upload and logo_upload.filename:
+        ext = logo_upload.filename.rsplit('.', 1)[-1].lower() if '.' in logo_upload.filename else ''
+        if ext not in LOGO_EXTENSIONS:
+            errors.append('Ungültiges Logo-Format (erlaubt: PNG, SVG, JPG, WebP, GIF)')
+        else:
+            raw = logo_upload.read(MAX_LOGO_SIZE_BYTES + 1)
+            if not raw:
+                errors.append('Logo-Datei ist leer')
+            elif len(raw) > MAX_LOGO_SIZE_BYTES:
+                errors.append('Logo-Datei ist zu groß (maximal 5 MB)')
+            else:
+                pending_logo_bytes = raw
+                pending_logo_ext = ext
+                remove_header_logo = False
     if not name:
         errors.append('Name darf nicht leer sein')
     if not width or width < 1:
@@ -1860,6 +1902,22 @@ def update_display_settings(display_id):
 
     resolution_changed = (width != display['width'] or height != display['height'])
 
+    logo_log_note = ''
+    if pending_logo_bytes is not None:
+        os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+        new_logo_filename = f'logo_{uuid.uuid4()}.{pending_logo_ext}'
+        logo_path = os.path.join(app.config['UPLOAD_FOLDER'], new_logo_filename)
+        with open(logo_path, 'wb') as f:
+            f.write(pending_logo_bytes)
+        if old_header_logo:
+            _delete_upload_file(old_header_logo)
+        header_logo = new_logo_filename
+        logo_log_note = ', Kopfzeilen-Logo aktualisiert'
+    elif remove_header_logo and old_header_logo:
+        _delete_upload_file(old_header_logo)
+        header_logo = ''
+        logo_log_note = ', Kopfzeilen-Logo entfernt'
+
     update_display(display_id, name=name, width=width, height=height,
                    background_color=background_color,
                    progress_indicator=progress_indicator,
@@ -1870,6 +1928,7 @@ def update_display_settings(display_id):
                    header_enabled=header_enabled,
                    header_title=header_title,
                    header_show_clock=header_show_clock,
+                   header_logo=header_logo,
                    ticker_enabled=ticker_enabled,
                    ticker_speed=ticker_speed)
 
@@ -1890,7 +1949,7 @@ def update_display_settings(display_id):
     else:
         flash('Einstellungen gespeichert', 'success')
 
-    log_action('display', 'display_settings_update', details=f'Display-Einstellungen gespeichert ({display["width"]}×{display["height"]} px)', target=display['name'])
+    log_action('display', 'display_settings_update', details=f'Display-Einstellungen gespeichert ({width}×{height} px{logo_log_note})', target=name)
     return redirect(url_for('admin'))
 
 
@@ -1966,6 +2025,9 @@ def delete_display_route(display_id):
                 os.remove(path)
             except OSError:
                 pass
+
+    if disp and 'header_logo' in disp.keys() and disp['header_logo']:
+        _delete_upload_file(disp['header_logo'])
 
     delete_display(display_id)
     log_action('display', 'display_delete', details='Display gelöscht', target=disp_name, level='warning')

@@ -37,8 +37,16 @@ fi
 echo -e "${GREEN}✓ pip is installed${NC}"
 echo ""
 
-# Check for recommended font packages and HDMI-CEC tools (Debian/Ubuntu)
-echo -e "${YELLOW}[3/10] Checking system packages (fonts & HDMI-CEC)...${NC}"
+# Check for recommended font packages, Firefox, and HDMI-CEC tools (Debian/Ubuntu)
+echo -e "${YELLOW}[3/10] Checking system packages (fonts, Firefox & HDMI-CEC)...${NC}"
+APT_UPDATED=false
+ensure_apt_updated() {
+    if [ "$APT_UPDATED" = false ]; then
+        sudo apt-get update
+        APT_UPDATED=true
+    fi
+}
+
 if command -v dpkg &> /dev/null; then
     FONT_PACKAGES=(ttf-mscorefonts-installer fonts-crosextra-carlito fonts-crosextra-caladea)
     MISSING_FONTS=()
@@ -53,10 +61,67 @@ if command -v dpkg &> /dev/null; then
     else
         echo -e "${YELLOW}Missing font packages: ${MISSING_FONTS[*]}${NC}"
         echo "PDFs with non-embedded Arial/Calibri/Cambria etc. render with a substitute font that can look different from other PDF viewers (see README.md)."
-        echo "Install with: sudo apt install ${MISSING_FONTS[*]}"
+        if command -v apt-get &> /dev/null; then
+            read -p "Install missing font packages now? [Y/n]: " install_fonts
+            install_fonts=${install_fonts:-Y}
+            if [[ $install_fonts =~ ^[Yy]$ ]]; then
+                ensure_apt_updated
+                INSTALLABLE_FONTS=()
+                UNAVAILABLE_FONTS=()
+                for pkg in "${MISSING_FONTS[@]}"; do
+                    if apt-cache show "$pkg" &> /dev/null; then
+                        INSTALLABLE_FONTS+=("$pkg")
+                    else
+                        UNAVAILABLE_FONTS+=("$pkg")
+                    fi
+                done
+                if [ ${#INSTALLABLE_FONTS[@]} -gt 0 ]; then
+                    if sudo apt-get install -y "${INSTALLABLE_FONTS[@]}"; then
+                        echo -e "${GREEN}✓ Installed font packages: ${INSTALLABLE_FONTS[*]}${NC}"
+                    else
+                        echo -e "${YELLOW}Warning: Some font packages could not be installed. Continuing deployment...${NC}"
+                    fi
+                fi
+                if [ ${#UNAVAILABLE_FONTS[@]} -gt 0 ]; then
+                    echo -e "${YELLOW}Note: Not found in current apt repositories: ${UNAVAILABLE_FONTS[*]}${NC}"
+                    echo "For ttf-mscorefonts-installer on Debian/Raspberry Pi OS, ensure the 'contrib' component is enabled in /etc/apt/sources.list."
+                fi
+            else
+                echo -e "${YELLOW}Skipping font packages (install later with: sudo apt install ${MISSING_FONTS[*]})${NC}"
+            fi
+        else
+            echo "Install with: sudo apt install ${MISSING_FONTS[*]}"
+        fi
     fi
 else
     echo -e "${YELLOW}Skipping font check (not a Debian/Ubuntu system — dpkg not found)${NC}"
+fi
+
+# Check if Firefox is installed (firefox or firefox-esr) and install if missing
+FIREFOX_BIN=""
+for candidate in /usr/bin/firefox /usr/bin/firefox-esr "$(command -v firefox 2>/dev/null || true)" "$(command -v firefox-esr 2>/dev/null || true)"; do
+    if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+        FIREFOX_BIN="$candidate"
+        break
+    fi
+done
+
+if [ -n "$FIREFOX_BIN" ]; then
+    echo -e "${GREEN}✓ Firefox is installed ($FIREFOX_BIN)${NC}"
+else
+    echo -e "${YELLOW}Firefox is not installed. Installing Firefox...${NC}"
+    if command -v apt-get &> /dev/null; then
+        ensure_apt_updated
+        if apt-cache show firefox &> /dev/null && sudo apt-get install -y firefox; then
+            echo -e "${GREEN}✓ Firefox installed${NC}"
+        elif apt-cache show firefox-esr &> /dev/null && sudo apt-get install -y firefox-esr; then
+            echo -e "${GREEN}✓ Firefox ESR installed${NC}"
+        else
+            echo -e "${RED}Warning: Could not install Firefox automatically. Please install Firefox manually.${NC}"
+        fi
+    else
+        echo -e "${YELLOW}Skipping automatic Firefox installation (apt-get not found). Please install Firefox using your distribution's package manager.${NC}"
+    fi
 fi
 
 if command -v cec-ctl &> /dev/null; then
@@ -68,7 +133,8 @@ else
         read -p "Install v4l-utils now? [Y/n]: " install_cec
         install_cec=${install_cec:-Y}
         if [[ $install_cec =~ ^[Yy]$ ]]; then
-            sudo apt-get update && sudo apt-get install -y v4l-utils
+            ensure_apt_updated
+            sudo apt-get install -y v4l-utils
             echo -e "${GREEN}✓ v4l-utils installed${NC}"
         else
             echo -e "${YELLOW}Skipping v4l-utils (install later with: sudo apt install v4l-utils)${NC}"
