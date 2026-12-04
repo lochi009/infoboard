@@ -51,7 +51,7 @@ Self-hosted digital signage that runs in any modern browser. No dedicated player
 ### Automated Installation (Recommended)
 
 ```bash
-git clone https://github.com/patrickfiedler/infoboard.git
+git clone https://github.com/lochi009/infoboard.git
 cd infoboard
 ./deploy.sh
 ```
@@ -62,7 +62,7 @@ The deployment script will guide you through setup interactively.
 
 1. **Clone and install dependencies**
    ```bash
-   git clone https://github.com/patrickfiedler/infoboard.git
+   git clone https://github.com/lochi009/infoboard.git
    cd infoboard
    pip install -r requirements.txt
    ```
