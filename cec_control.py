@@ -107,19 +107,40 @@ def parse_pause_date(value):
         return None
 
 
-def is_power_schedule_paused(paused_until, now=None):
-    """Return True if the power schedule is currently paused (inclusive of paused_until date)."""
-    pause_date = parse_pause_date(paused_until)
-    if pause_date is None:
+def is_date_in_pause(check_date, paused_until, paused_from=None):
+    """Return True if check_date falls within the inclusive pause window [paused_from, paused_until].
+    If paused_from is empty, any date <= paused_until is considered paused."""
+    until_date = parse_pause_date(paused_until)
+    if until_date is None:
         return False
+    from_date = parse_pause_date(paused_from)
+    if from_date is not None:
+        if from_date > until_date:
+            return False
+        return from_date <= check_date <= until_date
+    return check_date <= until_date
+
+
+def is_power_schedule_paused(paused_until, now=None, paused_from=None):
+    """Return True if the power schedule is currently paused (inclusive of pause range)."""
     today_date = (now or datetime.now()).date()
-    return today_date <= pause_date
+    return is_date_in_pause(today_date, paused_until, paused_from=paused_from)
 
 
 def format_pause_date_de(paused_until):
     """Format a 'YYYY-MM-DD' pause date as 'DD.MM.YYYY', or return '' if empty/invalid."""
     pause_date = parse_pause_date(paused_until)
     return pause_date.strftime('%d.%m.%Y') if pause_date else ''
+
+
+def _get_display_paused_from(display):
+    """Extract power_schedule_paused_from from a display Row or dict."""
+    if display is None:
+        return ''
+    try:
+        return (display['power_schedule_paused_from'] or '').strip()
+    except (KeyError, IndexError, TypeError):
+        return ''
 
 
 def _get_display_paused_until(display):
@@ -149,17 +170,20 @@ def should_be_powered_on(now_hhmm, power_on_time, power_off_time):
     return False
 
 
-def get_next_power_times(power_schedule, now=None, paused_until=None):
+def get_next_power_times(power_schedule, now=None, paused_until=None, paused_from=None):
     """Calculate the next upcoming power-on and power-off events in chronological order.
 
-    If `paused_until` is set to today or a future date, scheduled events on or before
-    that date are skipped and the next events are calculated starting the following day.
+    Skips any dates falling inside the inclusive pause window [paused_from, paused_until]
+    (or <= paused_until when paused_from is empty).
 
     Returns {
         'next_on': str|None,
         'next_off': str|None,
         'events': [{'action': 'on'|'off', 'prefix': str, 'formatted': str}, ...],
         'paused': bool,
+        'pause_scheduled': bool,
+        'paused_from': str,
+        'paused_from_formatted': str,
         'paused_until': str,
         'paused_until_formatted': str,
     }
@@ -168,33 +192,43 @@ def get_next_power_times(power_schedule, now=None, paused_until=None):
     now_hhmm = now.strftime('%H:%M')
     today_date = now.date()
 
-    pause_date = parse_pause_date(paused_until)
-    is_paused = pause_date is not None and today_date <= pause_date
-    search_start = (pause_date + timedelta(days=1)) if is_paused else today_date
-    search_days = 7 if is_paused else 8
+    from_date = parse_pause_date(paused_from)
+    until_date = parse_pause_date(paused_until)
+    has_valid_pause = (
+        until_date is not None
+        and today_date <= until_date
+        and (from_date is None or from_date <= until_date)
+    )
+    is_paused = has_valid_pause and (from_date is None or from_date <= today_date)
+    is_pause_scheduled = has_valid_pause and (from_date is not None and today_date < from_date)
 
     def _find_next(field):
-        for offset in range(search_days):
-            target_date = search_start + timedelta(days=offset)
+        target_date = (until_date + timedelta(days=1)) if is_paused else today_date
+        checked_non_paused = 0
+        while checked_non_paused < 8:
+            if has_valid_pause and is_date_in_pause(target_date, until_date.strftime('%Y-%m-%d'),
+                                                    from_date.strftime('%Y-%m-%d') if from_date else None):
+                target_date = until_date + timedelta(days=1)
+                continue
+            checked_non_paused += 1
             wd = target_date.weekday()
             day_cfg = power_schedule.get(wd) or {}
             t = day_cfg.get(field)
-            if not t:
-                continue
-            days_from_today = (target_date - today_date).days
-            if days_from_today == 0 and t <= now_hhmm:
-                continue
-            weekday_name = _WEEKDAYS_FULL[wd]
-            date_str = target_date.strftime('%d.%m.%Y')
-            if days_from_today == 0:
-                formatted = f'Heute, {weekday_name}, {date_str}, {t} Uhr'
-            elif days_from_today == 1:
-                formatted = f'Morgen, {weekday_name}, {date_str}, {t} Uhr'
-            else:
-                formatted = f'{weekday_name}, {date_str}, {t} Uhr'
-            hour, minute = map(int, t.split(':'))
-            sort_dt = datetime(target_date.year, target_date.month, target_date.day, hour, minute)
-            return sort_dt, formatted
+            if t:
+                days_from_today = (target_date - today_date).days
+                if not (days_from_today == 0 and t <= now_hhmm):
+                    weekday_name = _WEEKDAYS_FULL[wd]
+                    date_str = target_date.strftime('%d.%m.%Y')
+                    if days_from_today == 0:
+                        formatted = f'Heute, {weekday_name}, {date_str}, {t} Uhr'
+                    elif days_from_today == 1:
+                        formatted = f'Morgen, {weekday_name}, {date_str}, {t} Uhr'
+                    else:
+                        formatted = f'{weekday_name}, {date_str}, {t} Uhr'
+                    hour, minute = map(int, t.split(':'))
+                    sort_dt = datetime(target_date.year, target_date.month, target_date.day, hour, minute)
+                    return sort_dt, formatted
+            target_date += timedelta(days=1)
         return None, None
 
     on_dt, next_on = _find_next('power_on_time')
@@ -220,8 +254,11 @@ def get_next_power_times(power_schedule, now=None, paused_until=None):
         'next_off': next_off,
         'events': [item[2] for item in candidates],
         'paused': is_paused,
-        'paused_until': pause_date.strftime('%Y-%m-%d') if is_paused else '',
-        'paused_until_formatted': pause_date.strftime('%d.%m.%Y') if is_paused else '',
+        'pause_scheduled': is_pause_scheduled,
+        'paused_from': from_date.strftime('%Y-%m-%d') if (has_valid_pause and from_date) else '',
+        'paused_from_formatted': from_date.strftime('%d.%m.%Y') if (has_valid_pause and from_date) else '',
+        'paused_until': until_date.strftime('%Y-%m-%d') if has_valid_pause else '',
+        'paused_until_formatted': until_date.strftime('%d.%m.%Y') if has_valid_pause else '',
     }
 
 
@@ -529,8 +566,9 @@ class CecPowerScheduler:
             device = (display['cec_device'] or '').strip()
             if not device:
                 continue
+            paused_from = _get_display_paused_from(display)
             paused_until = _get_display_paused_until(display)
-            if is_power_schedule_paused(paused_until, now=now):
+            if is_power_schedule_paused(paused_until, now=now, paused_from=paused_from):
                 print(
                     f'[CEC] Zeitplan für "{display["name"]}" pausiert bis einschließlich '
                     f'{format_pause_date_de(paused_until)} – Neustart-Wiederherstellung übersprungen'
@@ -569,8 +607,9 @@ class CecPowerScheduler:
             device = (display['cec_device'] or '').strip()
             if not device:
                 continue
+            paused_from = _get_display_paused_from(display)
             paused_until = _get_display_paused_until(display)
-            if is_power_schedule_paused(paused_until, now=now):
+            if is_power_schedule_paused(paused_until, now=now, paused_from=paused_from):
                 continue
             schedule = self._get_schedule(display['id'])
             day_cfg = schedule.get(weekday, {})

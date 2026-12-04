@@ -63,9 +63,14 @@ def init_db():
         except Exception:
             pass  # Column already exists
 
-        # Migrate: add power_schedule_paused_until column if upgrading from older schema
+        # Migrate: add power_schedule_paused_from/until columns if upgrading from older schema
         try:
             conn.execute("ALTER TABLE displays ADD COLUMN power_schedule_paused_until TEXT NOT NULL DEFAULT ''")
+        except Exception:
+            pass  # Column already exists
+
+        try:
+            conn.execute("ALTER TABLE displays ADD COLUMN power_schedule_paused_from TEXT NOT NULL DEFAULT ''")
         except Exception:
             pass  # Column already exists
 
@@ -416,7 +421,7 @@ def create_display(name, slug, width, height):
 def update_display(display_id, **kwargs):
     allowed = {'name', 'width', 'height', 'selected_media_id',
                'cycle_interval', 'background_color', 'progress_indicator', 'video_fit', 'ambient_bg',
-               'layout_preset', 'cec_device', 'power_schedule_paused_until',
+               'layout_preset', 'cec_device', 'power_schedule_paused_from', 'power_schedule_paused_until',
                'burn_in_mode', 'burn_in_interval',
                'header_enabled', 'header_title', 'header_show_clock', 'header_logo',
                'ticker_enabled', 'ticker_speed'}

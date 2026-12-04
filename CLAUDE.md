@@ -59,7 +59,7 @@ python3 app.py  # Reinitializes database via models.init_db()
 
 - **`app.py`**: Main Flask application, routes, background PDF rendering, website proxy, authentication, and API endpoints.
 - **`models.py`**: SQLite database schema initialization (`init_db`) and CRUD operations with `get_db()` context manager.
-- **`migrate.py` & `migrations/`**: Numbered migration scripts (`0001_...` through `0013_header_logo.py`) applied during updates via `./update.sh`.
+- **`migrate.py` & `migrations/`**: Numbered migration scripts (`0001_...` through `0014_power_schedule_pause_from.py`) applied during updates via `./update.sh`.
 - **`cec_control.py`**: HDMI-CEC display power control (`cec-ctl` from `v4l-utils`) and background scheduler with startup recovery and holiday/closure pause (`power_schedule_paused_until`).
 - **`config.py`**: Loads configuration from `config.json`.
 - **`templates/admin.html`**: Role-aware management UI (displays, playlists, media library, user & schedule management).
@@ -109,7 +109,7 @@ python3 app.py  # Reinitializes database via models.init_db()
 
 ### Database Schema (`models.py`)
 
-- `displays`: `id`, `name`, `slug`, `width`, `height`, `selected_media_id`, `cycle_interval`, `background_color`, `progress_indicator`, `video_fit`, `ambient_bg`, `layout_preset`, `cec_device`, `power_schedule_paused_until`, `burn_in_mode`, `burn_in_interval`, `header_enabled`, `header_title`, `header_show_clock`, `header_logo`, `ticker_enabled`, `ticker_speed`
+- `displays`: `id`, `name`, `slug`, `width`, `height`, `selected_media_id`, `cycle_interval`, `background_color`, `progress_indicator`, `video_fit`, `ambient_bg`, `layout_preset`, `cec_device`, `power_schedule_paused_from`, `power_schedule_paused_until`, `burn_in_mode`, `burn_in_interval`, `header_enabled`, `header_title`, `header_show_clock`, `header_logo`, `ticker_enabled`, `ticker_speed`
 - `display_tickers`: `display_id`, `user_id` (`0` = Admin), `text`, `updated_at`
 - `zones`: `id`, `display_id`, `zone_index`, `selected_media_id`, `cycle_interval`
 - `media_items`: `id`, `content_type`, `filename`, `original_name`, `url`, `upload_date`, `file_size`, `scale_to_fit`, `user_id` (`0` = Admin), `protected` (`0`/`1`)

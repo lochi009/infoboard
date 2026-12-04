@@ -2053,8 +2053,23 @@
         .power-pause-row {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             flex-wrap: wrap;
+        }
+        .power-pause-field {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: #64748b;
+            margin: 0 !important;
+        }
+        .power-pause-field input[type="date"] {
+            width: 142px;
+            padding: 5px 8px;
+            font-size: 13px;
+            border-radius: 6px;
         }
         .power-pause-row input[type="date"] {
             width: auto;
@@ -3347,7 +3362,8 @@
         html[data-theme="dark"] .power-day-name {
             color: #f1f5f9;
         }
-        html[data-theme="dark"] .power-day-inputs label {
+        html[data-theme="dark"] .power-day-inputs label,
+        html[data-theme="dark"] .power-pause-field {
             color: #94a3b8;
         }
         html[data-theme="dark"] .power-day-duration {
@@ -3766,7 +3782,9 @@
                             {% if d.cec_device %}
                             <div class="display-power-sched-line" data-power-events>
                                 {% if pnext.get('paused') %}
-                                    <span class="power-pause-badge">⏸ Pausiert bis einschl. {{ pnext.get('paused_until_formatted') }}</span>
+                                    <span class="power-pause-badge">⏸ Pausiert{% if pnext.get('paused_from_formatted') %}: {{ pnext.get('paused_from_formatted') }} – {{ pnext.get('paused_until_formatted') }}{% else %} bis einschl. {{ pnext.get('paused_until_formatted') }}{% endif %}</span>
+                                {% elif pnext.get('pause_scheduled') %}
+                                    <span class="power-pause-badge">⏸ Pause geplant: {{ pnext.get('paused_from_formatted') }} – {{ pnext.get('paused_until_formatted') }}</span>
                                 {% endif %}
                                 {% if pevents %}
                                     {% for ev in pevents %}
@@ -4139,8 +4157,12 @@
                     <form method="POST" action="{{ url_for('update_display_power_schedule_route', display_id=d.id) }}" id="power-form-{{ d.id }}">
                         {% set pnext_drawer = display_power_next.get(d.id, {}) %}
                         {% set is_power_paused = pnext_drawer.get('paused', False) %}
+                        {% set is_pause_scheduled = pnext_drawer.get('pause_scheduled', False) %}
+                        {% set active_pause_from_iso = pnext_drawer.get('paused_from', '') %}
+                        {% set active_pause_from_fmt = pnext_drawer.get('paused_from_formatted', '') %}
                         {% set active_pause_iso = pnext_drawer.get('paused_until', '') %}
                         {% set active_pause_fmt = pnext_drawer.get('paused_until_formatted', '') %}
+                        {% set has_any_pause = is_power_paused or is_pause_scheduled %}
 
                         <div class="power-top-grid">
                             <div class="power-config-card">
@@ -4169,23 +4191,37 @@
                                 {% endif %}
                             </div>
 
-                            <div class="power-pause-box {{ 'is-paused' if is_power_paused else '' }}" id="power-pause-box-{{ d.id }}">
+                            <div class="power-pause-box {{ 'is-paused' if has_any_pause else '' }}" id="power-pause-box-{{ d.id }}">
                                 <div>
-                                    <label for="power-pause-{{ d.id }}" class="power-card-title" style="display:block; margin-bottom:8px;">
-                                        ⏸ Ferien- &amp; Schließzeiten-Pause (bis einschl.)
-                                    </label>
+                                    <div class="power-card-title" style="margin-bottom:8px;">
+                                        ⏸ Ferien- &amp; Schließzeiten-Pause (einschl.)
+                                    </div>
                                     <div class="power-pause-row">
-                                        <input type="date"
-                                               id="power-pause-{{ d.id }}"
-                                               name="power_schedule_paused_until"
-                                               value="{{ active_pause_iso }}"
-                                               min="{{ today_iso }}"
-                                               onchange="updatePowerPauseUI({{ d.id }})"
-                                               oninput="updatePowerPauseUI({{ d.id }})">
+                                        <label class="power-pause-field" for="power-pause-from-{{ d.id }}">
+                                            <span>Von</span>
+                                            <input type="date"
+                                                   id="power-pause-from-{{ d.id }}"
+                                                   name="power_schedule_paused_from"
+                                                   value="{{ active_pause_from_iso }}"
+                                                   data-today="{{ today_iso }}"
+                                                   onchange="updatePowerPauseUI({{ d.id }})"
+                                                   oninput="updatePowerPauseUI({{ d.id }})">
+                                        </label>
+                                        <span class="power-day-sep">–</span>
+                                        <label class="power-pause-field" for="power-pause-{{ d.id }}">
+                                            <span>Bis</span>
+                                            <input type="date"
+                                                   id="power-pause-{{ d.id }}"
+                                                   name="power_schedule_paused_until"
+                                                   value="{{ active_pause_iso }}"
+                                                   min="{{ active_pause_from_iso or today_iso }}"
+                                                   onchange="updatePowerPauseUI({{ d.id }})"
+                                                   oninput="updatePowerPauseUI({{ d.id }})">
+                                        </label>
                                         <button type="button"
                                                 id="power-pause-clear-{{ d.id }}"
                                                 class="power-quick-btn is-danger"
-                                                style="{% if not active_pause_iso %}display:none;{% endif %}"
+                                                style="{% if not (active_pause_from_iso or active_pause_iso) %}display:none;{% endif %}"
                                                 onclick="clearPowerPause({{ d.id }})">
                                             ✕ Aufheben
                                         </button>
@@ -4193,9 +4229,11 @@
                                 </div>
                                 <div class="power-pause-hint">
                                     {% if is_power_paused %}
-                                        <strong>Aktiv pausiert bis einschl. {{ active_pause_fmt }}.</strong> Am Folgetag läuft der Plan automatisch weiter.
+                                        <strong>Aktiv pausiert{% if active_pause_from_fmt %}: {{ active_pause_from_fmt }} – {{ active_pause_fmt }}{% else %} bis einschl. {{ active_pause_fmt }}{% endif %}.</strong> Am Folgetag läuft der Plan automatisch weiter.
+                                    {% elif is_pause_scheduled %}
+                                        <strong>Pause geplant: {{ active_pause_from_fmt }} – {{ active_pause_fmt }}.</strong> Während dieses Zeitraums werden keine Schaltzeiten ausgeführt.
                                     {% else %}
-                                        Leer lassen für regulären Betrieb. Bis zum gewählten Datum werden keine Schaltzeiten ausgeführt.
+                                        Leer lassen für regulären Betrieb. Im gewählten Zeitraum (beide Tage inkl.) werden keine Schaltzeiten ausgeführt.
                                     {% endif %}
                                 </div>
                             </div>
@@ -5714,21 +5752,32 @@
     }
 
     function updatePowerPauseUI(displayId) {
-        var input = document.getElementById('power-pause-' + displayId);
+        var fromInput = document.getElementById('power-pause-from-' + displayId);
+        var untilInput = document.getElementById('power-pause-' + displayId);
         var clearBtn = document.getElementById('power-pause-clear-' + displayId);
         var box = document.getElementById('power-pause-box-' + displayId);
-        var hasVal = !!(input && input.value);
+        var fromVal = fromInput ? fromInput.value : '';
+        var untilVal = untilInput ? untilInput.value : '';
+        var todayIso = (fromInput && fromInput.dataset.today) ? fromInput.dataset.today : '';
+        if (untilInput) {
+            untilInput.min = fromVal || todayIso;
+            if (fromVal && untilVal && untilVal < fromVal) {
+                untilInput.value = fromVal;
+                untilVal = fromVal;
+            }
+        }
+        var hasVal = !!(fromVal || untilVal);
         if (clearBtn) clearBtn.style.display = hasVal ? '' : 'none';
         if (box) box.classList.toggle('is-paused', hasVal);
     }
 
     function clearPowerPause(displayId) {
-        var input = document.getElementById('power-pause-' + displayId);
-        if (input) {
-            input.value = '';
-            updatePowerPauseUI(displayId);
-            input.focus();
-        }
+        var fromInput = document.getElementById('power-pause-from-' + displayId);
+        var untilInput = document.getElementById('power-pause-' + displayId);
+        if (fromInput) fromInput.value = '';
+        if (untilInput) untilInput.value = '';
+        updatePowerPauseUI(displayId);
+        if (fromInput) fromInput.focus();
     }
 
     // Initialize live durations for all rendered power schedules
@@ -6467,7 +6516,12 @@
             if (eventsEl) {
                 var htmlParts = [];
                 if (info.paused && info.paused_until_formatted) {
-                    htmlParts.push('<span class="power-pause-badge">⏸ Pausiert bis einschl. ' + escHtml(info.paused_until_formatted) + '</span>');
+                    var pauseText = info.paused_from_formatted
+                        ? '⏸ Pausiert: ' + escHtml(info.paused_from_formatted) + ' – ' + escHtml(info.paused_until_formatted)
+                        : '⏸ Pausiert bis einschl. ' + escHtml(info.paused_until_formatted);
+                    htmlParts.push('<span class="power-pause-badge">' + pauseText + '</span>');
+                } else if (info.pause_scheduled && info.paused_from_formatted && info.paused_until_formatted) {
+                    htmlParts.push('<span class="power-pause-badge">⏸ Pause geplant: ' + escHtml(info.paused_from_formatted) + ' – ' + escHtml(info.paused_until_formatted) + '</span>');
                 }
                 var events = info.events || [];
                 if (events.length > 0) {

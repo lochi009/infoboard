@@ -1577,6 +1577,7 @@ def admin():
         d['id']: get_next_power_times(
             display_power_schedules[d['id']],
             paused_until=d['power_schedule_paused_until'],
+            paused_from=d['power_schedule_paused_from'] if 'power_schedule_paused_from' in d.keys() else '',
         )
         for d in displays
     }
@@ -2737,7 +2738,12 @@ def update_display_power_schedule_route(display_id):
 
     parsed_days = {}
     try:
+        paused_from = normalize_date_str(request.form.get('power_schedule_paused_from', ''))
         paused_until = normalize_date_str(request.form.get('power_schedule_paused_until', ''))
+        if paused_from and not paused_until:
+            raise ValueError('Bitte für die Pause auch ein Enddatum („Bis“) angeben.')
+        if paused_from and paused_until and paused_from > paused_until:
+            raise ValueError('Das Startdatum („Von“) der Pause darf nicht nach dem Enddatum („Bis“) liegen.')
         for wd in range(7):
             on_val = normalize_time_str(request.form.get(f'power_on_{wd}', ''))
             off_val = normalize_time_str(request.form.get(f'power_off_{wd}', ''))
@@ -2750,6 +2756,7 @@ def update_display_power_schedule_route(display_id):
         update_display(
             display_id,
             cec_device=cec_device,
+            power_schedule_paused_from=paused_from,
             power_schedule_paused_until=paused_until,
         )
     except sqlite3.IntegrityError:
@@ -2765,11 +2772,21 @@ def update_display_power_schedule_route(display_id):
         set_display_power_schedule(display_id, wd, on_val, off_val)
 
     cec_scheduler.refresh_power_status(display_id, cec_device)
-    if is_power_schedule_paused(paused_until):
-        log_action('cec', 'power_schedule_update', details=f'CEC-Schaltzeiten gespeichert (pausiert bis einschl. {format_pause_date_de(paused_until)})', target=display['name'])
+    if is_power_schedule_paused(paused_until, paused_from=paused_from):
+        range_label = (
+            f'{format_pause_date_de(paused_from)} – {format_pause_date_de(paused_until)}'
+            if paused_from else f'bis einschl. {format_pause_date_de(paused_until)}'
+        )
+        log_action('cec', 'power_schedule_update', details=f'CEC-Schaltzeiten gespeichert (pausiert: {range_label})', target=display['name'])
         flash(
-            f'Ein-/Ausschaltzeiten (CEC) für "{display["name"]}" gespeichert '
-            f'(pausiert bis einschl. {format_pause_date_de(paused_until)})',
+            f'Ein-/Ausschaltzeiten (CEC) für "{display["name"]}" gespeichert (pausiert: {range_label})',
+            'success'
+        )
+    elif paused_from and paused_until and paused_until >= datetime.now().strftime('%Y-%m-%d'):
+        range_label = f'{format_pause_date_de(paused_from)} – {format_pause_date_de(paused_until)}'
+        log_action('cec', 'power_schedule_update', details=f'CEC-Schaltzeiten gespeichert (Pause geplant: {range_label})', target=display['name'])
+        flash(
+            f'Ein-/Ausschaltzeiten (CEC) für "{display["name"]}" gespeichert (Pause geplant: {range_label})',
             'success'
         )
     else:
@@ -2827,7 +2844,11 @@ def api_displays_power_status():
             continue
         did = d['id']
         sched = get_display_power_schedule(did)
-        next_times = get_next_power_times(sched, paused_until=d['power_schedule_paused_until'])
+        next_times = get_next_power_times(
+            sched,
+            paused_until=d['power_schedule_paused_until'],
+            paused_from=d['power_schedule_paused_from'] if 'power_schedule_paused_from' in d.keys() else '',
+        )
         st = statuses.get(did) or {'state': 'unknown', 'label': 'Bildschirm wird geprüft…', 'detail': '', 'updated_at': ''}
         result[str(did)] = {
             'cec_device': device,
@@ -2839,6 +2860,9 @@ def api_displays_power_status():
             'next_off': next_times['next_off'],
             'events': next_times['events'],
             'paused': next_times['paused'],
+            'pause_scheduled': next_times['pause_scheduled'],
+            'paused_from': next_times['paused_from'],
+            'paused_from_formatted': next_times['paused_from_formatted'],
             'paused_until': next_times['paused_until'],
             'paused_until_formatted': next_times['paused_until_formatted'],
         }
