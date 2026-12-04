@@ -1943,15 +1943,25 @@
             font-size: 9px;
             opacity: 0.8;
         }
+        .col-owner {
+            position: relative;
+            white-space: nowrap;
+        }
         .owner-inline-select {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 20;
             height: 28px;
             padding: 2px 8px !important;
             font-size: 12px !important;
             width: auto !important;
-            min-width: 120px;
+            min-width: 130px;
             border: 1px solid #667eea;
             border-radius: 5px;
             background: #fff;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
         }
 
         /* Tabs */
@@ -5496,7 +5506,7 @@
                             </span>
                         </td>
                         {% if is_admin %}
-                        <td style="white-space:nowrap;">
+                        <td class="col-owner">
                             <button type="button"
                                     class="owner-badge-btn"
                                     id="owner-badge-{{ item.id }}"
@@ -6639,7 +6649,7 @@
         var sel = document.getElementById('owner-select-' + mediaId);
         if (!badge || !sel) return;
         sel.value = badge.dataset.ownerId || '0';
-        badge.style.display = 'none';
+        badge.style.visibility = 'hidden';
         sel.style.display = 'inline-block';
         sel.focus();
     }
@@ -6648,7 +6658,7 @@
         var sel = document.getElementById('owner-select-' + mediaId);
         if (!badge || !sel || sel.disabled) return;
         sel.style.display = 'none';
-        badge.style.display = 'inline-flex';
+        badge.style.visibility = '';
     }
     function saveMediaOwner(mediaId, sel) {
         var badge = document.getElementById('owner-badge-' + mediaId);
