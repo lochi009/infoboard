@@ -5429,7 +5429,7 @@
             <input type="hidden" name="media_sort" value="{{ media_sort }}">
             <input type="hidden" name="media_dir" value="{{ media_dir }}">
 
-            <input type="search" name="media_q" value="{{ media_q }}" placeholder="Nach Name suchen…">
+            <input type="search" id="media-q-input" name="media_q" value="{{ media_q }}" placeholder="Nach Name suchen…" autocomplete="off">
             <select name="media_type" onchange="this.form.submit()">
                 <option value=""        {% if not media_type %}selected{% endif %}>Alle Typen</option>
                 <option value="pdf"     {% if media_type == 'pdf' %}selected{% endif %}>PDF</option>
@@ -5454,7 +5454,6 @@
                 <option value="1" {% if media_protected == '1' %}selected{% endif %}>🔒 Geschützt</option>
                 <option value="0" {% if media_protected == '0' %}selected{% endif %}>🔓 Ungeschützt</option>
             </select>
-            <button type="submit" class="btn-filter-submit">Filtern</button>
             {% if media_filters_active %}
             <a href="{{ url_for('admin', view_user=view_user_id if is_admin else None, media_sort=media_sort if media_sort != 'date' else None, media_dir=media_dir if media_dir != 'desc' else None) }}"
                class="btn-outline btn-filter-reset">Zurücksetzen</a>
@@ -6170,6 +6169,39 @@
             var btn = document.querySelector('[data-tab="' + saved + '"]');
             if (btn) switchTab(saved, btn);
         }
+    })();
+
+    // Auto-submit media search with debounce (replaces redundant "Filtern" button)
+    (function() {
+        var inp = document.getElementById('media-q-input');
+        var form = document.getElementById('media-filter-form');
+        if (!inp || !form) return;
+        var timer = null;
+        var initialVal = inp.value;
+        function submitSearch() {
+            if (inp.value === initialVal) return;
+            try { sessionStorage.setItem('mediaSearchFocus', '1'); } catch (e) {}
+            form.submit();
+        }
+        inp.addEventListener('input', function() {
+            clearTimeout(timer);
+            timer = setTimeout(submitSearch, 380);
+        });
+        inp.addEventListener('search', function() {
+            clearTimeout(timer);
+            submitSearch();
+        });
+        try {
+            if (sessionStorage.getItem('mediaSearchFocus') === '1') {
+                sessionStorage.removeItem('mediaSearchFocus');
+                var contentTab = document.getElementById('tab-content');
+                if (contentTab && contentTab.style.display !== 'none') {
+                    inp.focus();
+                    var len = inp.value.length;
+                    if (inp.setSelectionRange) inp.setSelectionRange(len, len);
+                }
+            }
+        } catch (e) {}
     })();
 
     // Accordion display drawer helper (only one drawer open per display at a time)
