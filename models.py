@@ -593,6 +593,14 @@ def update_media_name(media_id, new_name):
         )
 
 
+def update_media_owner(media_id, user_id):
+    with get_db() as conn:
+        conn.execute(
+            'UPDATE media_items SET user_id = ? WHERE id = ?',
+            (user_id, media_id)
+        )
+
+
 def set_media_protected(media_id, protected):
     with get_db() as conn:
         conn.execute(

@@ -29,7 +29,7 @@ from models import (
     get_all_displays, get_display, get_display_by_slug,
     create_display, update_display, delete_display,
     add_media, get_media, get_all_media, get_all_pdf_media,
-    get_media_count, get_media_usage_counts, get_newest_media, update_media_name, set_media_protected, delete_media,
+    get_media_count, get_media_usage_counts, get_newest_media, update_media_name, update_media_owner, set_media_protected, delete_media,
     add_pdf_render, get_pdf_renders, get_pdf_page_count, get_all_pdf_page_counts, delete_pdf_renders,
     delete_pdf_renders_for_display,
     add_pdf_spread_render, get_pdf_spread_renders,
@@ -2468,6 +2468,44 @@ def delete_media_item(media_id):
     _delete_media_files(result)
     log_action('media', 'media_delete', details=f'Medium ({media["content_type"]}) gelöscht', target=media['original_name'], level='warning')
     flash('Inhalt erfolgreich gelöscht', 'success')
+    return redirect(url_for('admin'))
+
+
+@app.route('/admin/media/<int:media_id>/owner', methods=['POST'])
+@admin_required
+def update_media_owner_route(media_id):
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    media = get_media(media_id)
+    if not media:
+        if is_ajax:
+            return jsonify({'ok': False, 'error': 'Inhalt nicht gefunden'}), 404
+        flash('Inhalt nicht gefunden', 'error')
+        return redirect(url_for('admin'))
+
+    new_user_id = request.form.get('user_id', type=int)
+    if new_user_id is None or new_user_id < 0:
+        if is_ajax:
+            return jsonify({'ok': False, 'error': 'Ungültiger Benutzer'}), 400
+        flash('Ungültiger Benutzer', 'error')
+        return redirect(url_for('admin'))
+
+    if new_user_id == 0:
+        owner_name = 'Administrator'
+    else:
+        target_user = get_user(new_user_id)
+        if not target_user:
+            if is_ajax:
+                return jsonify({'ok': False, 'error': 'Benutzer nicht gefunden'}), 404
+            flash('Benutzer nicht gefunden', 'error')
+            return redirect(url_for('admin'))
+        owner_name = target_user['display_name']
+
+    update_media_owner(media_id, new_user_id)
+    log_action('media', 'media_owner_change', details=f'Besitzer geändert auf „{owner_name}“', target=media['original_name'])
+
+    if is_ajax:
+        return jsonify({'ok': True, 'user_id': new_user_id, 'owner_name': owner_name})
+    flash(f'Besitzer von „{media["original_name"]}“ auf „{owner_name}“ geändert', 'success')
     return redirect(url_for('admin'))
 
 

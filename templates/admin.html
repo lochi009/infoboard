@@ -1923,6 +1923,36 @@
             padding: 0 10px;
             font-size: 12px;
         }
+        .owner-badge-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border: none;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #fff;
+            cursor: pointer;
+            transition: opacity 0.15s, transform 0.1s;
+        }
+        .owner-badge-btn:hover {
+            opacity: 0.88;
+        }
+        .owner-badge-btn .owner-caret {
+            font-size: 9px;
+            opacity: 0.8;
+        }
+        .owner-inline-select {
+            height: 28px;
+            padding: 2px 8px !important;
+            font-size: 12px !important;
+            width: auto !important;
+            min-width: 120px;
+            border: 1px solid #667eea;
+            border-radius: 5px;
+            background: #fff;
+        }
 
         /* Tabs */
         .tab-bar {
@@ -5462,7 +5492,32 @@
                         </td>
                         {% if is_admin %}
                         <td style="white-space:nowrap;">
+                            {% if users %}
+                            <button type="button"
+                                    class="owner-badge-btn"
+                                    id="owner-badge-{{ item.id }}"
+                                    data-owner-id="{{ item.user_id }}"
+                                    style="background:{{ '#667eea' if item.user_id == 0 else '#6c757d' }};"
+                                    onclick="openMediaOwnerSelect({{ item.id }})"
+                                    title="Klicken, um einen anderen Besitzer zuzuweisen">
+                                <span class="owner-badge-label">{{ item.owner_name }}</span>
+                                <span class="owner-caret" aria-hidden="true">▾</span>
+                            </button>
+                            <select class="owner-inline-select"
+                                    id="owner-select-{{ item.id }}"
+                                    style="display:none;"
+                                    aria-label="Besitzer für {{ item.original_name }} wählen"
+                                    onchange="saveMediaOwner({{ item.id }}, this)"
+                                    onblur="closeMediaOwnerSelect({{ item.id }})"
+                                    onkeydown="if (event.key === 'Escape') { this.value = document.getElementById('owner-badge-{{ item.id }}').dataset.ownerId; closeMediaOwnerSelect({{ item.id }}); }">
+                                <option value="0" {% if item.user_id == 0 %}selected{% endif %}>Administrator</option>
+                                {% for u in users %}
+                                <option value="{{ u.id }}" {% if item.user_id == u.id %}selected{% endif %}>{{ u.display_name }}</option>
+                                {% endfor %}
+                            </select>
+                            {% else %}
                             <span class="badge" style="background:{{ '#667eea' if item.user_id == 0 else '#6c757d' }};">{{ item.owner_name }}</span>
+                            {% endif %}
                         </td>
                         {% endif %}
                         <td style="white-space:nowrap;">
@@ -6573,6 +6628,56 @@
                 input.select();
             }
         }
+    }
+    function openMediaOwnerSelect(mediaId) {
+        var badge = document.getElementById('owner-badge-' + mediaId);
+        var sel = document.getElementById('owner-select-' + mediaId);
+        if (!badge || !sel) return;
+        sel.value = badge.dataset.ownerId || '0';
+        badge.style.display = 'none';
+        sel.style.display = 'inline-block';
+        sel.focus();
+    }
+    function closeMediaOwnerSelect(mediaId) {
+        var badge = document.getElementById('owner-badge-' + mediaId);
+        var sel = document.getElementById('owner-select-' + mediaId);
+        if (!badge || !sel || sel.disabled) return;
+        sel.style.display = 'none';
+        badge.style.display = 'inline-flex';
+    }
+    function saveMediaOwner(mediaId, sel) {
+        var badge = document.getElementById('owner-badge-' + mediaId);
+        if (!badge || !sel) return;
+        var prevId = badge.dataset.ownerId || '0';
+        var newId = sel.value;
+        if (newId === prevId) {
+            closeMediaOwnerSelect(mediaId);
+            return;
+        }
+        sel.disabled = true;
+        fetch('/admin/media/' + mediaId + '/owner', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest'},
+            body: 'user_id=' + encodeURIComponent(newId)
+        }).then(function(r) { return r.json(); }).then(function(data) {
+            sel.disabled = false;
+            if (!data || !data.ok) {
+                sel.value = prevId;
+                closeMediaOwnerSelect(mediaId);
+                return;
+            }
+            badge.dataset.ownerId = String(data.user_id);
+            badge.style.background = data.user_id === 0 ? '#667eea' : '#6c757d';
+            var lbl = badge.querySelector('.owner-badge-label');
+            if (lbl) lbl.textContent = data.owner_name;
+            closeMediaOwnerSelect(mediaId);
+            badge.style.boxShadow = '0 0 0 2px #22c55e';
+            setTimeout(function() { badge.style.boxShadow = ''; }, 1000);
+        }).catch(function() {
+            sel.disabled = false;
+            sel.value = prevId;
+            closeMediaOwnerSelect(mediaId);
+        });
     }
     function toggleUrlOpts(id) {
         var row = document.getElementById('url-opts-' + id);
