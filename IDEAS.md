@@ -9,6 +9,12 @@ Diese Datei sammelt Ideen, Erweiterungswünsche und Konzepte für die Weiterentw
 - [ ] **Standard- bzw. Fallback-Anzeige-Inhalte (Thüringer Design Handbuch)**  
   Standard- bzw. Fallback-Inhalte gemäß dem offiziellen Thüringer Design Handbuch erstellen und als Standardbespielung hinzufügen.
 
+- [ ] **Logs: Layout & Filter verbessern**  
+  Übersichtlichkeit, Darstellung und Filterfunktionen im Admin-Tab „Logs“ überarbeiten.
+
+- [ ] **Medienbibliothek: Datei-Upload-Layout verbessern**  
+  Layout und Bedienung des Upload-Bereichs in der Medienbibliothek optisch und funktional verbessern.
+
 ---
 
 ## 🗓️ Als Nächstes geplant
