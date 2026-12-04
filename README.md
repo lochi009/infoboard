@@ -21,19 +21,20 @@ Self-hosted digital signage that runs in any modern browser. No dedicated player
 - **Per-zone playlists** — drag-and-drop ordering and per-item display duration
 
 ### Multi-User & Scheduling
-- **Multi-user support** — create user accounts with isolated media libraries and playlists so users only see and manage their own uploads and permitted zones
+- **Multi-user support & shared media (`Alle`)** — create user accounts with isolated media libraries and playlists so users only see and manage their own uploads and permitted zones, plus an admin-managed **`Alle`** owner category for shared media usable by every user in their playlists (read-only for standard users)
 - **Weekday scheduling & zone permissions** — assign weekdays (Monday–Sunday) per display to specific users and grant zone-level checkboxes matching the active layout; unpermitted zones and empty user playlists automatically fall back to administrator content
 - **Role-aware authentication** — administrator account (`config.json`) and database user accounts with bcrypt-hashed passwords
 
 ### Management Interface & Previews
-- **Modern responsive UI** — light / dark / system theme toggle, collapsible display creation form, and single-open accordion drawers (settings, display schedule, power schedule)
+- **Modern responsive UI** — light / dark / system theme toggle, collapsible display creation form, and four single-open accordion drawers (*Einstellungen*, *Layout*, *Anzeigeplan*, *Ein- und Ausschaltzeiten*) plus a quick link to jump back to today's scheduled playlist
 - **Day-accurate previews** — miniature previews show the next scheduled display day, render admin content dimmed/grayscale (for locked zones and empty permitted user zones), and provide clickable quick-jump buttons on empty permitted zones that highlight and focus the matching playlist editor
-- **Interactive fullscreen week preview & live view** — open the live display directly from the display header, or click the miniature preview (or the schedule drawer link) to open an access-controlled interactive 7-day preview (`◀ Mo–So ▶` / `←` `→` keys) showing each weekday's assigned user, power times, and a standby overlay for powered-off days
-- **Media library management** — compact tabbed upload (file, gallery, website/YouTube), active-usage badges, inline rename (`✎`), lightbox preview, download, auto-cleanup protection (`🔒`), filtering, and sorting
+- **Interactive fullscreen week preview & live view** — open the live display directly from the display header, or click the miniature preview (or the schedule drawer link) to open an access-controlled interactive 7-day preview with a draggable, width-locked banner (`◀ Mo–So ▶` / `←` `→` keys) showing each weekday's assigned user, power times, and a standby overlay for powered-off days
+- **Compact playlists & content picker modal** — per-zone playlist cards with mini thumbnails, combined duration controls, and a central content picker modal with live search, type filter chips, and 1-click AJAX adding
+- **Media library management** — compact tabbed upload (file, gallery, website/YouTube), debounced live search, active-usage badges, inline rename (`✎`), inline admin owner reassignment (`Admin`, `Alle`, or any user), lightbox preview, download, auto-cleanup protection (`🔒`), filtering, and sorting
 - **Admin activity logs (SD-card friendly)** — dedicated admin-only `Logs` tab tracking authentication, display, playlist, media, user, HDMI-CEC, and system events with configurable retention days, category/level filtering, search, and RAM-buffered periodic batch writes to minimize SD-card wear
 
 ### Kiosk Hardware & Screen Protection
-- **HDMI-CEC power scheduling & holiday pause** — configure daily power-on and power-off times per display via `v4l-utils` (`cec-ctl`), select the Raspberry Pi HDMI port (`/dev/cec0` / `/dev/cec1`), temporarily pause automated schedules until an inclusive date (e.g. for holidays or closures) with automatic resumption the next day, automatically wake and switch input after unplanned reboots, and monitor live screen status with a confirmation-guarded power toggle
+- **HDMI-CEC power scheduling & Von–Bis holiday pause** — configure daily power-on and power-off times per display via `v4l-utils` (`cec-ctl`) in a 7-row weekly schedule with active toggles, live durations, and quick-fill presets, select the Raspberry Pi HDMI port (`/dev/cec0` / `/dev/cec1`), temporarily pause automated schedules over an inclusive **Von–Bis** date range (e.g. for holidays or closures) with automatic resumption the next day, automatically wake and switch input after unplanned reboots, and monitor live screen status with a confirmation-guarded power toggle
 - **Burn-in / image-retention protection** — per-display client-side pixel-shift (±5 px every 5 minutes) and periodic fullscreen RGB/white/black screen-wash (~6 s every 30–180 minutes), plus an on-demand test trigger applied live without reloading
 
 ## Technology Stack
