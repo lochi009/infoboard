@@ -368,6 +368,36 @@
             max-width: calc(100vw - 24px);
             pointer-events: auto;
             user-select: none;
+            cursor: grab;
+            touch-action: none;
+        }
+        #preview-banner.is-dragging {
+            cursor: grabbing;
+            border-color: rgba(165, 180, 252, 0.98);
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+        }
+        body.is-dragging-preview iframe {
+            pointer-events: none;
+        }
+        .preview-drag-handle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2px 4px 2px 0;
+            margin-right: 2px;
+            color: rgba(203, 213, 225, 0.72);
+            font-size: 16px;
+            line-height: 1;
+            cursor: grab;
+            flex-shrink: 0;
+            transition: color 0.15s ease;
+        }
+        #preview-banner:hover .preview-drag-handle {
+            color: #ffffff;
+        }
+        #preview-banner.is-dragging .preview-drag-handle {
+            cursor: grabbing;
+            color: #a5b4fc;
         }
         .preview-banner-nav {
             display: flex;
@@ -547,6 +577,7 @@
     </div>
     <div id="preview-banner" role="region" aria-label="Wochenvorschau">
         <div class="preview-banner-nav">
+            <span class="preview-drag-handle" id="preview-drag-handle" title="Verschieben · Doppelklick zum Zurücksetzen" aria-hidden="true">⠿</span>
             <button type="button" class="preview-nav-btn" id="preview-prev-btn" title="Vorheriger Tag (←)" aria-label="Vorheriger Tag">◀</button>
             <div class="preview-day-pills" id="preview-day-pills">
                 {% for day in preview_week %}
@@ -1201,10 +1232,122 @@
 
             var standbyEl     = document.getElementById('preview-standby-overlay');
             var standbySubEl  = document.getElementById('preview-standby-sub');
+            var bannerEl      = document.getElementById('preview-banner');
             var bannerTextEl  = document.getElementById('preview-banner-text');
             var pillsWrapEl   = document.getElementById('preview-day-pills');
             var prevBtn       = document.getElementById('preview-prev-btn');
             var nextBtn       = document.getElementById('preview-next-btn');
+
+            // Draggable preview banner (mouse & touch via Pointer Events)
+            (function initDraggablePreviewBanner() {
+                if (!bannerEl) return;
+                var STORAGE_KEY = 'infoboard_preview_banner_pos';
+                var MARGIN = 8;
+                var dragging = false;
+                var activePointerId = null;
+                var offsetX = 0;
+                var offsetY = 0;
+                var hasCustomPos = false;
+
+                function clampPos(left, top) {
+                    var rect = bannerEl.getBoundingClientRect();
+                    var maxLeft = Math.max(MARGIN, window.innerWidth - rect.width - MARGIN);
+                    var maxTop  = Math.max(MARGIN, window.innerHeight - rect.height - MARGIN);
+                    return {
+                        left: Math.min(Math.max(MARGIN, left), maxLeft),
+                        top:  Math.min(Math.max(MARGIN, top), maxTop)
+                    };
+                }
+
+                function applyPos(left, top) {
+                    var clamped = clampPos(left, top);
+                    bannerEl.style.left = Math.round(clamped.left) + 'px';
+                    bannerEl.style.top = Math.round(clamped.top) + 'px';
+                    bannerEl.style.transform = 'none';
+                    hasCustomPos = true;
+                    return clamped;
+                }
+
+                function savePos(pos) {
+                    try {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify({ left: Math.round(pos.left), top: Math.round(pos.top) }));
+                    } catch (e) {}
+                }
+
+                function resetPos() {
+                    bannerEl.style.left = '';
+                    bannerEl.style.top = '';
+                    bannerEl.style.transform = '';
+                    hasCustomPos = false;
+                    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+                }
+
+                // Restore saved position if available
+                try {
+                    var raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        var saved = JSON.parse(raw);
+                        if (saved && typeof saved.left === 'number' && typeof saved.top === 'number') {
+                            applyPos(saved.left, saved.top);
+                        }
+                    }
+                } catch (e) {}
+
+                bannerEl.addEventListener('pointerdown', function(e) {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
+                    if (e.target.closest('button')) return;
+                    var rect = bannerEl.getBoundingClientRect();
+                    applyPos(rect.left, rect.top);
+                    dragging = true;
+                    activePointerId = e.pointerId;
+                    offsetX = e.clientX - rect.left;
+                    offsetY = e.clientY - rect.top;
+                    bannerEl.classList.add('is-dragging');
+                    document.body.classList.add('is-dragging-preview');
+                    if (bannerEl.setPointerCapture) {
+                        try { bannerEl.setPointerCapture(e.pointerId); } catch (err) {}
+                    }
+                    e.preventDefault();
+                });
+
+                bannerEl.addEventListener('pointermove', function(e) {
+                    if (!dragging || e.pointerId !== activePointerId) return;
+                    applyPos(e.clientX - offsetX, e.clientY - offsetY);
+                });
+
+                function endDrag(e) {
+                    if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+                    dragging = false;
+                    bannerEl.classList.remove('is-dragging');
+                    document.body.classList.remove('is-dragging-preview');
+                    if (bannerEl.releasePointerCapture && activePointerId !== null) {
+                        try { bannerEl.releasePointerCapture(activePointerId); } catch (err) {}
+                    }
+                    activePointerId = null;
+                    var rect = bannerEl.getBoundingClientRect();
+                    savePos(applyPos(rect.left, rect.top));
+                }
+
+                bannerEl.addEventListener('pointerup', endDrag);
+                bannerEl.addEventListener('pointercancel', endDrag);
+
+                bannerEl.addEventListener('dblclick', function(e) {
+                    if (e.target.closest('button')) return;
+                    resetPos();
+                });
+
+                window.addEventListener('resize', function() {
+                    if (!hasCustomPos) return;
+                    var rect = bannerEl.getBoundingClientRect();
+                    applyPos(rect.left, rect.top);
+                });
+
+                bannerEl._reclampPosition = function() {
+                    if (!hasCustomPos) return;
+                    var rect = bannerEl.getBoundingClientRect();
+                    applyPos(rect.left, rect.top);
+                };
+            })();
 
             function updateStandbyAndBanner(day) {
                 if (!day) return;
@@ -1232,6 +1375,9 @@
                         offSpan.textContent = 'Display ausgeschaltet';
                         bannerTextEl.appendChild(prefix);
                         bannerTextEl.appendChild(offSpan);
+                    }
+                    if (bannerEl && bannerEl._reclampPosition) {
+                        bannerEl._reclampPosition();
                     }
                 }
                 if (standbyEl) {
