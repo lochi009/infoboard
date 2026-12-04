@@ -1717,6 +1717,31 @@ def admin():
         for d in displays
     }
 
+    default_thumb_display_id = displays[0]['id'] if displays else 0
+    media_thumbnails = {}
+    for item in all_media:
+        media_thumbnails[item['id']] = get_thumbnail_url(item, default_thumb_display_id, gallery_images_map)
+    for d in displays:
+        for pi in display_playlists[d['id']]:
+            if pi['media_id'] not in media_thumbnails:
+                media_thumbnails[pi['media_id']] = get_thumbnail_url(get_media(pi['media_id']), d['id'], gallery_images_map)
+        for zone in display_zones[d['id']]:
+            for pi in zone_playlists[zone['id']]:
+                if pi['media_id'] not in media_thumbnails:
+                    media_thumbnails[pi['media_id']] = get_thumbnail_url(get_media(pi['media_id']), d['id'], gallery_images_map)
+
+    picker_media = [
+        {
+            'id': item['id'],
+            'name': item['original_name'],
+            'content_type': item['content_type'],
+            'thumb': media_thumbnails.get(item['id']),
+            'page_count': pdf_media_page_counts.get(item['id'], 0) if item['content_type'] == 'pdf' else 0,
+            'image_count': gallery_image_counts.get(item['id'], 0) if item['content_type'] == 'gallery' else 0,
+        }
+        for item in all_media
+    ]
+
     return render_template(
         'admin.html',
         is_admin=is_admin,
@@ -1749,6 +1774,8 @@ def admin():
         display_current=display_current,
         display_playlists=display_playlists,
         display_thumbnails=display_thumbnails,
+        media_thumbnails=media_thumbnails,
+        picker_media=picker_media,
         all_media=all_media,
         media_list=media_list,
         page=page,
@@ -2099,6 +2126,7 @@ def playlist_add(display_id):
     if is_ajax:
         page_count = get_pdf_page_count(media_id, display_id) if media['content_type'] == 'pdf' else 0
         image_count = len(get_gallery_images(media_id)) if media['content_type'] == 'gallery' else 0
+        thumb = get_thumbnail_url(media, display_id, {})
         preview_slots = _build_display_preview_slots(disp, target_uid) if disp else None
         return jsonify({
             'ok': True,
@@ -2109,6 +2137,7 @@ def playlist_add(display_id):
             'duration': duration,
             'page_count': page_count,
             'image_count': image_count,
+            'thumb': thumb,
             'display_id': display_id,
             'preview_slots': preview_slots,
         })
@@ -2539,6 +2568,7 @@ def zone_playlist_add(zone_id):
     if is_ajax:
         page_count = get_pdf_page_count(media_id, zone['display_id']) if media['content_type'] == 'pdf' else 0
         image_count = len(get_gallery_images(media_id)) if media['content_type'] == 'gallery' else 0
+        thumb = get_thumbnail_url(media, zone['display_id'], {})
         preview_slots = _build_display_preview_slots(disp, target_uid) if disp else None
         return jsonify({
             'ok': True, 'id': new_id,
@@ -2548,6 +2578,7 @@ def zone_playlist_add(zone_id):
             'duration': duration,
             'page_count': page_count,
             'image_count': image_count,
+            'thumb': thumb,
             'display_id': zone['display_id'],
             'preview_slots': preview_slots,
         })
