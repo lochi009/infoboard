@@ -4902,7 +4902,7 @@
                                 </span>
                                 <button type="button" class="zone-add-trigger-btn"
                                         onclick="openPlaylistPicker('display', {{ d.id }}, 'Vollbild', {{ d.cycle_interval }})">
-                                    + Inhalt hinzufügen
+                                    {{ '+ weiteren Inhalt hinzufügen' if pl else '+ ersten Inhalt hinzufügen' }}
                                 </button>
                             </div>
                         </div>
@@ -4911,10 +4911,6 @@
                                 <p class="zone-panel-empty">
                                     {{ 'Leer — an Ihren Tagen wird automatisch der Administrator-Standard angezeigt.' if target_user_id > 0 else 'Leer — neuester Inhalt wird automatisch angezeigt.' }}
                                 </p>
-                                <button type="button" class="zone-add-trigger-btn"
-                                        onclick="openPlaylistPicker('display', {{ d.id }}, 'Vollbild', {{ d.cycle_interval }})">
-                                    + Ersten Inhalt hinzufügen
-                                </button>
                             </div>
                             <table class="playlist-table" {% if not pl %}style="display:none;"{% endif %}>
                                 <tbody class="playlist-sortable" data-display="{{ d.id }}">
@@ -5032,7 +5028,7 @@
                                 <button type="button" class="zone-add-trigger-btn"
                                         data-picker-label="{{ zone_label }}"
                                         onclick="openPlaylistPicker('zone', {{ zone.id }}, this.dataset.pickerLabel, {{ d.cycle_interval }})">
-                                    + Inhalt hinzufügen
+                                    {{ '+ weiteren Inhalt hinzufügen' if zpl else '+ ersten Inhalt hinzufügen' }}
                                 </button>
                             </div>
                         </div>
@@ -5041,11 +5037,6 @@
                                 <p class="zone-panel-empty">
                                     {{ 'Leer — an Ihren Tagen wird automatisch der Administrator-Standard angezeigt.' if target_user_id > 0 else 'Leer — neuester Inhalt wird automatisch angezeigt.' }}
                                 </p>
-                                <button type="button" class="zone-add-trigger-btn"
-                                        data-picker-label="{{ zone_label }}"
-                                        onclick="openPlaylistPicker('zone', {{ zone.id }}, this.dataset.pickerLabel, {{ d.cycle_interval }})">
-                                    + Ersten Inhalt hinzufügen
-                                </button>
                             </div>
                             <table class="playlist-table" {% if not zpl %}style="display:none;"{% endif %}>
                                 <tbody class="zone-playlist-sortable" data-zone="{{ zone.id }}">
@@ -6538,6 +6529,11 @@
         }
         if (!summaryEl) return;
         var rows = tbody.querySelectorAll('tr');
+        var panel = tbody.closest('.zone-panel');
+        var addBtn = panel ? panel.querySelector('.zone-add-trigger-btn') : null;
+        if (addBtn) {
+            addBtn.textContent = rows.length === 0 ? '+ ersten Inhalt hinzufügen' : '+ weiteren Inhalt hinzufügen';
+        }
         if (rows.length === 0) {
             summaryEl.textContent = summaryEl.dataset.emptyLabel || 'Leer';
             return;
