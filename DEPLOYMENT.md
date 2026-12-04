@@ -79,7 +79,7 @@ The `deploy.sh` script automates the entire setup process.
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/patrickfiedler/infoboard.git
+   git clone https://github.com/lochi009/infoboard.git
    cd infoboard
    ```
 
@@ -268,7 +268,7 @@ If you prefer to deploy manually without the `deploy.sh` script:
 ### 1. Clone Repository
 
 ```bash
-git clone https://github.com/patrickfiedler/infoboard.git
+git clone https://github.com/lochi009/infoboard.git
 cd infoboard
 ```
 
@@ -591,7 +591,7 @@ To deploy on multiple machines:
 
 1. **Clone on each machine:**
    ```bash
-   git clone https://github.com/patrickfiedler/infoboard.git
+   git clone https://github.com/lochi009/infoboard.git
    cd infoboard
    ./deploy.sh
    ```
@@ -612,6 +612,6 @@ To deploy on multiple machines:
 
 ## Getting Help
 
-- **GitHub Issues:** https://github.com/patrickfiedler/infoboard/issues
+- **GitHub Issues:** https://github.com/lochi009/infoboard/issues
 - **Documentation:** See README.md for usage instructions
 - **Logs:** Always check `sudo journalctl -u infoboard -n 50` when troubleshooting
