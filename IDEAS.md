@@ -19,6 +19,12 @@ Diese Datei sammelt Ideen, Erweiterungswünsche und Konzepte für die Weiterentw
 
 ## ✅ Bereits umgesetzt
 
+- [x] Grafisches Logo als erstes Element der Display-Kopfzeile: Pro Display hochladbares Logo (PNG, SVG, JPG, WebP, GIF bis 5 MB) inkl. Vorschau auf Schachbrett-Hintergrund und „Logo entfernen“-Option in den Display-Einstellungen, automatischer Dateibereinigung beim Ersetzen/Löschen, Live-Aktualisierung über `header_logo_url` sowie proportionaler Darstellung links vor dem Titel (`migrations/0013_header_logo.py`, `models.py`, `app.py`, `templates/admin.html`, `templates/display.html`)
+
+- [x] Frei verschiebbares Wochenvorschau-Overlay (`#preview-banner`) mit stabiler Breite: Per Maus und Touch über Griff-Symbol (`⠿`) oder freie Bannerfläche verschiebbar, Iframe-Schutz während des Ziehens, Viewport-Begrenzung, Speicherung der Position in `localStorage`, Doppelklick-Reset sowie dynamisch auf den längsten Wochentag fixierte kompakte Breite ohne Größen-Springen (`templates/display.html`)
+
+- [x] Erweiterung des Deployment-Skripts (`deploy.sh`): Automatische Prüfung und Nachinstallation von Firefox (`firefox` / `firefox-esr`), optionale Installation empfohlener Schriftarten-Pakete (`ttf-mscorefonts-installer`, `fonts-crosextra-carlito`, `fonts-crosextra-caladea`) sowie einmaliges `apt-get update` (`deploy.sh`, `DEPLOYMENT.md`)
+
 - [x] Admin-Menüpunkt „Logs“ (Aktivitätsprotokoll, nur für Administratoren): Protokolliert alle relevanten Aktionen (Anmeldung, Displays, Playlists, Medien, Benutzer, HDMI-CEC inkl. automatischer Schaltvorgänge, System) mit einstellbarem Aufbewahrungszeitraum (`1–365 Tage`) sowie SD-Karten-schonendem, gepuffertem Polling-Writer (RAM-Puffer + konfigurierbares Batch-Schreibintervall, `atexit`-Flush, sofortige RAM+DB-Ansicht, Suche, Kategorie-/Level-Filter, manueller Flush & Leeren) (`migrations/0012_activity_logs.py`, `models.py`, `cec_control.py`, `app.py`, `templates/admin.html`)
 
 - [x] Display-Heartbeat („Online / Zuletzt gesehen“) und sauberer Leer-Zustand (`200 OK` statt `404`): Serverseitige In-Memory-Protokollierung der 10-Sekunden-Display-Polls (ohne Vorschau-Verfälschung), Live-Status-Pill im Display-Kopf (`● Online` / `● Seit X Min. offline` / `● Nicht verbunden`) mit 15-Sekunden-Aktualisierung über `/api/displays/heartbeat` sowie sauberer Leer-Zustand (`mode: 'empty'`) inklusive Anwendung aller Display-Einstellungen (Hintergrundfarbe, Kopfzeile/Uhr, Lauftext, Burn-In-Schutz, Auto-Reload) auch ohne konfigurierte Medien (`app.py`, `templates/display.html`, `templates/admin.html`)
