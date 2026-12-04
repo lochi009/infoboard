@@ -2078,14 +2078,16 @@ def delete_display_route(display_id):
 @login_required
 def playlist_add(display_id):
     is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-    if not get_display(display_id):
+    disp = get_display(display_id)
+    if not disp:
         if is_ajax:
             return jsonify({'ok': False, 'error': 'Display nicht gefunden'}), 404
         flash('Display nicht gefunden', 'error')
         return redirect(url_for('admin'))
     target_uid = _resolve_playlist_user_id(display_id, 0)
     media_id = request.form.get('media_id', type=int)
-    duration = max(1, request.form.get('duration', 10, type=int))
+    default_dur = disp['cycle_interval'] or 10
+    duration = max(1, request.form.get('duration', default_dur, type=int))
     media = get_media(media_id) if media_id else None
     if not media or (not current_user.is_admin and media['user_id'] != current_user.db_id):
         if is_ajax:
@@ -2093,7 +2095,6 @@ def playlist_add(display_id):
         flash('Inhalt nicht gefunden', 'error')
         return redirect(url_for('admin'))
     new_id = add_playlist_item(display_id, media_id, duration, user_id=target_uid)
-    disp = get_display(display_id)
     log_action('playlist', 'playlist_add', details=f'„{media["original_name"]}“ ({duration} s) zur Vollbild-Playlist hinzugefügt', target=disp['name'] if disp else f'Display #{display_id}')
     if is_ajax:
         page_count = get_pdf_page_count(media_id, display_id) if media['content_type'] == 'pdf' else 0
@@ -2522,9 +2523,11 @@ def zone_playlist_add(zone_id):
             return jsonify({'ok': False, 'error': 'Zone nicht gefunden'}), 404
         flash('Zone nicht gefunden', 'error')
         return redirect(url_for('admin'))
+    disp = get_display(zone['display_id'])
     target_uid = _resolve_playlist_user_id(zone['display_id'], zone['zone_index'])
     media_id = request.form.get('media_id', type=int)
-    duration = max(1, request.form.get('duration', 10, type=int))
+    default_dur = (disp['cycle_interval'] if disp and disp['cycle_interval'] else 10)
+    duration = max(1, request.form.get('duration', default_dur, type=int))
     media = get_media(media_id) if media_id else None
     if not media or (not current_user.is_admin and media['user_id'] != current_user.db_id):
         if is_ajax:
@@ -2532,7 +2535,6 @@ def zone_playlist_add(zone_id):
         flash('Inhalt nicht gefunden', 'error')
         return redirect(url_for('admin'))
     new_id = add_zone_playlist_item(zone_id, media_id, duration, user_id=target_uid)
-    disp = get_display(zone['display_id'])
     log_action('playlist', 'zone_playlist_add', details=f'„{media["original_name"]}“ ({duration} s) zu Bereich {zone["zone_index"] + 1} hinzugefügt', target=disp['name'] if disp else f'Display #{zone["display_id"]}')
     if is_ajax:
         page_count = get_pdf_page_count(media_id, zone['display_id']) if media['content_type'] == 'pdf' else 0

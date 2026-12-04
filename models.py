@@ -432,6 +432,11 @@ def update_display(display_id, **kwargs):
     values = [v for _, v in fields] + [display_id]
     with get_db() as conn:
         conn.execute(f'UPDATE displays SET {set_clause} WHERE id = ?', values)
+        if 'cycle_interval' in kwargs and kwargs['cycle_interval'] is not None:
+            conn.execute(
+                'UPDATE zones SET cycle_interval = ? WHERE display_id = ?',
+                (kwargs['cycle_interval'], display_id)
+            )
 
 
 def delete_display(display_id):
@@ -1023,9 +1028,13 @@ def get_zone_by_display_and_index(display_id, zone_index):
 
 def create_zone(display_id, zone_index):
     with get_db() as conn:
+        disp = conn.execute(
+            'SELECT cycle_interval FROM displays WHERE id = ?', (display_id,)
+        ).fetchone()
+        cycle_interval = disp['cycle_interval'] if (disp and disp['cycle_interval']) else 10
         conn.execute(
-            'INSERT OR IGNORE INTO zones (display_id, zone_index) VALUES (?, ?)',
-            (display_id, zone_index)
+            'INSERT OR IGNORE INTO zones (display_id, zone_index, cycle_interval) VALUES (?, ?, ?)',
+            (display_id, zone_index, cycle_interval)
         )
         return conn.execute(
             'SELECT id FROM zones WHERE display_id = ? AND zone_index = ?',
