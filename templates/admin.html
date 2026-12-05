@@ -2004,12 +2004,12 @@
 
         /* Display preview (wall-mounted large-format display mockup) */
         .display-preview-wrap {
-            width: 254px;
+            width: 328px;
             flex-shrink: 0;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
         }
         .display-preview-caption {
             font-size: 11px;
@@ -2020,8 +2020,8 @@
         }
         .display-tv-frame {
             position: relative;
-            padding: 6px 6px 10px 6px;
-            border-radius: 9px;
+            padding: 3px 3px 6px 3px;
+            border-radius: 6px;
             background: linear-gradient(160deg, #2b3446 0%, #111827 52%, #0a0f1c 100%);
             border: 1px solid #334155;
             box-shadow:
@@ -2041,12 +2041,12 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            margin-top: 5px;
-            height: 3px;
+            margin-top: 3px;
+            height: 2px;
         }
         .display-tv-led {
             width: 14px;
-            height: 2.5px;
+            height: 2px;
             border-radius: 999px;
             background: #475569;
             transition: background 0.25s ease, box-shadow 0.25s ease;
@@ -2064,10 +2064,14 @@
         }
         .display-preview {
             display: block;
-            position: relative; width: 240px; height: 135px;
+            position: relative; width: 320px; height: 180px;
             border: 1px solid #020617; border-radius: 3px;
             overflow: hidden; flex-shrink: 0; background: #0f172a;
             text-decoration: none;
+        }
+        @media (max-width: 960px) {
+            .display-preview-wrap { width: 256px; }
+            .display-preview { width: 248px; height: 140px; }
         }
         .display-preview::after {
             content: '';
