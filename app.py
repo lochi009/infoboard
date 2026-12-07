@@ -3079,7 +3079,20 @@ def api_admin_logs():
 
     status = log_writer.get_status()
     retention_days = status['retention_days']
-    cutoff_str = (datetime.now() - timedelta(days=retention_days)).strftime('%Y-%m-%d %H:%M:%S')
+    now_dt = datetime.now()
+    retention_cutoff_str = (now_dt - timedelta(days=retention_days)).strftime('%Y-%m-%d %H:%M:%S')
+
+    days_param = (request.args.get('days') or '').strip().lower()
+    if days_param in ('today', '0'):
+        cutoff_str = max(retention_cutoff_str, now_dt.strftime('%Y-%m-%d 00:00:00'))
+    elif days_param:
+        try:
+            req_days = max(1, min(retention_days, int(days_param)))
+            cutoff_str = (now_dt - timedelta(days=req_days)).strftime('%Y-%m-%d %H:%M:%S')
+        except ValueError:
+            cutoff_str = retention_cutoff_str
+    else:
+        cutoff_str = retention_cutoff_str
 
     # Filter buffered (not-yet-flushed) entries in RAM so admin sees actions immediately
     q_low = search.lower()
@@ -3107,7 +3120,7 @@ def api_admin_logs():
         category=category or None,
         level=level or None,
         search=search or None,
-        days=retention_days,
+        since=cutoff_str,
     )
     total = len(buffered) + db_total
     total_pages = max(1, math.ceil(total / per_page)) if total else 1
@@ -3128,7 +3141,7 @@ def api_admin_logs():
             category=category or None,
             level=level or None,
             search=search or None,
-            days=retention_days,
+            since=cutoff_str,
         )
         for r in rows:
             page_entries.append({

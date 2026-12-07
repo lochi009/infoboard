@@ -9,9 +9,6 @@ Diese Datei sammelt Ideen, Erweiterungswünsche und Konzepte für die Weiterentw
 - [ ] **Standard- bzw. Fallback-Anzeige-Inhalte (Thüringer Design Handbuch)**  
   Standard- bzw. Fallback-Inhalte gemäß dem offiziellen Thüringer Design Handbuch erstellen und als Standardbespielung hinzufügen.
 
-- [ ] **Logs: Layout & Filter verbessern**  
-  Übersichtlichkeit, Darstellung und Filterfunktionen im Admin-Tab „Logs“ überarbeiten.
-
 - [ ] **Medienbibliothek: Datei-Upload-Layout verbessern**  
   Layout und Bedienung des Upload-Bereichs in der Medienbibliothek optisch und funktional verbessern.
 
@@ -24,6 +21,8 @@ Diese Datei sammelt Ideen, Erweiterungswünsche und Konzepte für die Weiterentw
 ---
 
 ## ✅ Bereits umgesetzt
+
+- [x] Überarbeitetes Aktivitätsprotokoll (Logs): Kompakter Kopfbereich mit RAM-Puffer-Status-Pill, Direkt-Speichern und aufklappbarem `⚙ Einstellungen ▾`-Drawer; gerahmte Log-Karte mit einzeiliger Filterleiste (300-ms-Live-Suche mit Clear-Button, Kategorie-, Zeitraum-Filter `Heute`/`7`/`30` Tage und Level-Chips `Alle`/`Info`/`Warnung`/`Fehler`), Tages-Trennzeilen, farbigen Warn-/Fehler-Randmarkierungen, klickbaren Kategorie-Pills/IPs sowie wählbarer Seitengröße (`25`/`50`/`100`) (`models.py`, `app.py`, `templates/admin.html`)
 
 - [x] Erweiterte Medienbibliothek & geteilte Inhalte (`Alle`): Vereinheitlichte Tab- und Bereichsüberschriften (`Medienbibliothek` / `Meine Medienbibliothek` inkl. Benutzername), automatische Suche mit Debounce ohne „Filtern“-Button, Inline-Besitzerwechsel für Administratoren per Klick auf das Besitzer-Badge (absolut positioniertes Dropdown ohne Layout-Verschiebung) sowie neue Besitzerkategorie **`Alle`** (`user_id = -1`), deren Inhalte für alle Benutzer sichtbar, in der Vorschau abrufbar und in eigenen Playlists nutzbar bleiben (Schreib-/Löschzugriff nur für Admins) (`models.py`, `app.py`, `templates/admin.html`)
 

@@ -1412,7 +1412,7 @@ def insert_activity_logs_batch(entries):
     return len(rows)
 
 
-def _build_activity_log_where(category=None, level=None, search=None, days=None):
+def _build_activity_log_where(category=None, level=None, search=None, days=None, since=None):
     from datetime import timedelta
     clauses = []
     params = []
@@ -1422,7 +1422,10 @@ def _build_activity_log_where(category=None, level=None, search=None, days=None)
     if level:
         clauses.append('level = ?')
         params.append(level)
-    if days and int(days) > 0:
+    if since:
+        clauses.append('created_at >= ?')
+        params.append(since)
+    elif days and int(days) > 0:
         cutoff = (datetime.now() - timedelta(days=int(days))).strftime('%Y-%m-%d %H:%M:%S')
         clauses.append('created_at >= ?')
         params.append(cutoff)
@@ -1437,9 +1440,9 @@ def _build_activity_log_where(category=None, level=None, search=None, days=None)
     return where, params
 
 
-def get_activity_logs(limit=50, offset=0, category=None, level=None, search=None, days=None):
+def get_activity_logs(limit=50, offset=0, category=None, level=None, search=None, days=None, since=None):
     where, params = _build_activity_log_where(
-        category=category, level=level, search=search, days=days
+        category=category, level=level, search=search, days=days, since=since
     )
     with get_db() as conn:
         sql = f'''SELECT * FROM activity_logs
@@ -1449,9 +1452,9 @@ def get_activity_logs(limit=50, offset=0, category=None, level=None, search=None
         return conn.execute(sql, [*params, int(limit), int(offset)]).fetchall()
 
 
-def get_activity_logs_count(category=None, level=None, search=None, days=None):
+def get_activity_logs_count(category=None, level=None, search=None, days=None, since=None):
     where, params = _build_activity_log_where(
-        category=category, level=level, search=search, days=days
+        category=category, level=level, search=search, days=days, since=since
     )
     with get_db() as conn:
         return conn.execute(f'SELECT COUNT(*) FROM activity_logs {where}', params).fetchone()[0]
