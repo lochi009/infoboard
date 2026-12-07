@@ -2051,15 +2051,23 @@
             background: #475569;
             transition: background 0.25s ease, box-shadow 0.25s ease;
         }
-        .display-tv-led.state-online {
+        .display-tv-led.state-online,
+        .display-tv-led.state-on {
             background: #22c55e;
             box-shadow: 0 0 6px rgba(34, 197, 94, 0.85);
         }
-        .display-tv-led.state-offline {
+        .display-tv-led.state-offline,
+        .display-tv-led.state-standby {
             background: #ef4444;
             box-shadow: 0 0 5px rgba(239, 68, 68, 0.7);
         }
-        .display-tv-led.state-never {
+        .display-tv-led.state-transition_on,
+        .display-tv-led.state-transition_off {
+            background: #f59e0b;
+            box-shadow: 0 0 5px rgba(245, 158, 11, 0.75);
+        }
+        .display-tv-led.state-never,
+        .display-tv-led.state-unknown {
             background: #475569;
         }
         .display-preview {
@@ -4551,7 +4559,14 @@
                                 {% endfor %}
                             </div>
                             <div class="display-tv-chin" aria-hidden="true">
-                                <span class="display-tv-led state-{{ hb.state }}" data-tv-led="{{ d.id }}" title="{{ hb.label }}"></span>
+                                {% if d.cec_device %}
+                                {% set tv_pstatus = display_power_statuses.get(d.id) %}
+                                {% set tv_pstate = tv_pstatus.state if tv_pstatus else 'unknown' %}
+                                {% set tv_plabel = tv_pstatus.label if tv_pstatus else 'Bildschirm wird geprüft…' %}
+                                <span class="display-tv-led state-{{ tv_pstate }}" data-tv-led="{{ d.id }}" data-tv-led-source="power" title="{{ tv_plabel }}"></span>
+                                {% else %}
+                                <span class="display-tv-led state-{{ hb.state }}" data-tv-led="{{ d.id }}" data-tv-led-source="heartbeat" title="{{ hb.label }}"></span>
+                                {% endif %}
                             </div>
                         </div>
                         <a href="{{ preview_url }}" target="_blank" class="display-preview-cta">📅 Wochenvorschau öffnen ↗</a>
@@ -7598,6 +7613,11 @@
                 badge.className = 'power-state-badge state-' + state;
                 badge.title = info.detail || info.cec_device || '';
             }
+            var tvLed = document.querySelector('[data-tv-led="' + did + '"]');
+            if (tvLed && tvLed.getAttribute('data-tv-led-source') === 'power') {
+                tvLed.className = 'display-tv-led state-' + state;
+                tvLed.title = info.label || 'Bildschirmstatus unbekannt';
+            }
             if (toggleForm) {
                 var actionInput = toggleForm.querySelector('[data-power-toggle-action]');
                 var toggleBtn = toggleForm.querySelector('[data-power-toggle-btn]');
@@ -7673,7 +7693,7 @@
             var label = badge.querySelector('[data-heartbeat-label]');
             if (label) label.textContent = hb.label || 'Client nicht verbunden';
             var tvLed = document.querySelector('[data-tv-led="' + did + '"]');
-            if (tvLed) {
+            if (tvLed && tvLed.getAttribute('data-tv-led-source') !== 'power') {
                 tvLed.className = 'display-tv-led state-' + state;
                 tvLed.title = hb.label || '';
             }
