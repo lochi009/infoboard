@@ -484,7 +484,7 @@ _MEDIA_SORT_COLUMNS = {
 }
 
 
-def _build_media_where(user_id=None, search=None, content_type=None, protected=None, include_shared=False):
+def _build_media_where(user_id=None, search=None, content_type=None, protected=None, include_shared=False, usage=None):
     clauses = []
     params = []
     if user_id is not None:
@@ -503,15 +503,25 @@ def _build_media_where(user_id=None, search=None, content_type=None, protected=N
     if protected is not None:
         clauses.append('COALESCE(m.protected, 0) = ?')
         params.append(1 if protected else 0)
+    if usage == 'active':
+        clauses.append(
+            '(EXISTS (SELECT 1 FROM playlist_items pi WHERE pi.media_id = m.id) '
+            'OR EXISTS (SELECT 1 FROM zone_playlist_items zpi WHERE zpi.media_id = m.id))'
+        )
+    elif usage == 'unused':
+        clauses.append(
+            '(NOT EXISTS (SELECT 1 FROM playlist_items pi WHERE pi.media_id = m.id) '
+            'AND NOT EXISTS (SELECT 1 FROM zone_playlist_items zpi WHERE zpi.media_id = m.id))'
+        )
     where = ('WHERE ' + ' AND '.join(clauses)) if clauses else ''
     return where, params
 
 
 def get_all_media(limit=None, offset=0, user_id=None, search=None, content_type=None,
-                  protected=None, sort_by='date', sort_dir='desc', include_shared=False):
+                  protected=None, sort_by='date', sort_dir='desc', include_shared=False, usage=None):
     where, params = _build_media_where(
         user_id=user_id, search=search, content_type=content_type,
-        protected=protected, include_shared=include_shared
+        protected=protected, include_shared=include_shared, usage=usage
     )
     sort_col = _MEDIA_SORT_COLUMNS.get(sort_by, _MEDIA_SORT_COLUMNS['date'])
     direction = 'ASC' if str(sort_dir).lower() == 'asc' else 'DESC'
@@ -547,10 +557,10 @@ def get_all_pdf_media():
         ).fetchall()
 
 
-def get_media_count(user_id=None, search=None, content_type=None, protected=None, include_shared=False):
+def get_media_count(user_id=None, search=None, content_type=None, protected=None, include_shared=False, usage=None):
     where, params = _build_media_where(
         user_id=user_id, search=search, content_type=content_type,
-        protected=protected, include_shared=include_shared
+        protected=protected, include_shared=include_shared, usage=usage
     )
     with get_db() as conn:
         return conn.execute(

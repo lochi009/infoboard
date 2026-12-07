@@ -9,9 +9,6 @@ Diese Datei sammelt Ideen, Erweiterungswünsche und Konzepte für die Weiterentw
 - [ ] **Standard- bzw. Fallback-Anzeige-Inhalte (Thüringer Design Handbuch)**  
   Standard- bzw. Fallback-Inhalte gemäß dem offiziellen Thüringer Design Handbuch erstellen und als Standardbespielung hinzufügen.
 
-- [ ] **Medienbibliothek: Datei-Upload-Layout verbessern**  
-  Layout und Bedienung des Upload-Bereichs in der Medienbibliothek optisch und funktional verbessern.
-
 ---
 
 ## 🗓️ Als Nächstes geplant
@@ -21,6 +18,8 @@ Diese Datei sammelt Ideen, Erweiterungswünsche und Konzepte für die Weiterentw
 ---
 
 ## ✅ Bereits umgesetzt
+
+- [x] Überarbeitete Medienbibliothek & Drag-&-Drop-Upload: Moderne Drag-&-Drop-Upload-Zone mit Mehrfachauswahl (`multiple`), Dateiliste vor dem Absenden und direkter Admin-Besitzer-Vorauswahl; klickbare Mini-Thumbnails (`44 × 28 px`) in der Tabelle, einheitliche SVG-Aktionen (inkl. kompaktem Papierkorb-Icon ohne Spacer-Lücken), Verwendungs-Filter (*Aktiv in Playlist* / *Ungenutzt*), Mehrfachauswahl mit Sammelaktionen (*Schützen*, *Schutz aufheben*, *Besitzer setzen*, *Löschen*) sowie einheitliche Paginierungs-Fußzeile (`15 / 30 / 50` pro Seite) (`models.py`, `app.py`, `templates/admin.html`)
 
 - [x] Überarbeitetes Aktivitätsprotokoll (Logs): Kompakter Kopfbereich mit RAM-Puffer-Status-Pill, Direkt-Speichern und aufklappbarem `⚙ Einstellungen ▾`-Drawer; gerahmte Log-Karte mit einzeiliger Filterleiste (300-ms-Live-Suche mit Clear-Button, Kategorie-, Zeitraum-Filter `Heute`/`7`/`30` Tage und Level-Chips `Alle`/`Info`/`Warnung`/`Fehler`), Tages-Trennzeilen, farbigen Warn-/Fehler-Randmarkierungen, klickbaren Kategorie-Pills/IPs sowie wählbarer Seitengröße (`25`/`50`/`100`) (`models.py`, `app.py`, `templates/admin.html`)
 

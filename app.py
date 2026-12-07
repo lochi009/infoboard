@@ -1475,7 +1475,9 @@ def logout():
 @login_required
 def admin():
     page = max(1, request.args.get('page', 1, type=int))
-    per_page = 10
+    per_page = request.args.get('per_page', 15, type=int)
+    if per_page not in (15, 30, 50):
+        per_page = 15
 
     is_admin = current_user.is_admin
     displays = get_all_displays()
@@ -1488,6 +1490,9 @@ def admin():
     if media_protected not in ('0', '1'):
         media_protected = ''
     protected_flag = True if media_protected == '1' else (False if media_protected == '0' else None)
+    media_usage = request.args.get('media_usage', '').strip()
+    if media_usage not in ('active', 'unused'):
+        media_usage = ''
 
     valid_sorts = ('name', 'type', 'owner', 'date', 'size') if is_admin else ('name', 'type', 'date', 'size')
     media_sort = request.args.get('media_sort', 'date').strip()
@@ -1527,7 +1532,8 @@ def admin():
         total_media_unfiltered = get_media_count()
         total_media = get_media_count(
             user_id=media_filter_user_id, search=media_q,
-            content_type=media_type or None, protected=protected_flag
+            content_type=media_type or None, protected=protected_flag,
+            usage=media_usage or None
         )
         total_pages = max(1, (total_media + per_page - 1) // per_page) if total_media else 0
         if total_pages and page > total_pages:
@@ -1536,7 +1542,8 @@ def admin():
         media_list = get_all_media(
             limit=per_page, offset=offset, user_id=media_filter_user_id,
             search=media_q, content_type=media_type or None,
-            protected=protected_flag, sort_by=media_sort, sort_dir=media_dir
+            protected=protected_flag, sort_by=media_sort, sort_dir=media_dir,
+            usage=media_usage or None
         )
         all_media = get_all_media(user_id=target_user_id, include_shared=True) if target_user_id > 0 else get_all_media()
     else:
@@ -1549,7 +1556,8 @@ def admin():
         total_media_unfiltered = get_media_count(user_id=current_user.db_id, include_shared=True)
         total_media = get_media_count(
             user_id=current_user.db_id, search=media_q,
-            content_type=media_type or None, protected=protected_flag, include_shared=True
+            content_type=media_type or None, protected=protected_flag, include_shared=True,
+            usage=media_usage or None
         )
         total_pages = max(1, (total_media + per_page - 1) // per_page) if total_media else 0
         if total_pages and page > total_pages:
@@ -1559,11 +1567,11 @@ def admin():
             limit=per_page, offset=offset, user_id=current_user.db_id,
             search=media_q, content_type=media_type or None,
             protected=protected_flag, sort_by=media_sort, sort_dir=media_dir,
-            include_shared=True
+            include_shared=True, usage=media_usage or None
         )
         all_media = get_all_media(user_id=current_user.db_id, include_shared=True)
 
-    media_filters_active = bool(media_q or media_type or media_owner or media_protected)
+    media_filters_active = bool(media_q or media_type or media_owner or media_protected or media_usage)
 
     # For each display, resolve what's currently showing (Admin fallback)
     display_current = {}
@@ -1724,6 +1732,9 @@ def admin():
     media_thumbnails = {}
     for item in all_media:
         media_thumbnails[item['id']] = get_thumbnail_url(item, default_thumb_display_id, gallery_images_map)
+    for item in media_list:
+        if item['id'] not in media_thumbnails:
+            media_thumbnails[item['id']] = get_thumbnail_url(item, default_thumb_display_id, gallery_images_map)
     for d in displays:
         for pi in display_playlists[d['id']]:
             if pi['media_id'] not in media_thumbnails:
@@ -1783,6 +1794,7 @@ def admin():
         all_media=all_media,
         media_list=media_list,
         page=page,
+        per_page=per_page,
         total_pages=total_pages,
         total_media=total_media,
         total_media_unfiltered=total_media_unfiltered,
@@ -1790,6 +1802,7 @@ def admin():
         media_type=media_type,
         media_owner=media_owner,
         media_protected=media_protected,
+        media_usage=media_usage,
         media_sort=media_sort,
         media_dir=media_dir,
         media_filters_active=media_filters_active,
@@ -2318,46 +2331,79 @@ def regenerate_renders(display_id):
 @app.route('/admin/upload', methods=['POST'])
 @login_required
 def upload_file():
-    if 'file' not in request.files:
+    files = [f for f in request.files.getlist('file') if f and f.filename]
+    if not files:
         flash('Keine Datei ausgewählt', 'error')
         return redirect(url_for('admin'))
 
-    file = request.files['file']
-    if not file.filename:
-        flash('Keine Datei ausgewählt', 'error')
-        return redirect(url_for('admin'))
+    owner_user_id = current_user.db_id
+    if current_user.is_admin:
+        raw_owner = request.form.get('owner_user_id', '').strip()
+        if raw_owner:
+            try:
+                cand_owner = int(raw_owner)
+                if cand_owner in (-1, 0) or (cand_owner > 0 and get_user(cand_owner)):
+                    owner_user_id = cand_owner
+            except ValueError:
+                pass
 
-    ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
-    content_type = ALLOWED_EXTENSIONS.get(ext)
-    if not content_type:
+    displays = get_all_displays()
+    uploaded_names = []
+    pdf_count = 0
+    non_pdf_count = 0
+    skipped = []
+
+    for file in files:
+        ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
+        content_type = ALLOWED_EXTENSIONS.get(ext)
+        if not content_type:
+            skipped.append(file.filename)
+            continue
+
+        original_name = secure_filename(file.filename)
+        unique_filename = f'{uuid.uuid4()}.{ext}'
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], unique_filename)
+        file.save(filepath)
+        file_size = os.path.getsize(filepath)
+
+        media_id = add_media(
+            content_type, original_name, filename=unique_filename,
+            file_size=file_size, user_id=owner_user_id,
+        )
+        log_action('media', 'media_upload', details=f'{content_type.upper()} hochgeladen ({max(1, file_size // 1024)} KB)', target=original_name)
+        uploaded_names.append(original_name)
+
+        if content_type == 'pdf':
+            pdf_count += 1
+            threading.Thread(
+                target=_render_pdf_background,
+                args=(filepath, media_id, displays, app.config['UPLOAD_FOLDER']),
+                daemon=True,
+            ).start()
+        else:
+            non_pdf_count += 1
+
+    if not uploaded_names:
         flash('Nicht unterstütztes Dateiformat. Erlaubt: PDF, Bild (JPG/PNG/GIF/WebP), Video (MP4/WebM/MOV)', 'error')
         return redirect(url_for('admin'))
 
-    original_name = secure_filename(file.filename)
-    unique_filename = f'{uuid.uuid4()}.{ext}'
-    filepath = os.path.join(app.config['UPLOAD_FOLDER'], unique_filename)
-    file.save(filepath)
-    file_size = os.path.getsize(filepath)
+    deleted_count = cleanup_old_media(app.config['UPLOAD_FOLDER']) if non_pdf_count > 0 else 0
 
-    media_id = add_media(
-        content_type, original_name, filename=unique_filename,
-        file_size=file_size, user_id=current_user.db_id,
-    )
-    log_action('media', 'media_upload', details=f'{content_type.upper()} hochgeladen ({max(1, file_size // 1024)} KB)', target=original_name)
-
-    # For PDFs: render in background so the upload response is immediate
-    if content_type == 'pdf':
-        displays = get_all_displays()
-        threading.Thread(
-            target=_render_pdf_background,
-            args=(filepath, media_id, displays, app.config['UPLOAD_FOLDER']),
-            daemon=True,
-        ).start()
-        flash(f'"{original_name}" hochgeladen — wird gerendert…', 'success')
+    if len(uploaded_names) == 1:
+        if pdf_count == 1:
+            msg = f'"{uploaded_names[0]}" hochgeladen — wird gerendert…'
+        else:
+            msg = f'"{uploaded_names[0]}" erfolgreich hochgeladen'
     else:
-        deleted_count = cleanup_old_media(app.config['UPLOAD_FOLDER'])
-        msg = f'"{original_name}" erfolgreich hochgeladen'
-        flash(f'{msg}. {deleted_count} alte Datei(en) gelöscht.' if deleted_count else msg, 'success')
+        msg = f'{len(uploaded_names)} Dateien hochgeladen'
+        if pdf_count > 0:
+            msg += f' ({pdf_count} PDF{"s" if pdf_count != 1 else ""} im Hintergrund gerendert)'
+    if deleted_count:
+        msg += f'. {deleted_count} alte Datei(en) gelöscht.'
+    flash(msg, 'success')
+
+    if skipped:
+        flash(f'Übersprungen (nicht unterstütztes Format): {", ".join(skipped[:5])}', 'error')
 
     return redirect(url_for('admin'))
 
@@ -2508,11 +2554,93 @@ def update_media_owner_route(media_id):
 
     update_media_owner(media_id, new_user_id)
     log_action('media', 'media_owner_change', details=f'Besitzer geändert auf „{owner_name}“', target=media['original_name'])
-
     if is_ajax:
         return jsonify({'ok': True, 'user_id': new_user_id, 'owner_name': owner_name})
     flash(f'Besitzer von „{media["original_name"]}“ auf „{owner_name}“ geändert', 'success')
     return redirect(url_for('admin'))
+
+
+@app.route('/admin/media/bulk', methods=['POST'])
+@login_required
+def media_bulk_action():
+    data = request.get_json(silent=True) if request.is_json else None
+    if data:
+        action = (data.get('action') or '').strip()
+        raw_ids = data.get('media_ids') or []
+        raw_owner = data.get('owner_user_id')
+    else:
+        action = (request.form.get('action') or '').strip()
+        raw_ids = request.form.getlist('media_ids')
+        raw_owner = request.form.get('owner_user_id')
+
+    media_ids = []
+    seen = set()
+    for rid in raw_ids:
+        try:
+            mid = int(rid)
+            if mid not in seen:
+                seen.add(mid)
+                media_ids.append(mid)
+        except (TypeError, ValueError):
+            continue
+
+    if not media_ids or action not in ('protect', 'unprotect', 'delete', 'set_owner'):
+        return jsonify({'ok': False, 'error': 'Ungültige Auswahl oder Aktion'}), 400
+
+    if action == 'set_owner':
+        if not current_user.is_admin:
+            return jsonify({'ok': False, 'error': 'Nur Administratoren dürfen Besitzer ändern'}), 403
+        try:
+            new_owner_id = int(raw_owner)
+        except (TypeError, ValueError):
+            return jsonify({'ok': False, 'error': 'Ungültiger Besitzer'}), 400
+        if new_owner_id == -1:
+            owner_label = 'Alle'
+        elif new_owner_id == 0:
+            owner_label = 'Administrator'
+        else:
+            u = get_user(new_owner_id)
+            if not u:
+                return jsonify({'ok': False, 'error': 'Benutzer nicht gefunden'}), 404
+            owner_label = u['display_name']
+
+    processed = 0
+    for mid in media_ids:
+        media = get_media(mid)
+        if not media or not _can_access_media(media):
+            continue
+        if action == 'protect':
+            set_media_protected(mid, True)
+            processed += 1
+        elif action == 'unprotect':
+            set_media_protected(mid, False)
+            processed += 1
+        elif action == 'set_owner':
+            update_media_owner(mid, new_owner_id)
+            processed += 1
+        elif action == 'delete':
+            result = delete_media(mid)
+            if result:
+                _delete_media_files(result)
+                processed += 1
+
+    if processed == 0:
+        return jsonify({'ok': False, 'error': 'Keine berechtigten Einträge verarbeitet'}), 403
+
+    if action == 'protect':
+        log_action('media', 'media_bulk_protect', details=f'{processed} Medien vor automatischem Löschen geschützt')
+        msg = f'{processed} {"Eintrag" if processed == 1 else "Einträge"} geschützt'
+    elif action == 'unprotect':
+        log_action('media', 'media_bulk_unprotect', details=f'Löschschutz bei {processed} Medien aufgehoben')
+        msg = f'Löschschutz bei {processed} {"Eintrag" if processed == 1 else "Einträgen"} aufgehoben'
+    elif action == 'set_owner':
+        log_action('media', 'media_bulk_owner', details=f'Besitzer von {processed} Medien auf „{owner_label}“ geändert')
+        msg = f'Besitzer von {processed} {"Eintrag" if processed == 1 else "Einträgen"} auf „{owner_label}“ geändert'
+    else:
+        log_action('media', 'media_bulk_delete', details=f'{processed} Medien per Mehrfachauswahl gelöscht', level='warning')
+        msg = f'{processed} {"Eintrag" if processed == 1 else "Einträge"} gelöscht'
+
+    return jsonify({'ok': True, 'count': processed, 'message': msg})
 
 
 @app.route('/admin/settings', methods=['POST'])
