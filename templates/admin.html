@@ -4599,6 +4599,13 @@
         .logs-level-chip:hover {
             color: #0f172a;
         }
+        .logs-level-chip:focus {
+            outline: none;
+        }
+        .logs-level-chip:focus-visible {
+            outline: 2px solid #667eea;
+            outline-offset: 1px;
+        }
         .logs-level-chip.is-active {
             background: #fff;
             color: #1e293b;
@@ -4621,6 +4628,7 @@
             color: #475569;
             border: 1px solid #cbd5e1;
             font-weight: 600;
+            white-space: nowrap;
             display: inline-flex;
             align-items: center;
             gap: 4px;
@@ -4633,7 +4641,8 @@
             color: #1e293b;
         }
         .logs-filter-bar .btn-logs-reset:disabled {
-            display: none;
+            opacity: 0.42;
+            cursor: not-allowed;
         }
         .logs-table-wrap {
             overflow-x: auto;
@@ -6232,6 +6241,8 @@
             {% if media_filters_active %}
             <a href="{{ url_for('admin', view_user=view_user_id if is_admin else None, per_page=per_page if per_page != 15 else None, media_sort=media_sort if media_sort != 'date' else None, media_dir=media_dir if media_dir != 'desc' else None) }}"
                class="btn-outline btn-filter-reset">Zurücksetzen</a>
+            {% else %}
+            <button type="button" class="btn-outline btn-filter-reset" disabled style="opacity:0.42;cursor:not-allowed;">Zurücksetzen</button>
             {% endif %}
         </form>
 
