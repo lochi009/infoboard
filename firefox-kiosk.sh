@@ -84,18 +84,32 @@ FIREFOX_PID=""
 
 stop_firefox() {
     local pid="$1"
-    if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
-        return 0
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        pkill -TERM -P "$pid" 2>/dev/null || true
+        kill -TERM "$pid" 2>/dev/null || true
     fi
-    kill -TERM "$pid" 2>/dev/null || true
+    pkill -TERM -f "$PROFILE_DIR" 2>/dev/null || true
+
     local waited=0
-    while kill -0 "$pid" 2>/dev/null && [ "$waited" -lt 10 ]; do
+    while [ "$waited" -lt 10 ]; do
+        local alive=0
+        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            alive=1
+        elif pgrep -f "$PROFILE_DIR" >/dev/null 2>&1; then
+            alive=1
+        fi
+        if [ "$alive" -eq 0 ]; then
+            return 0
+        fi
         sleep 1
         waited=$((waited + 1))
     done
-    if kill -0 "$pid" 2>/dev/null; then
+
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        pkill -KILL -P "$pid" 2>/dev/null || true
         kill -KILL "$pid" 2>/dev/null || true
     fi
+    pkill -KILL -f "$PROFILE_DIR" 2>/dev/null || true
 }
 
 cleanup() {
