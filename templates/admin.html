@@ -2938,7 +2938,7 @@
         /* Media library header, filter, sort, usage & actions */
         .media-header-row {
             display: flex;
-            align-items: baseline;
+            align-items: center;
             justify-content: space-between;
             gap: 12px;
             margin-bottom: 12px;
@@ -2946,6 +2946,12 @@
         }
         .media-header-row h2 {
             margin-bottom: 0;
+        }
+        .media-header-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
         }
         .media-filter-count {
             font-size: 12.5px;
@@ -3301,46 +3307,6 @@
             color: #666;
         }
 
-        /* Global settings card */
-        .global-settings-row {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: flex-end;
-            gap: 12px;
-        }
-        .global-settings-row .form-group {
-            flex: 0 1 260px;
-            min-width: 200px;
-        }
-        .global-settings-row .form-group-days {
-            flex: 0 0 170px;
-            min-width: 150px;
-        }
-        .global-settings-row label {
-            white-space: nowrap;
-        }
-        .global-settings-row select,
-        .global-settings-row input[type="number"],
-        .global-settings-row button[type="submit"] {
-            height: 38px;
-        }
-        .global-settings-footer {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin-top: 14px;
-            padding-top: 12px;
-            border-top: 1px solid #eef1f5;
-        }
-        .global-settings-hint {
-            font-size: 12.5px;
-            color: #64748b;
-            line-height: 1.45;
-            flex: 1 1 300px;
-        }
-
         /* Preview lightbox modal */
         .preview-modal-backdrop {
             display: none;
@@ -3517,7 +3483,6 @@
         html[data-theme="dark"] .power-sched-item,
         html[data-theme="dark"] .display-power-sched-line,
         html[data-theme="dark"] .status-name,
-        html[data-theme="dark"] .global-settings-hint,
         html[data-theme="dark"] .checkbox-pill,
         html[data-theme="dark"] .ambient-check-label,
         html[data-theme="dark"] .playlist-add-dur,
@@ -3842,7 +3807,6 @@
         html[data-theme="dark"] .settings-subcard-title,
         html[data-theme="dark"] .settings-subcard-footer,
         html[data-theme="dark"] .layout-maintenance-bar,
-        html[data-theme="dark"] .global-settings-footer,
         html[data-theme="dark"] .content-section-divider,
         html[data-theme="dark"] .preview-modal-header,
         html[data-theme="dark"] .preview-modal-footer {
@@ -6194,14 +6158,57 @@
     <div class="section content-section-divider">
         <div class="media-header-row">
             <h2>{{ 'Medienbibliothek' if is_admin else ('Medienbibliothek von ' ~ current_user.display_name) }}</h2>
-            <span class="media-filter-count">
-                {% if media_filters_active %}
-                    {{ total_media }} von {{ total_media_unfiltered }} Einträgen
-                {% else %}
-                    {{ total_media }} {{ 'Eintrag' if total_media == 1 else 'Einträge' }}
+            <div class="media-header-actions">
+                <span class="media-filter-count">
+                    {% if media_filters_active %}
+                        {{ total_media }} von {{ total_media_unfiltered }} Einträgen
+                    {% else %}
+                        {{ total_media }} {{ 'Eintrag' if total_media == 1 else 'Einträge' }}
+                    {% endif %}
+                </span>
+                {% if is_admin %}
+                <button type="button" id="media-settings-toggle" class="btn-logs-action"
+                        onclick="toggleMediaSettingsDrawer()" aria-expanded="false" aria-controls="media-settings-drawer">⚙ Einstellungen ▾</button>
                 {% endif %}
-            </span>
+            </div>
         </div>
+
+        {% if is_admin %}
+        <div id="media-settings-drawer" class="logs-settings-card" style="display: none;">
+            <form method="POST" action="{{ url_for('update_global_settings') }}" class="logs-settings-form">
+                <div class="logs-settings-field">
+                    <label for="media-auto-cleanup-enabled">Automatisches Löschen alter Dateien</label>
+                    <select id="media-auto-cleanup-enabled" name="auto_cleanup_enabled" required>
+                        <option value="true"  {% if auto_cleanup_enabled == 'true'  %}selected{% endif %}>Aktiviert</option>
+                        <option value="false" {% if auto_cleanup_enabled == 'false' %}selected{% endif %}>Deaktiviert</option>
+                    </select>
+                </div>
+                <div class="logs-settings-field">
+                    <label for="media-auto-cleanup-days">Aufbewahrung (Tage)</label>
+                    <input type="number" id="media-auto-cleanup-days" name="auto_cleanup_days"
+                           value="{{ auto_cleanup_days }}" min="1" max="3650" required style="width: 96px;">
+                </div>
+                <button type="submit" class="btn-sm btn-primary">Einstellungen speichern</button>
+            </form>
+
+            <div class="logs-buffer-bar">
+                <div>
+                    {% if auto_cleanup_enabled == 'true' %}
+                        Ungeschützte, ungenutzte Inhalte älter als <strong>{{ auto_cleanup_days }} {{ 'Tag' if auto_cleanup_days == 1 else 'Tagen' }}</strong> werden automatisch gelöscht.
+                        Inhalte mit <strong>● Aktiv</strong> oder <strong>🔒</strong> bleiben dauerhaft erhalten.
+                    {% else %}
+                        Die automatische Bereinigung ist derzeit deaktiviert. Inhalte können dennoch über <strong>🔒</strong> geschützt werden.
+                    {% endif %}
+                </div>
+                <div class="logs-buffer-actions">
+                    <form method="POST" action="{{ url_for('manual_cleanup') }}"
+                          onsubmit="return confirm('Ungeschützte, ungenutzte Dateien älter als {{ auto_cleanup_days }} Tage jetzt löschen?');">
+                        <button type="submit" class="btn-sm btn-outline">Jetzt aufräumen</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endif %}
 
         <div class="media-library-card">
         <form method="GET" action="{{ url_for('admin') }}" class="media-filter-bar" id="media-filter-form">
@@ -6603,49 +6610,6 @@
             {% endif %}
         {% endif %}
     </div>
-
-    {% if is_admin %}
-    <!-- ===== GLOBAL SETTINGS ===== -->
-    <div class="section content-section-divider">
-        <h2>Globale Einstellungen</h2>
-        <div class="settings-subcard">
-            <div class="settings-subcard-title">Automatische Bereinigung</div>
-            <form method="POST" action="{{ url_for('update_global_settings') }}">
-                <div class="global-settings-row">
-                    <div class="form-group">
-                        <label>Automatisches Löschen alter Dateien</label>
-                        <select name="auto_cleanup_enabled" required>
-                            <option value="true"  {% if auto_cleanup_enabled == 'true'  %}selected{% endif %}>Aktiviert</option>
-                            <option value="false" {% if auto_cleanup_enabled == 'false' %}selected{% endif %}>Deaktiviert</option>
-                        </select>
-                    </div>
-                    <div class="form-group form-group-days">
-                        <label>Aufbewahrung (Tage)</label>
-                        <input type="number" name="auto_cleanup_days" value="{{ auto_cleanup_days }}" min="1" max="3650" required>
-                    </div>
-                    <div>
-                        <label>&nbsp;</label>
-                        <button type="submit" class="btn-success">Speichern</button>
-                    </div>
-                </div>
-            </form>
-            <div class="global-settings-footer">
-                <div class="global-settings-hint">
-                    {% if auto_cleanup_enabled == 'true' %}
-                        Ungeschützte, ungenutzte Inhalte älter als <strong>{{ auto_cleanup_days }} {{ 'Tag' if auto_cleanup_days == 1 else 'Tagen' }}</strong> werden automatisch gelöscht.
-                        Inhalte mit <strong>● Aktiv</strong> oder <strong>🔒</strong> bleiben dauerhaft erhalten.
-                    {% else %}
-                        Die automatische Bereinigung ist derzeit deaktiviert. Inhalte können dennoch über <strong>🔒</strong> geschützt werden.
-                    {% endif %}
-                </div>
-                <form method="POST" action="{{ url_for('manual_cleanup') }}"
-                      onsubmit="return confirm('Ungeschützte, ungenutzte Dateien älter als {{ auto_cleanup_days }} Tage jetzt löschen?');">
-                    <button type="submit" class="btn-outline">Jetzt aufräumen</button>
-                </form>
-            </div>
-        </div>
-    </div>
-    {% endif %}
     </div>{# end tab-content #}
 
     {% if is_admin %}
@@ -8539,6 +8503,17 @@
         if (ymd === yestYmd) return 'Gestern · ' + de;
         return de;
     }
+
+    window.toggleMediaSettingsDrawer = function() {
+        var drawer = document.getElementById('media-settings-drawer');
+        var btn = document.getElementById('media-settings-toggle');
+        if (!drawer || !btn) return;
+        var isOpen = drawer.style.display !== 'none';
+        drawer.style.display = isOpen ? 'none' : '';
+        btn.classList.toggle('is-open', !isOpen);
+        btn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+        btn.textContent = isOpen ? '⚙ Einstellungen ▾' : '⚙ Einstellungen ▴';
+    };
 
     window.toggleLogsSettingsDrawer = function() {
         var drawer = document.getElementById('logs-settings-drawer');
