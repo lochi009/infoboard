@@ -103,6 +103,10 @@ def init_db():
             "ALTER TABLE displays ADD COLUMN header_logo TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE displays ADD COLUMN ticker_enabled INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE displays ADD COLUMN ticker_speed INTEGER NOT NULL DEFAULT 60",
+            "ALTER TABLE displays ADD COLUMN browser_restart_mode TEXT NOT NULL DEFAULT 'off'",
+            "ALTER TABLE displays ADD COLUMN browser_restart_time TEXT NOT NULL DEFAULT '04:00'",
+            "ALTER TABLE displays ADD COLUMN browser_restart_weekday INTEGER NOT NULL DEFAULT 6",
+            "ALTER TABLE displays ADD COLUMN browser_restart_interval INTEGER NOT NULL DEFAULT 24",
         ):
             try:
                 conn.execute(_col_sql)
@@ -439,6 +443,8 @@ def update_display(display_id, **kwargs):
                'cycle_interval', 'background_color', 'progress_indicator', 'video_fit', 'ambient_bg',
                'layout_preset', 'cec_device', 'power_schedule_paused_from', 'power_schedule_paused_until',
                'burn_in_mode', 'burn_in_interval',
+               'browser_restart_mode', 'browser_restart_time',
+               'browser_restart_weekday', 'browser_restart_interval',
                'header_enabled', 'header_title', 'header_show_clock', 'header_logo',
                'ticker_enabled', 'ticker_speed'}
     fields = [(k, v) for k, v in kwargs.items() if k in allowed and v is not None]

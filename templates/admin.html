@@ -5085,7 +5085,8 @@
                                     <span class="layout-meta-value">{{ preset_info.label }}</span>
                                 </span>
                             </div>
-                            {% if is_admin and (d.cec_device or d.burn_in_mode in ('shift', 'standard')) %}
+                            {% set brm = d.browser_restart_mode or 'off' %}
+                            {% if is_admin and (d.cec_device or d.burn_in_mode in ('shift', 'standard') or brm in ('daily', 'weekly', 'interval')) %}
                             <div class="display-meta display-meta-layout">
                                 {% if d.cec_device %}
                                 <span class="meta-item">
@@ -5101,6 +5102,21 @@
                                             Standard ({{ d.burn_in_interval or 60 }} min)
                                         {% else %}
                                             Pixel-Shift
+                                        {% endif %}
+                                    </span>
+                                </span>
+                                {% endif %}
+                                {% if brm in ('daily', 'weekly', 'interval') %}
+                                {% set _br_days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] %}
+                                <span class="meta-item">
+                                    <span class="meta-label">Browser-Neustart:</span>
+                                    <span class="burnin-status-pill" title="Automatischer Firefox-Kiosk-Neustart aktiv">
+                                        {% if brm == 'daily' %}
+                                            Täglich {{ d.browser_restart_time or '04:00' }}
+                                        {% elif brm == 'weekly' %}
+                                            {{ _br_days[d.browser_restart_weekday if d.browser_restart_weekday is not none else 6] }} {{ d.browser_restart_time or '04:00' }}
+                                        {% else %}
+                                            Alle {{ d.browser_restart_interval or 24 }} h
                                         {% endif %}
                                     </span>
                                 </span>
@@ -5222,7 +5238,7 @@
                                     <input type="number" name="cycle_interval" value="{{ d.cycle_interval }}" min="1" required>
                                 </div>
                             </div>
-                            <div class="form-row" style="margin-bottom:0;">
+                            <div class="form-row">
                                 <div class="form-group">
                                     <label>Burn-In-Schutz (Geisterbilder)</label>
                                     <select name="burn_in_mode" onchange="toggleBurnInInterval({{ d.id }}, this.value)">
@@ -5240,6 +5256,52 @@
                                         <option value="60"  {% if bi == 60  %}selected{% endif %}>Alle 60 Minuten (~6 s)</option>
                                         <option value="120" {% if bi == 120 %}selected{% endif %}>Alle 120 Minuten (~6 s)</option>
                                         <option value="180" {% if bi == 180 %}selected{% endif %}>Alle 180 Minuten (~6 s)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            {% set br_mode = d.browser_restart_mode or 'off' %}
+                            {% set br_time = d.browser_restart_time or '04:00' %}
+                            {% set br_wd = d.browser_restart_weekday if d.browser_restart_weekday is not none else 6 %}
+                            {% set br_int = d.browser_restart_interval or 24 %}
+                            <div class="form-row" style="margin-bottom:0;">
+                                <div class="form-group">
+                                    <label>Regelmäßiger Browser-Neustart (Kiosk)</label>
+                                    <select name="browser_restart_mode" onchange="toggleBrowserRestartFields({{ d.id }}, this.value)">
+                                        <option value="off"      {% if br_mode == 'off'      %}selected{% endif %}>Aus</option>
+                                        <option value="daily"    {% if br_mode == 'daily'    %}selected{% endif %}>Täglich (Uhrzeit)</option>
+                                        <option value="weekly"   {% if br_mode == 'weekly'   %}selected{% endif %}>Wöchentlich (Tag &amp; Uhrzeit)</option>
+                                        <option value="interval" {% if br_mode == 'interval' %}selected{% endif %}>Nach Laufzeit (Stunden)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group form-group-sm" id="browser-restart-weekday-wrap-{{ d.id }}"
+                                     style="{% if br_mode != 'weekly' %}display:none;{% endif %}">
+                                    <label>Wochentag</label>
+                                    <select name="browser_restart_weekday" id="browser-restart-weekday-sel-{{ d.id }}" {% if br_mode != 'weekly' %}disabled{% endif %}>
+                                        <option value="0" {% if br_wd == 0 %}selected{% endif %}>Montag</option>
+                                        <option value="1" {% if br_wd == 1 %}selected{% endif %}>Dienstag</option>
+                                        <option value="2" {% if br_wd == 2 %}selected{% endif %}>Mittwoch</option>
+                                        <option value="3" {% if br_wd == 3 %}selected{% endif %}>Donnerstag</option>
+                                        <option value="4" {% if br_wd == 4 %}selected{% endif %}>Freitag</option>
+                                        <option value="5" {% if br_wd == 5 %}selected{% endif %}>Samstag</option>
+                                        <option value="6" {% if br_wd == 6 %}selected{% endif %}>Sonntag</option>
+                                    </select>
+                                </div>
+                                <div class="form-group form-group-sm" id="browser-restart-time-wrap-{{ d.id }}"
+                                     style="{% if br_mode not in ('daily', 'weekly') %}display:none;{% endif %}">
+                                    <label>Uhrzeit</label>
+                                    <input type="time" name="browser_restart_time" id="browser-restart-time-inp-{{ d.id }}"
+                                           value="{{ br_time }}" {% if br_mode not in ('daily', 'weekly') %}disabled{% endif %}>
+                                </div>
+                                <div class="form-group" id="browser-restart-interval-wrap-{{ d.id }}"
+                                     style="{% if br_mode != 'interval' %}display:none;{% endif %}">
+                                    <label>Neustart-Intervall</label>
+                                    <select name="browser_restart_interval" id="browser-restart-interval-sel-{{ d.id }}" {% if br_mode != 'interval' %}disabled{% endif %}>
+                                        <option value="6"   {% if br_int == 6   %}selected{% endif %}>Alle 6 Stunden</option>
+                                        <option value="12"  {% if br_int == 12  %}selected{% endif %}>Alle 12 Stunden</option>
+                                        <option value="24"  {% if br_int == 24  %}selected{% endif %}>Alle 24 Stunden</option>
+                                        <option value="48"  {% if br_int == 48  %}selected{% endif %}>Alle 48 Stunden</option>
+                                        <option value="72"  {% if br_int == 72  %}selected{% endif %}>Alle 72 Stunden</option>
+                                        <option value="168" {% if br_int == 168 %}selected{% endif %}>Alle 7 Tage (168 h)</option>
                                     </select>
                                 </div>
                             </div>
@@ -5271,6 +5333,11 @@
                                         onclick="triggerManualScreenWash({{ d.id }}, this)"
                                         title="Startet den ~6-sekündigen Screen-Wash einmalig sofort auf dem Display">
                                     Screen-Wash testen
+                                </button>
+                                <button type="button" class="btn-outline"
+                                        onclick="triggerManualBrowserRestart({{ d.id }}, this)"
+                                        title="Startet Firefox auf dem Kiosk-Display mit frischem RAM-Profil neu (erfordert firefox-kiosk.sh)">
+                                    ↻ Browser neu starten
                                 </button>
                                 {% if displays|length > 1 %}
                                 <form method="POST" action="{{ url_for('delete_display_route', display_id=d.id) }}"
@@ -7134,6 +7201,26 @@
         if (sel) sel.disabled = !isStd;
     }
 
+    function toggleBrowserRestartFields(displayId, mode) {
+        var showWeekday  = (mode === 'weekly');
+        var showTime     = (mode === 'daily' || mode === 'weekly');
+        var showInterval = (mode === 'interval');
+
+        var wdWrap  = document.getElementById('browser-restart-weekday-wrap-' + displayId);
+        var wdSel   = document.getElementById('browser-restart-weekday-sel-' + displayId);
+        var tmWrap  = document.getElementById('browser-restart-time-wrap-' + displayId);
+        var tmInp   = document.getElementById('browser-restart-time-inp-' + displayId);
+        var intWrap = document.getElementById('browser-restart-interval-wrap-' + displayId);
+        var intSel  = document.getElementById('browser-restart-interval-sel-' + displayId);
+
+        if (wdWrap)  wdWrap.style.display  = showWeekday ? '' : 'none';
+        if (wdSel)   wdSel.disabled        = !showWeekday;
+        if (tmWrap)  tmWrap.style.display  = showTime ? '' : 'none';
+        if (tmInp)   tmInp.disabled        = !showTime;
+        if (intWrap) intWrap.style.display = showInterval ? '' : 'none';
+        if (intSel)  intSel.disabled       = !showInterval;
+    }
+
     function toggleHeaderFields(displayId, enabled) {
         var clockWrap = document.getElementById('header-clock-wrap-' + displayId);
         var clockCb   = document.getElementById('header-clock-' + displayId);
@@ -7242,6 +7329,39 @@
                 }
                 clearTimeout(msg._t);
                 msg._t = setTimeout(function() { msg.style.display = 'none'; }, 6000);
+            })
+            .catch(function() {
+                if (btn) btn.disabled = false;
+                if (msg) {
+                    msg.style.display = 'block';
+                    msg.style.color = '#dc3545';
+                    msg.textContent = 'Fehler beim Auslösen.';
+                }
+            });
+    }
+
+    function triggerManualBrowserRestart(displayId, btn) {
+        if (!confirm('Firefox auf diesem Kiosk-Display jetzt neu starten?')) return;
+        var msg = document.getElementById('screen-wash-msg-' + displayId);
+        if (btn) btn.disabled = true;
+        fetch('/admin/display/' + displayId + '/browser-restart', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (btn) btn.disabled = false;
+                if (!msg) return;
+                msg.style.display = 'block';
+                if (data.ok) {
+                    msg.style.color = '#28a745';
+                    msg.textContent = '✓ Browser-Neustart ausgelöst – Kiosk startet in bis zu 30 Sekunden neu.';
+                } else {
+                    msg.style.color = '#dc3545';
+                    msg.textContent = data.error || 'Fehler beim Auslösen.';
+                }
+                clearTimeout(msg._t);
+                msg._t = setTimeout(function() { msg.style.display = 'none'; }, 8000);
             })
             .catch(function() {
                 if (btn) btn.disabled = false;

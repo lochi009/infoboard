@@ -241,8 +241,9 @@ cec_scheduler = CecPowerScheduler(
     get_display_power_schedule,
     on_log_event=_cec_log_callback,
 )
-_manual_screen_wash_tokens = {}  # {display_id: float timestamp}
-_display_heartbeats = {}         # {display_id: {'last_seen': float, 'ip': str}}
+_manual_screen_wash_tokens = {}      # {display_id: float timestamp}
+_manual_browser_restart_tokens = {}  # {display_id: float timestamp}
+_display_heartbeats = {}             # {display_id: {'last_seen': float, 'ip': str}}
 _heartbeat_lock = threading.Lock()
 HEARTBEAT_ONLINE_THRESHOLD_SEC = 35  # 3x 10s poll interval + 5s grace
 
@@ -1337,6 +1338,47 @@ def display_api(slug):
     return jsonify(response)
 
 
+def _kiosk_config_payload(display):
+    """Lightweight read-only kiosk configuration for firefox-kiosk.sh."""
+    now = datetime.now()
+    keys = display.keys()
+    mode = (display['browser_restart_mode'] or 'off') if 'browser_restart_mode' in keys else 'off'
+    restart_time = (display['browser_restart_time'] or '04:00') if 'browser_restart_time' in keys else '04:00'
+    weekday = display['browser_restart_weekday'] if ('browser_restart_weekday' in keys and display['browser_restart_weekday'] is not None) else 6
+    interval = (display['browser_restart_interval'] or 24) if 'browser_restart_interval' in keys else 24
+    return {
+        'display_id': display['id'],
+        'slug': display['slug'],
+        'browser_restart_mode': mode,
+        'browser_restart_time': restart_time,
+        'browser_restart_weekday': int(weekday),
+        'browser_restart_interval': int(interval),
+        'browser_restart_trigger': _manual_browser_restart_tokens.get(display['id'], 0),
+        'server_time': now.strftime('%Y-%m-%d %H:%M:%S'),
+        'server_date': now.strftime('%Y-%m-%d'),
+        'server_hhmm': now.strftime('%H:%M'),
+        'server_weekday': now.weekday(),
+    }
+
+
+@app.route('/api/kiosk')
+def kiosk_config_default_api():
+    """Kiosk configuration for the default (first) display."""
+    displays = get_all_displays()
+    if not displays:
+        return jsonify({'error': 'Kein Display vorhanden'}), 404
+    return jsonify(_kiosk_config_payload(displays[0]))
+
+
+@app.route('/api/display/<slug>/kiosk')
+def kiosk_config_api(slug):
+    """Kiosk configuration (browser restart schedule & manual trigger) for a display."""
+    display = get_display_by_slug(slug)
+    if not display:
+        return jsonify({'error': 'Display nicht gefunden'}), 404
+    return jsonify(_kiosk_config_payload(display))
+
+
 @app.route('/api/display/<slug>/zone/<int:zone_index>/current')
 def zone_api(slug, zone_index):
     """API endpoint: current content info for a specific zone of a display."""
@@ -1967,6 +2009,29 @@ def update_display_settings(display_id):
         cycle_interval = request.form.get('cycle_interval', type=int)
         burn_in_mode = request.form.get('burn_in_mode', 'off').strip()
         burn_in_interval = request.form.get('burn_in_interval', type=int) or display['burn_in_interval'] or 60
+        browser_restart_mode = request.form.get('browser_restart_mode', 'off').strip()
+        raw_restart_time = request.form.get('browser_restart_time', '').strip()
+        existing_restart_time = (display['browser_restart_time'] or '04:00') if 'browser_restart_time' in display.keys() else '04:00'
+        existing_restart_weekday = display['browser_restart_weekday'] if ('browser_restart_weekday' in display.keys() and display['browser_restart_weekday'] is not None) else 6
+        existing_restart_interval = (display['browser_restart_interval'] or 24) if 'browser_restart_interval' in display.keys() else 24
+
+        browser_restart_time = existing_restart_time
+        if raw_restart_time:
+            try:
+                browser_restart_time = normalize_time_str(raw_restart_time) or existing_restart_time
+            except ValueError:
+                errors.append('Ungültige Uhrzeit für Browser-Neustart (erwartet HH:MM)')
+
+        raw_restart_weekday = request.form.get('browser_restart_weekday')
+        if raw_restart_weekday is not None and raw_restart_weekday != '':
+            try:
+                browser_restart_weekday = int(raw_restart_weekday)
+            except ValueError:
+                browser_restart_weekday = -1
+        else:
+            browser_restart_weekday = existing_restart_weekday
+
+        browser_restart_interval = request.form.get('browser_restart_interval', type=int) or existing_restart_interval
 
         if not name:
             errors.append('Name darf nicht leer sein')
@@ -1980,6 +2045,12 @@ def update_display_settings(display_id):
             errors.append('Ungültiger Burn-In-Schutz-Modus')
         if not burn_in_interval or burn_in_interval < 10 or burn_in_interval > 1440:
             errors.append('Ungültiges Screen-Wash-Intervall (10–1440 Minuten)')
+        if browser_restart_mode not in ('off', 'daily', 'weekly', 'interval'):
+            errors.append('Ungültiger Modus für Browser-Neustart')
+        if browser_restart_weekday < 0 or browser_restart_weekday > 6:
+            errors.append('Ungültiger Wochentag für Browser-Neustart')
+        if not browser_restart_interval or browser_restart_interval < 1 or browser_restart_interval > 720:
+            errors.append('Ungültiges Browser-Neustart-Intervall (1–720 Stunden)')
 
         updates.update(
             name=name,
@@ -1988,6 +2059,10 @@ def update_display_settings(display_id):
             cycle_interval=cycle_interval,
             burn_in_mode=burn_in_mode,
             burn_in_interval=burn_in_interval,
+            browser_restart_mode=browser_restart_mode,
+            browser_restart_time=browser_restart_time,
+            browser_restart_weekday=browser_restart_weekday,
+            browser_restart_interval=browser_restart_interval,
         )
 
     if save_appearance:
@@ -2141,6 +2216,25 @@ def trigger_display_screen_wash(display_id):
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         return jsonify({'ok': True, 'trigger': token})
     flash(f'Screen-Wash für „{display["name"]}“ ausgelöst.', 'success')
+    return redirect(url_for('admin'))
+
+
+@app.route('/admin/display/<int:display_id>/browser-restart', methods=['POST'])
+@admin_required
+def trigger_display_browser_restart(display_id):
+    display = get_display(display_id)
+    if not display:
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return jsonify({'ok': False, 'error': 'Display nicht gefunden'}), 404
+        flash('Display nicht gefunden', 'error')
+        return redirect(url_for('admin'))
+
+    token = time.time()
+    _manual_browser_restart_tokens[display_id] = token
+    log_action('display', 'browser_restart', details='Manueller Browser-Neustart ausgelöst', target=display['name'])
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return jsonify({'ok': True, 'trigger': token})
+    flash(f'Browser-Neustart für „{display["name"]}“ ausgelöst.', 'success')
     return redirect(url_for('admin'))
 
 
