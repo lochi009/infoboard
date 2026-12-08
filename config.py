@@ -1,23 +1,25 @@
 import json
 import os
 
-CONFIG_FILE = 'config.json'
+CONFIG_FILE = os.environ.get('INFOBOARD_CONFIG', 'config.json')
 
 
 class Config:
     """Configuration management for the application."""
 
-    def __init__(self):
+    def __init__(self, config_file=None):
+        self._config_file = config_file
         self.config = self._load_config()
 
     def _load_config(self):
         """Load configuration from JSON file."""
-        if not os.path.exists(CONFIG_FILE):
+        path = self._config_file or os.environ.get('INFOBOARD_CONFIG', CONFIG_FILE)
+        if not os.path.exists(path):
             raise FileNotFoundError(
-                f"{CONFIG_FILE} not found. Please create it from config.json.example"
+                f"{path} not found. Please create it from config.json.example"
             )
 
-        with open(CONFIG_FILE, 'r') as f:
+        with open(path, 'r', encoding='utf-8') as f:
             return json.load(f)
 
     def get(self, key, default=None):

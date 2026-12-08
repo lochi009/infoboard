@@ -3,7 +3,7 @@ import os
 from datetime import datetime
 from contextlib import contextmanager
 
-DATABASE_PATH = 'infoboard.db'
+DATABASE_PATH = os.environ.get('INFOBOARD_DB', 'infoboard.db')
 
 
 @contextmanager
@@ -24,10 +24,22 @@ def get_db():
 
 
 def init_db():
-    """Initialize the database with required tables and migrate legacy data."""
+    """Initialize the database with the complete current schema.
+
+    - Fresh databases receive all tables/columns directly in CREATE TABLE and have
+      all existing migrations recorded as baseline in schema_migrations.
+    - Existing databases delegate schema upgrades to migrate.py (single source of truth).
+    """
+    import migrate
+
     with get_db() as conn:
         # WAL mode minimizes SD card write amplification compared to rollback journals
         conn.execute('PRAGMA journal_mode=WAL')
+
+        existed_before = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='displays'"
+        ).fetchone() is not None
+
         conn.execute('''
             CREATE TABLE IF NOT EXISTS displays (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -39,79 +51,26 @@ def init_db():
                 cycle_interval INTEGER NOT NULL DEFAULT 10,
                 background_color TEXT NOT NULL DEFAULT '#ffffff',
                 progress_indicator TEXT NOT NULL DEFAULT 'countdown',
-                video_fit TEXT NOT NULL DEFAULT 'contain'
+                video_fit TEXT NOT NULL DEFAULT 'contain',
+                ambient_bg INTEGER NOT NULL DEFAULT 1,
+                layout_preset TEXT NOT NULL DEFAULT 'fullscreen',
+                cec_device TEXT NOT NULL DEFAULT '',
+                power_schedule_paused_until TEXT NOT NULL DEFAULT '',
+                power_schedule_paused_from TEXT NOT NULL DEFAULT '',
+                burn_in_mode TEXT NOT NULL DEFAULT 'off',
+                burn_in_interval INTEGER NOT NULL DEFAULT 60,
+                header_enabled INTEGER NOT NULL DEFAULT 0,
+                header_title TEXT NOT NULL DEFAULT '',
+                header_show_clock INTEGER NOT NULL DEFAULT 1,
+                header_logo TEXT NOT NULL DEFAULT '',
+                ticker_enabled INTEGER NOT NULL DEFAULT 0,
+                ticker_speed INTEGER NOT NULL DEFAULT 60,
+                browser_restart_mode TEXT NOT NULL DEFAULT 'off',
+                browser_restart_time TEXT NOT NULL DEFAULT '04:00',
+                browser_restart_weekday INTEGER NOT NULL DEFAULT 6,
+                browser_restart_interval INTEGER NOT NULL DEFAULT 24
             )
         ''')
-
-        # Migrate: add video_fit column if upgrading from older schema
-        try:
-            conn.execute("ALTER TABLE displays ADD COLUMN video_fit TEXT NOT NULL DEFAULT 'contain'")
-        except Exception:
-            pass  # Column already exists
-
-        # Migrate: add ambient_bg column if upgrading from older schema
-        try:
-            conn.execute("ALTER TABLE displays ADD COLUMN ambient_bg INTEGER NOT NULL DEFAULT 1")
-        except Exception:
-            pass  # Column already exists
-
-        # Migrate: add layout_preset column if upgrading from older schema
-        try:
-            conn.execute("ALTER TABLE displays ADD COLUMN layout_preset TEXT NOT NULL DEFAULT 'fullscreen'")
-        except Exception:
-            pass  # Column already exists
-
-        # Migrate: add cec_device column if upgrading from older schema
-        try:
-            conn.execute("ALTER TABLE displays ADD COLUMN cec_device TEXT NOT NULL DEFAULT ''")
-        except Exception:
-            pass  # Column already exists
-
-        # Migrate: add power_schedule_paused_from/until columns if upgrading from older schema
-        try:
-            conn.execute("ALTER TABLE displays ADD COLUMN power_schedule_paused_until TEXT NOT NULL DEFAULT ''")
-        except Exception:
-            pass  # Column already exists
-
-        try:
-            conn.execute("ALTER TABLE displays ADD COLUMN power_schedule_paused_from TEXT NOT NULL DEFAULT ''")
-        except Exception:
-            pass  # Column already exists
-
-        conn.execute('''
-            CREATE UNIQUE INDEX IF NOT EXISTS idx_displays_cec_device
-            ON displays(cec_device)
-            WHERE cec_device != ''
-        ''')
-
-        # Migrate: add burn-in protection columns if upgrading from older schema
-        try:
-            conn.execute("ALTER TABLE displays ADD COLUMN burn_in_mode TEXT NOT NULL DEFAULT 'off'")
-        except Exception:
-            pass  # Column already exists
-
-        try:
-            conn.execute("ALTER TABLE displays ADD COLUMN burn_in_interval INTEGER NOT NULL DEFAULT 60")
-        except Exception:
-            pass  # Column already exists
-
-        # Migrate: add header & ticker columns if upgrading from older schema
-        for _col_sql in (
-            "ALTER TABLE displays ADD COLUMN header_enabled INTEGER NOT NULL DEFAULT 0",
-            "ALTER TABLE displays ADD COLUMN header_title TEXT NOT NULL DEFAULT ''",
-            "ALTER TABLE displays ADD COLUMN header_show_clock INTEGER NOT NULL DEFAULT 1",
-            "ALTER TABLE displays ADD COLUMN header_logo TEXT NOT NULL DEFAULT ''",
-            "ALTER TABLE displays ADD COLUMN ticker_enabled INTEGER NOT NULL DEFAULT 0",
-            "ALTER TABLE displays ADD COLUMN ticker_speed INTEGER NOT NULL DEFAULT 60",
-            "ALTER TABLE displays ADD COLUMN browser_restart_mode TEXT NOT NULL DEFAULT 'off'",
-            "ALTER TABLE displays ADD COLUMN browser_restart_time TEXT NOT NULL DEFAULT '04:00'",
-            "ALTER TABLE displays ADD COLUMN browser_restart_weekday INTEGER NOT NULL DEFAULT 6",
-            "ALTER TABLE displays ADD COLUMN browser_restart_interval INTEGER NOT NULL DEFAULT 24",
-        ):
-            try:
-                conn.execute(_col_sql)
-            except Exception:
-                pass  # Column already exists
 
         conn.execute('''
             CREATE TABLE IF NOT EXISTS display_tickers (
@@ -138,18 +97,6 @@ def init_db():
                 protected INTEGER NOT NULL DEFAULT 0
             )
         ''')
-
-        # Migrate: add scale_to_fit column if upgrading from older schema
-        try:
-            conn.execute("ALTER TABLE media_items ADD COLUMN scale_to_fit INTEGER NOT NULL DEFAULT 0")
-        except Exception:
-            pass  # Column already exists
-
-        # Migrate: add protected column if upgrading from older schema
-        try:
-            conn.execute("ALTER TABLE media_items ADD COLUMN protected INTEGER NOT NULL DEFAULT 0")
-        except Exception:
-            pass  # Column already exists
 
         conn.execute('''
             CREATE TABLE IF NOT EXISTS pdf_renders (
@@ -191,7 +138,9 @@ def init_db():
                 display_id INTEGER NOT NULL,
                 media_id INTEGER NOT NULL,
                 duration INTEGER NOT NULL DEFAULT 10,
-                position INTEGER NOT NULL DEFAULT 0
+                position INTEGER NOT NULL DEFAULT 0,
+                spread_mode TEXT NOT NULL DEFAULT 'none',
+                user_id INTEGER NOT NULL DEFAULT 0
             )
         ''')
 
@@ -214,19 +163,11 @@ def init_db():
                 media_id INTEGER NOT NULL,
                 duration INTEGER NOT NULL DEFAULT 10,
                 position INTEGER NOT NULL DEFAULT 0,
+                spread_mode TEXT NOT NULL DEFAULT 'none',
+                user_id INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY (zone_id) REFERENCES zones(id)
             )
         ''')
-
-        # Migrate: add spread_mode to playlist tables if upgrading
-        try:
-            conn.execute("ALTER TABLE playlist_items ADD COLUMN spread_mode TEXT NOT NULL DEFAULT 'none'")
-        except Exception:
-            pass  # Column already exists
-        try:
-            conn.execute("ALTER TABLE zone_playlist_items ADD COLUMN spread_mode TEXT NOT NULL DEFAULT 'none'")
-        except Exception:
-            pass  # Column already exists
 
         # Multi-user tables
         conn.execute('''
@@ -275,13 +216,7 @@ def init_db():
             )
         ''')
 
-        for table in ('media_items', 'playlist_items', 'zone_playlist_items'):
-            try:
-                conn.execute(f'ALTER TABLE {table} ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0')
-            except Exception:
-                pass  # Column already exists
-
-        # Global settings (auto-cleanup only; display settings live in displays table)
+        # Global settings (auto-cleanup & logs; display settings live in displays table)
         conn.execute('''
             CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
@@ -375,6 +310,21 @@ def init_db():
                 ('Standard', 'default', 1920, 1080, selected_media_id,
                  cycle_interval, background_color, progress_indicator)
             )
+
+        if not existed_before:
+            migrate.record_baseline(conn)
+
+    # Apply any pending numbered migrations on existing databases
+    if existed_before:
+        migrate.apply_migrations(DATABASE_PATH, verbose=False)
+
+    # Ensure unique partial index exists (requires cec_device column to exist first)
+    with get_db() as conn:
+        conn.execute('''
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_displays_cec_device
+            ON displays(cec_device)
+            WHERE cec_device != ''
+        ''')
 
 
 # ---------- global settings ----------
@@ -485,7 +435,7 @@ def add_media(content_type, original_name, filename=None, url=None, file_size=0,
             '''INSERT INTO media_items
                (content_type, filename, original_name, url, upload_date, file_size, scale_to_fit, user_id)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
-            (content_type, filename, original_name, url, datetime.now(), file_size, 1 if scale_to_fit else 0, user_id)
+            (content_type, filename, original_name, url, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), file_size, 1 if scale_to_fit else 0, user_id)
         )
         return conn.execute('SELECT last_insert_rowid()').fetchone()[0]
 
@@ -882,7 +832,7 @@ def cleanup_old_media(upload_folder):
         return 0
 
     cleanup_days = int(get_setting('auto_cleanup_days', '180'))
-    cutoff_date = datetime.now() - timedelta(days=cleanup_days)
+    cutoff_date = (datetime.now() - timedelta(days=cleanup_days)).strftime('%Y-%m-%d %H:%M:%S')
 
     with get_db() as conn:
         # Collect all actively-selected media IDs across displays and playlists
@@ -1047,7 +997,7 @@ def add_gallery(name, user_id=0):
     with get_db() as conn:
         conn.execute(
             'INSERT INTO media_items (content_type, original_name, upload_date, file_size, user_id) VALUES (?, ?, ?, ?, ?)',
-            ('gallery', name, datetime.now(), 0, user_id)
+            ('gallery', name, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 0, user_id)
         )
         return conn.execute('SELECT last_insert_rowid()').fetchone()[0]
 
@@ -1247,7 +1197,7 @@ def create_user(username, password_hash, display_name, role='user'):
     with get_db() as conn:
         conn.execute(
             'INSERT INTO users (username, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?)',
-            (username, password_hash, display_name, role, datetime.now())
+            (username, password_hash, display_name, role, datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
         )
         return conn.execute('SELECT last_insert_rowid()').fetchone()[0]
 
@@ -1484,7 +1434,7 @@ def set_display_ticker(display_id, user_id, text):
                    ON CONFLICT(display_id, user_id) DO UPDATE SET
                        text = excluded.text,
                        updated_at = excluded.updated_at''',
-                (display_id, user_id, cleaned, datetime.now())
+                (display_id, user_id, cleaned, datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
             )
 
 

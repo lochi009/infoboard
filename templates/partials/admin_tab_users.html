@@ -1,0 +1,227 @@
+    <div id="tab-users" style="display:none">
+    <!-- ===== USERS ===== -->
+    <div class="section">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h2 style="margin-bottom: 0;">Benutzerverwaltung</h2>
+            <button type="button" class="btn btn-sm btn-success" id="btn-new-user" onclick="toggleNewUserForm()">
+                + Neuer Benutzer
+            </button>
+        </div>
+
+        <div class="form-bg" id="new-user-form" style="display: none; margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="font-size: 15px; font-weight: 600; color: #333; margin: 0;">Neuen Benutzer anlegen</h3>
+                <button type="button" class="btn-sm btn-secondary" onclick="toggleNewUserForm()" style="padding: 2px 8px; font-size: 11px;">✕ Schließen</button>
+            </div>
+            <form method="POST" action="{{ url_for('users_create') }}">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Bezeichnung / Name</label>
+                        <input type="text" name="display_name" placeholder="z.B. Team Vertrieb" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Benutzername (Login)</label>
+                        <input type="text" name="username" placeholder="z.B. vertrieb" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Passwort</label>
+                        <input type="password" name="password" placeholder="Passwort festlegen" required>
+                    </div>
+                    <div>
+                        <label>&nbsp;</label>
+                        <button type="submit" class="btn-success">Anlegen</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        {% if displays and users %}
+        <div class="users-week-overview">
+            <div class="users-week-overview-title">Wochenbelegung (Klick öffnet Benutzer)</div>
+            {% for d in displays %}
+            {% set preset_key = d.layout_preset or 'fullscreen' %}
+            {% set preset_info = layout_presets.get(preset_key, layout_presets['fullscreen']) %}
+            {% set sched = display_schedules.get(d.id, {}) %}
+            <div class="week-overview-display">
+                <div class="week-overview-display-name">
+                    {{ d.name }} <span>({{ preset_info.label }})</span>
+                </div>
+                <div class="week-strip-grid">
+                    {% for wd in range(7) %}
+                    {% set day_owner = sched.get(wd, 0) %}
+                    {% if day_owner != 0 and day_owner in users_by_id %}
+                    <button type="button"
+                            class="week-strip-cell is-user{% if wd == today_weekday %} is-today{% endif %}"
+                            onclick="focusUserCard({{ day_owner }})"
+                            title="{{ users_by_id[day_owner].display_name }} bearbeiten">
+                        <span class="week-strip-day">
+                            {{ weekdays_short[wd] }}
+                            {% if wd == today_weekday %}<span class="week-strip-today-dot">● Heute</span>{% endif %}
+                        </span>
+                        <span class="week-strip-owner">{{ users_by_id[day_owner].display_name }}</span>
+                    </button>
+                    {% else %}
+                    <div class="week-strip-cell is-admin{% if wd == today_weekday %} is-today{% endif %}">
+                        <span class="week-strip-day">
+                            {{ weekdays_short[wd] }}
+                            {% if wd == today_weekday %}<span class="week-strip-today-dot">● Heute</span>{% endif %}
+                        </span>
+                        <span class="week-strip-owner">Admin</span>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if users %}
+            {% for u in users %}
+            {% set name_parts = u.display_name.split() %}
+            {% set initials = (name_parts[0][0] + name_parts[1][0]) if name_parts|length > 1 else u.display_name[:2] %}
+            <div class="user-card" id="user-card-{{ u.id }}">
+                <div class="user-card-header">
+                    <div class="user-identity">
+                        <span class="user-avatar" aria-hidden="true">{{ initials }}</span>
+                        <div class="user-name-wrap">
+                            <span class="user-name">{{ u.display_name }}</span>
+                            <span class="user-handle">@{{ u.username }}</span>
+                        </div>
+                    </div>
+
+                    <div class="user-summary">
+                        {% for d in displays %}
+                        {% set preset_key = d.layout_preset or 'fullscreen' %}
+                        {% set preset_info = layout_presets.get(preset_key, layout_presets['fullscreen']) %}
+                        {% set u_perms = user_zone_perms.get(u.id, {}).get(d.id, []) %}
+                        {% set sched = display_schedules.get(d.id, {}) %}
+                        {% set ns = namespace(days=[]) %}
+                        {% for wd in range(7) %}
+                            {% if sched.get(wd, 0) == u.id %}
+                                {% set ns.days = ns.days + [wd] %}
+                            {% endif %}
+                        {% endfor %}
+                        <div class="user-summary-row">
+                            {% if displays|length > 1 %}
+                            <span class="user-summary-display">{{ d.name }}</span>
+                            {% endif %}
+                            <div class="user-day-pills">
+                                {% if ns.days %}
+                                    {% for wd in ns.days %}
+                                    <span class="user-day-badge{% if wd == today_weekday %} is-today{% endif %}">{{ weekdays_short[wd] }}</span>
+                                    {% endfor %}
+                                {% else %}
+                                    <span class="user-summary-muted">Keine Tage</span>
+                                {% endif %}
+                            </div>
+                            <div class="user-zone-badges">
+                                {% if u_perms %}
+                                    {% for zi in range(preset_info.zones) %}
+                                        {% if zi in u_perms %}
+                                        <span class="user-zone-badge">{{ preset_info.zone_labels[zi] }}</span>
+                                        {% endif %}
+                                    {% endfor %}
+                                {% else %}
+                                    <span class="user-summary-muted">Keine Bereiche</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="actions">
+                        <a href="{{ url_for('admin', view_user=u.id) }}" class="btn btn-sm btn-info"
+                           onclick="sessionStorage.setItem('adminTab', 'displays');">Playlists öffnen</a>
+                        <button type="button" class="btn-sm drawer-toggle-btn" id="btn-toggle-user-{{ u.id }}"
+                                onclick="toggleUserCard({{ u.id }})">✎ Bearbeiten ▾</button>
+                    </div>
+                </div>
+
+                <div class="user-card-drawer" id="user-drawer-{{ u.id }}" style="display: none;">
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title">Bereichs-Freigaben &amp; Wochentage</div>
+                        <div class="user-drawer-hint">Nicht angehakte Bereiche bleiben beim Administrator. Bereits vergebene Wochentage können hier direkt übernommen werden.</div>
+                        <form method="POST" action="{{ url_for('users_access', user_id=u.id) }}">
+                            {% for d in displays %}
+                            {% set preset_key = d.layout_preset or 'fullscreen' %}
+                            {% set preset_info = layout_presets.get(preset_key, layout_presets['fullscreen']) %}
+                            {% set u_perms = user_zone_perms.get(u.id, {}).get(d.id, []) %}
+                            {% set sched = display_schedules.get(d.id, {}) %}
+                            <div class="access-display-box">
+                                <div class="access-display-title">
+                                    {{ d.name }} <span style="font-weight:400; color:#888; font-size:12px;">({{ preset_info.label }})</span>
+                                </div>
+                                <div class="access-display-grid">
+                                    <div>
+                                        <div class="access-sublabel">Freigegebene Bereiche</div>
+                                        <div class="checkbox-group">
+                                            {% for zi in range(preset_info.zones) %}
+                                            <label class="checkbox-pill">
+                                                <input type="checkbox" name="zones_{{ d.id }}" value="{{ zi }}" {% if zi in u_perms %}checked{% endif %}>
+                                                {{ preset_info.zone_labels[zi] }}
+                                            </label>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="access-sublabel">Zugewiesene Wochentage</div>
+                                        <div class="checkbox-group">
+                                            {% for wd in range(7) %}
+                                            {% set day_owner = sched.get(wd, 0) %}
+                                            {% set is_taken = day_owner != 0 and day_owner != u.id and day_owner in users_by_id %}
+                                            <label class="checkbox-pill{% if is_taken %} is-taken{% endif %}">
+                                                <input type="checkbox" name="weekdays_{{ d.id }}" value="{{ wd }}" {% if day_owner == u.id %}checked{% endif %}>
+                                                {{ weekdays_short[wd] }}
+                                                {% if is_taken %}
+                                                <span class="hint">({{ users_by_id[day_owner].display_name }})</span>
+                                                {% endif %}
+                                            </label>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                            <button type="submit" class="btn-success">Freigaben &amp; Wochentage speichern</button>
+                        </form>
+                    </div>
+
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title">Konto &amp; Zugangsdaten</div>
+                        <form method="POST" action="{{ url_for('users_update', user_id=u.id) }}">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Bezeichnung / Name</label>
+                                    <input type="text" name="display_name" value="{{ u.display_name }}" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Benutzername</label>
+                                    <input type="text" name="username" value="{{ u.username }}" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Neues Passwort (optional)</label>
+                                    <input type="password" name="password" placeholder="Leer lassen = unverändert" autocomplete="new-password">
+                                </div>
+                                <div>
+                                    <label>&nbsp;</label>
+                                    <button type="submit" class="btn-secondary">Daten speichern</button>
+                                </div>
+                            </div>
+                        </form>
+                        <div class="user-danger-row">
+                            <span class="user-danger-text">Beim Löschen werden auch alle hochgeladenen Inhalte und Playlists dieses Benutzers entfernt.</span>
+                            <form method="POST" action="{{ url_for('users_delete', user_id=u.id) }}"
+                                  onsubmit="return confirm('Benutzer &quot;{{ u.display_name }}&quot; wirklich löschen? Alle Inhalte dieses Benutzers werden ebenfalls gelöscht!');">
+                                <button type="submit" class="btn-sm btn-danger">Benutzer löschen</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p style="color:#999;">Noch keine weiteren Benutzer angelegt. Klicken Sie auf „+ Neuer Benutzer“, um ein Konto für einen weiteren Redakteur anzulegen.</p>
+        {% endif %}
+    </div>
+    </div>{# end tab-users #}

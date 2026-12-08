@@ -1,0 +1,66 @@
+<!-- Playlist content picker modal -->
+<div class="picker-modal-overlay" id="playlist-picker-modal" role="dialog" aria-modal="true" aria-labelledby="picker-modal-title" onclick="if (event.target === this) closePlaylistPicker();">
+    <div class="picker-modal">
+        <div class="picker-modal-header">
+            <h3 class="picker-modal-title" id="picker-modal-title">Inhalt hinzufügen</h3>
+            <button type="button" class="picker-modal-close-icon" onclick="closePlaylistPicker()" title="Schließen" aria-label="Schließen">✕</button>
+        </div>
+        <div class="picker-modal-controls">
+            <div class="picker-search-row">
+                <input type="search" id="picker-search-input" class="picker-search-input"
+                       placeholder="Inhalte durchsuchen…" oninput="renderPlaylistPickerList()" autocomplete="off">
+                <label class="picker-dur-wrap" for="picker-duration-input">
+                    <span>Dauer:</span>
+                    <input type="number" id="picker-duration-input" min="1" value="10" autocomplete="off">
+                    <span>s</span>
+                </label>
+            </div>
+            <div class="picker-filter-chips" id="picker-filter-chips">
+                <button type="button" class="picker-chip active" data-type="" onclick="setPickerTypeFilter('', this)">Alle</button>
+                <button type="button" class="picker-chip" data-type="pdf" onclick="setPickerTypeFilter('pdf', this)">PDF</button>
+                <button type="button" class="picker-chip" data-type="image" onclick="setPickerTypeFilter('image', this)">Bild</button>
+                <button type="button" class="picker-chip" data-type="gallery" onclick="setPickerTypeFilter('gallery', this)">Galerie</button>
+                <button type="button" class="picker-chip" data-type="video" onclick="setPickerTypeFilter('video', this)">Video</button>
+                <button type="button" class="picker-chip" data-type="youtube" onclick="setPickerTypeFilter('youtube', this)">YouTube</button>
+                <button type="button" class="picker-chip" data-type="url" onclick="setPickerTypeFilter('url', this)">Website</button>
+            </div>
+        </div>
+        {% set picker_owner_name = users_by_id[view_user_id].display_name if (is_admin and view_user_id > 0 and view_user_id in users_by_id) else ('Administrator' if is_admin else current_user.display_name) %}
+        <div class="picker-list-header">
+            <span class="picker-list-heading">
+                <span>{{ '👤' if (target_user_id > 0) else '🛡' }}</span>
+                <span>Medienbibliothek von <strong>{{ picker_owner_name }}</strong></span>
+            </span>
+            <span class="picker-list-count" id="picker-list-count"></span>
+        </div>
+        <div class="picker-list" id="picker-list"></div>
+        <div class="picker-modal-footer">
+            <button type="button" class="btn-outline" style="height:32px;padding:0 12px;font-size:12px;"
+                    onclick="closePlaylistPicker(); switchTab('content', document.querySelector('[data-tab=&quot;content&quot;]'));">
+                + neuen Inhalt in die Medienbibliothek hochladen
+            </button>
+            <button type="button" class="btn-secondary" style="height:32px;padding:0 14px;font-size:12.5px;" onclick="closePlaylistPicker()">Fertig</button>
+        </div>
+    </div>
+</div>
+
+<!-- Media preview modal -->
+<div class="preview-modal-backdrop" id="media-preview-modal" onclick="if (event.target === this) closeMediaPreview();">
+    <div class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title">
+        <div class="preview-modal-header">
+            <span class="preview-modal-title" id="preview-modal-title">Vorschau</span>
+            <button type="button" class="btn-sm btn-secondary" onclick="closeMediaPreview()">✕ Schließen</button>
+        </div>
+        <div class="preview-modal-body" id="preview-modal-body">
+            <div class="preview-modal-msg">Wird geladen…</div>
+        </div>
+        <div class="preview-modal-footer" id="preview-modal-footer">
+            <div id="preview-modal-pager" style="display:flex;align-items:center;gap:8px;">
+                <button type="button" class="btn-sm btn-secondary" id="preview-prev-btn" onclick="stepPreviewPage(-1)">← Zurück</button>
+                <span id="preview-page-info"></span>
+                <button type="button" class="btn-sm btn-secondary" id="preview-next-btn" onclick="stepPreviewPage(1)">Weiter →</button>
+            </div>
+            <div id="preview-modal-extra"></div>
+        </div>
+    </div>
+</div>

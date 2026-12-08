@@ -1,0 +1,1171 @@
+    <div id="tab-displays">
+    <!-- ===== DISPLAYS ===== -->
+    <div class="section">
+        {% if is_admin %}
+        <div class="displays-section-header">
+            <h2>Displays</h2>
+            <button type="button" class="btn btn-sm btn-success" id="btn-new-display-top" onclick="toggleNewDisplayForm()">
+                + Neues Display
+            </button>
+        </div>
+
+        <div class="form-bg" id="new-display-form" style="display: none; margin-bottom: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="font-size: 15px; font-weight: 600; color: #333; margin: 0;">Neues Display hinzufügen</h3>
+                <button type="button" class="btn-sm btn-secondary" onclick="toggleNewDisplayForm()" style="padding: 2px 8px; font-size: 11px;">✕ Schließen</button>
+            </div>
+            <form method="POST" action="{{ url_for('create_display_route') }}">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Name</label>
+                        <input type="text" name="name" placeholder="z.B. Empfang" required>
+                    </div>
+                    <div class="form-group">
+                        <label>URL-Kürzel</label>
+                        <input type="text" name="slug" placeholder="z.B. empfang"
+                               pattern="[a-z0-9][a-z0-9\-]*" title="Nur Kleinbuchstaben, Ziffern und Bindestriche" required>
+                    </div>
+                    <div class="form-group form-group-sm">
+                        <label>Breite (px)</label>
+                        <input type="number" name="width" value="1920" min="1" required>
+                    </div>
+                    <div class="form-group form-group-sm">
+                        <label>Höhe (px)</label>
+                        <input type="number" name="height" value="1080" min="1" required>
+                    </div>
+                    <div>
+                        <label>&nbsp;</label>
+                        <button type="submit" class="btn-success">Hinzufügen</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+        {% else %}
+        <div style="margin-bottom: 14px;">
+            <h2 style="margin-bottom: 0;">Meine Displays</h2>
+        </div>
+        {% endif %}
+
+        <div class="display-cards">
+            {% for d in displays %}
+            {% set permitted_zones = target_zone_perms.get(d.id, []) %}
+            {% set sched = display_schedules.get(d.id, {}) %}
+            {% set psched = display_power_schedules.get(d.id, {}) %}
+            {% set cec_event = cec_last_events.get(d.id) %}
+            {% set is_multizone = d.layout_preset and d.layout_preset != 'fullscreen' %}
+            {% set preset_info = layout_presets.get(d.layout_preset or 'fullscreen', layout_presets['fullscreen']) %}
+            {% set d_zones = display_zones.get(d.id, []) %}
+            {% set active_view_label = users_by_id[view_user_id].display_name if (is_admin and view_user_id > 0 and view_user_id in users_by_id) else 'Administrator' %}
+            <div class="display-group">
+            <div class="display-card display-info-card">
+                <div class="display-card-header">
+                    <div class="display-header-main">
+                        <div {% if d.cec_device %}data-power-display="{{ d.id }}"{% endif %}>
+                            <div class="display-title-row">
+                                <div class="display-name">{{ d.name }}</div>
+                            </div>
+                            <div class="display-status-row">
+                                {% set hb = display_heartbeats.get(d.id, {'state': 'never', 'label': 'Client nicht verbunden', 'detail': ''}) %}
+                                <span class="heartbeat-badge state-{{ hb.state }}"
+                                      data-heartbeat-display="{{ d.id }}"
+                                      title="{{ hb.detail }}">
+                                    <span class="heartbeat-dot state-{{ hb.state }}" data-heartbeat-dot></span>
+                                    <span data-heartbeat-label>{{ hb.label }}</span>
+                                </span>
+                                {% if d.cec_device %}
+                                {% set pstatus = display_power_statuses.get(d.id) %}
+                                {% set pnext = display_power_next.get(d.id, {}) %}
+                                {% set pevents = pnext.get('events', []) %}
+                                {% set pstate = pstatus.state if pstatus else 'unknown' %}
+                                {% set plabel = pstatus.label if pstatus else 'Bildschirm wird geprüft…' %}
+                                {% set picon = '⏻' if pstate == 'standby' else ('⏳' if pstate in ('transition_on', 'transition_off') else '🖥') %}
+                                <span class="power-state-badge state-{{ pstate }}" title="{{ pstatus.detail if pstatus and pstatus.detail else d.cec_device }}">
+                                    <span class="power-icon" data-power-icon aria-hidden="true">{{ picon }}</span>
+                                    <span data-power-label>{{ plabel }}</span>
+                                </span>
+                                {% if is_admin %}
+                                <form method="POST"
+                                      action="{{ url_for('trigger_display_power_action_route', display_id=d.id) }}"
+                                      class="power-toggle-form"
+                                      data-power-toggle-form
+                                      data-display-name="{{ d.name }}"
+                                      onsubmit="return confirmPowerToggle(this);"
+                                      {% if pstate not in ('on', 'standby') %}style="display:none;"{% endif %}>
+                                    <input type="hidden" name="action" data-power-toggle-action
+                                           value="{{ 'off' if pstate == 'on' else ('on' if pstate == 'standby' else '') }}">
+                                    <button type="submit"
+                                            class="power-toggle-btn {{ 'is-power-off' if pstate == 'on' else ('is-power-on' if pstate == 'standby' else '') }}"
+                                            data-power-toggle-btn
+                                            title="{{ 'Display über HDMI-CEC in Standby schalten' if pstate == 'on' else 'Display über HDMI-CEC einschalten' }}">
+                                        {{ '⏻ Ausschalten' if pstate == 'on' else '⏻ Einschalten' }}
+                                    </button>
+                                </form>
+                                {% endif %}
+                                <button type="button" class="power-refresh-btn" onclick="refreshPowerStatuses(true)" title="Bildschirmstatus jetzt über CEC abfragen">
+                                    ↻ Status prüfen
+                                </button>
+                                {% endif %}
+                                <a href="{{ url_for('display_by_slug', slug=d.slug) }}"
+                                   target="_blank"
+                                   class="live-display-btn"
+                                   title="Aktuelle Live-Anzeige (/display/{{ d.slug }}) in neuem Tab öffnen">
+                                    📺 Live-Anzeige ↗
+                                </a>
+                            </div>
+                            {% if d.cec_device %}
+                            <div class="display-power-sched-line" data-power-events>
+                                {% if pnext.get('paused') %}
+                                    <span class="power-pause-badge">⏸ Pausiert{% if pnext.get('paused_from_formatted') %}: {{ pnext.get('paused_from_formatted') }} – {{ pnext.get('paused_until_formatted') }}{% else %} bis einschl. {{ pnext.get('paused_until_formatted') }}{% endif %}</span>
+                                {% elif pnext.get('pause_scheduled') %}
+                                    <span class="power-pause-badge">⏸ Pause geplant: {{ pnext.get('paused_from_formatted') }} – {{ pnext.get('paused_until_formatted') }}</span>
+                                {% endif %}
+                                {% if pevents %}
+                                    {% for ev in pevents %}
+                                    <span class="power-sched-item">{{ ev.prefix }} <strong>{{ ev.formatted }}</strong></span>
+                                    {% endfor %}
+                                {% else %}
+                                    <span class="power-sched-item">Keine Schaltzeiten geplant</span>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                            <div class="display-meta">
+                                <span class="meta-item">
+                                    <span class="meta-label">Auflösung:</span>
+                                    <span>{{ d.width }}×{{ d.height }} px</span>
+                                </span>
+                                <span class="meta-item">
+                                    <span class="meta-label">Layout:</span>
+                                    <span class="layout-meta-value">{{ preset_info.label }}</span>
+                                </span>
+                            </div>
+                            {% set brm = d.browser_restart_mode or 'off' %}
+                            {% if is_admin and (d.cec_device or d.burn_in_mode in ('shift', 'standard') or brm in ('daily', 'weekly', 'interval')) %}
+                            <div class="display-meta display-meta-layout">
+                                {% if d.cec_device %}
+                                <span class="meta-item">
+                                    <span class="meta-label">HDMI-Port:</span>
+                                    <span class="cec-status-pill" style="margin-left:0;" title="HDMI-CEC aktiv">⚡ {{ cec_device_labels.get(d.cec_device, d.cec_device) }}</span>
+                                </span>
+                                {% endif %}
+                                {% if d.burn_in_mode in ('shift', 'standard') %}
+                                <span class="meta-item">
+                                    <span class="meta-label">Burn-In-Schutz:</span>
+                                    <span class="burnin-status-pill" title="Schutz vor Geisterbildern aktiv">
+                                        {% if d.burn_in_mode == 'standard' %}
+                                            Standard ({{ d.burn_in_interval or 60 }} min)
+                                        {% else %}
+                                            Pixel-Shift
+                                        {% endif %}
+                                    </span>
+                                </span>
+                                {% endif %}
+                                {% if brm in ('daily', 'weekly', 'interval') %}
+                                {% set _br_days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] %}
+                                <span class="meta-item">
+                                    <span class="meta-label">Browser-Neustart:</span>
+                                    <span class="burnin-status-pill" title="Automatischer Firefox-Kiosk-Neustart aktiv">
+                                        {% if brm == 'daily' %}
+                                            Täglich {{ d.browser_restart_time or '04:00' }}
+                                        {% elif brm == 'weekly' %}
+                                            {{ _br_days[d.browser_restart_weekday if d.browser_restart_weekday is not none else 6] }} {{ d.browser_restart_time or '04:00' }}
+                                        {% else %}
+                                            Alle {{ d.browser_restart_interval or 24 }} h
+                                        {% endif %}
+                                    </span>
+                                </span>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% if is_admin %}
+                        <div class="drawer-tabs">
+                            <button type="button" class="drawer-toggle-btn toggle-settings-btn" id="btn-toggle-settings-{{ d.id }}"
+                                    onclick="toggleDisplaySettings({{ d.id }})">⚙ Einstellungen ▾</button>
+                            <button type="button" class="drawer-toggle-btn toggle-layout-btn" id="btn-toggle-layout-{{ d.id }}"
+                                    onclick="toggleDisplayLayout({{ d.id }})">⊞ Layout ▾</button>
+                            <button type="button" class="drawer-toggle-btn toggle-schedule-btn" id="btn-toggle-schedule-{{ d.id }}"
+                                    onclick="toggleDisplaySchedule({{ d.id }})">📅 Anzeigeplan ▾</button>
+                            <button type="button" class="drawer-toggle-btn toggle-power-btn" id="btn-toggle-power-{{ d.id }}"
+                                    onclick="toggleDisplayPower({{ d.id }})">⚡ Ein- und Ausschaltzeiten ▾</button>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% set preview_slots = display_preview_slots.get(d.id, []) %}
+                    {% set preview_title_name = active_view_label if is_admin else current_user.display_name %}
+                    {% set preview_start_wd = display_preview_start_weekday.get(d.id) %}
+                    {% if preview_start_wd is not none %}
+                        {% set preview_url = url_for('display_by_slug', slug=d.slug, preview_weekday=preview_start_wd) %}
+                    {% else %}
+                        {% set preview_url = url_for('display_by_slug', slug=d.slug, preview_user=target_user_id) %}
+                    {% endif %}
+                    <div class="display-preview-wrap">
+                        <div class="display-preview-caption">{{ display_preview_labels.get(d.id, 'Vorschau') }}</div>
+                        <div class="display-tv-frame">
+                            <div class="display-preview" data-display-preview="{{ d.id }}">
+                                <a href="{{ preview_url }}" target="_blank" class="display-preview-link"
+                                   title="Wochenvorschau (Start: {{ preview_title_name }} – {{ display_preview_labels.get(d.id, 'Darstellungstag') }}) in neuem Tab öffnen ↗"
+                                   aria-label="Wochenvorschau für {{ d.name }} öffnen"></a>
+                                {% for geo in preset_info.preview %}
+                                    {% set zi = loop.index0 %}
+                                    {% set slot = preview_slots[zi] if zi < (preview_slots|length) else {'thumb': none, 'content_type': none, 'is_admin_content': false, 'is_locked': false, 'is_editable_empty': false} %}
+                                    <div class="pz{% if slot.is_admin_content %} pz-admin{% endif %}{% if slot.is_editable_empty %} pz-editable-empty{% endif %}" data-zone-index="{{ zi }}" style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};">
+                                        {% if preset_info.preview|length > 1 %}
+                                        <span class="pz-num">{{ zi + 1 }}</span>
+                                        {% endif %}
+                                        {% if slot.thumb %}
+                                            {% if slot.is_admin_content %}
+                                            <span class="pz-admin-badge">Admin</span>
+                                            {% endif %}
+                                            <img src="{{ slot.thumb }}" alt="">
+                                        {% elif slot.content_type in ('url', 'video') %}
+                                            {% if slot.is_admin_content %}
+                                            <span class="pz-admin-badge">Admin</span>
+                                            {% endif %}
+                                            <div class="pz-empty">
+                                                {% if slot.content_type == 'url' %}🌐
+                                                {% else %}▶{% endif %}
+                                            </div>
+                                        {% elif slot.is_locked %}
+                                            <div class="pz-empty" style="font-size:10px;font-weight:600;">Admin</div>
+                                        {% else %}
+                                            <div class="pz-empty">{% if not slot.is_editable_empty %}—{% endif %}</div>
+                                        {% endif %}
+                                        {% if slot.is_editable_empty %}
+                                        <button type="button" class="pz-editable-hint"
+                                                onclick="focusPlaylistZone({{ d.id }}, {{ zi }})"
+                                                title="Bereich {{ zi + 1 }} in der Playlist bestücken">+ Bestückbar</button>
+                                        {% endif %}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                            <div class="display-tv-chin" aria-hidden="true">
+                                {% if d.cec_device %}
+                                {% set tv_pstatus = display_power_statuses.get(d.id) %}
+                                {% set tv_pstate = tv_pstatus.state if tv_pstatus else 'unknown' %}
+                                {% set tv_plabel = tv_pstatus.label if tv_pstatus else 'Bildschirm wird geprüft…' %}
+                                <span class="display-tv-led state-{{ tv_pstate }}" data-tv-led="{{ d.id }}" data-tv-led-source="power" title="{{ tv_plabel }}"></span>
+                                {% else %}
+                                <span class="display-tv-led state-{{ hb.state }}" data-tv-led="{{ d.id }}" data-tv-led-source="heartbeat" title="{{ hb.label }}"></span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <a href="{{ preview_url }}" target="_blank" class="display-preview-cta">📅 Wochenvorschau öffnen ↗</a>
+                    </div>
+                </div>
+
+                {% if is_admin %}
+                <!-- Settings drawer (hidden by default) -->
+                <div class="display-settings-drawer" id="display-settings-{{ d.id }}" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                        <h3 style="margin-bottom:0;">Display-Einstellungen für „{{ d.name }}“</h3>
+                        <button type="button" class="drawer-close-btn" onclick="toggleDisplaySettings({{ d.id }})">✕ Schließen</button>
+                    </div>
+
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                            <span>Allgemein &amp; Hardware</span>
+                            <span class="res-presets" title="Auflösung schnell ausfüllen">
+                                <span style="font-size:11px;font-weight:500;color:#94a3b8;text-transform:none;letter-spacing:0;">Auflösung:</span>
+                                <button type="button" class="res-preset-chip" onclick="applyResolutionPreset({{ d.id }}, 1920, 1080)">Full HD</button>
+                                <button type="button" class="res-preset-chip" onclick="applyResolutionPreset({{ d.id }}, 3840, 2160)">4K UHD</button>
+                                <button type="button" class="res-preset-chip" onclick="applyResolutionPreset({{ d.id }}, 4096, 2160)">4K DCI</button>
+                            </span>
+                        </div>
+                        <form method="POST" action="{{ url_for('update_display_settings', display_id=d.id) }}">
+                            <input type="hidden" name="settings_section" value="general">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Name</label>
+                                    <input type="text" name="name" value="{{ d.name }}" required>
+                                </div>
+                                <div class="form-group form-group-sm">
+                                    <label>Breite (px)</label>
+                                    <input type="number" name="width" id="disp-width-{{ d.id }}" value="{{ d.width }}" min="1" required>
+                                </div>
+                                <div class="form-group form-group-sm">
+                                    <label>Höhe (px)</label>
+                                    <input type="number" name="height" id="disp-height-{{ d.id }}" value="{{ d.height }}" min="1" required>
+                                </div>
+                                <div class="form-group form-group-sm">
+                                    <label>Standard-Dauer (s)</label>
+                                    <input type="number" name="cycle_interval" value="{{ d.cycle_interval }}" min="1" required>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Burn-In-Schutz (Geisterbilder)</label>
+                                    <select name="burn_in_mode" onchange="toggleBurnInInterval({{ d.id }}, this.value)">
+                                        <option value="off"      {% if (d.burn_in_mode or 'off') == 'off'      %}selected{% endif %}>Aus</option>
+                                        <option value="shift"    {% if d.burn_in_mode == 'shift'    %}selected{% endif %}>Sanft (nur Pixel-Shift ±5 px)</option>
+                                        <option value="standard" {% if d.burn_in_mode == 'standard' %}selected{% endif %}>Standard (Pixel-Shift + Screen-Wash)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" id="burn-in-interval-wrap-{{ d.id }}"
+                                     style="{% if d.burn_in_mode != 'standard' %}opacity:0.5;{% endif %}">
+                                    <label>Screen-Wash Intervall</label>
+                                    <select name="burn_in_interval" id="burn-in-interval-sel-{{ d.id }}" {% if d.burn_in_mode != 'standard' %}disabled{% endif %}>
+                                        {% set bi = d.burn_in_interval or 60 %}
+                                        <option value="30"  {% if bi == 30  %}selected{% endif %}>Alle 30 Minuten (~6 s)</option>
+                                        <option value="60"  {% if bi == 60  %}selected{% endif %}>Alle 60 Minuten (~6 s)</option>
+                                        <option value="120" {% if bi == 120 %}selected{% endif %}>Alle 120 Minuten (~6 s)</option>
+                                        <option value="180" {% if bi == 180 %}selected{% endif %}>Alle 180 Minuten (~6 s)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            {% set br_mode = d.browser_restart_mode or 'off' %}
+                            {% set br_time = d.browser_restart_time or '04:00' %}
+                            {% set br_wd = d.browser_restart_weekday if d.browser_restart_weekday is not none else 6 %}
+                            {% set br_int = d.browser_restart_interval or 24 %}
+                            <div class="form-row" style="margin-bottom:0;">
+                                <div class="form-group">
+                                    <label>Regelmäßiger Browser-Neustart (Kiosk)</label>
+                                    <select name="browser_restart_mode" onchange="toggleBrowserRestartFields({{ d.id }}, this.value)">
+                                        <option value="off"      {% if br_mode == 'off'      %}selected{% endif %}>Aus</option>
+                                        <option value="daily"    {% if br_mode == 'daily'    %}selected{% endif %}>Täglich (Uhrzeit)</option>
+                                        <option value="weekly"   {% if br_mode == 'weekly'   %}selected{% endif %}>Wöchentlich (Tag &amp; Uhrzeit)</option>
+                                        <option value="interval" {% if br_mode == 'interval' %}selected{% endif %}>Nach Laufzeit (Stunden)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" id="browser-restart-detail-col-{{ d.id }}"
+                                     style="display:flex; gap:10px; align-items:flex-end; {% if br_mode == 'off' %}opacity:0.5;{% endif %}">
+                                    <div class="form-group" id="browser-restart-weekday-wrap-{{ d.id }}"
+                                         style="min-width:0; {% if br_mode != 'weekly' %}display:none;{% endif %}">
+                                        <label>Wochentag</label>
+                                        <select name="browser_restart_weekday" id="browser-restart-weekday-sel-{{ d.id }}" {% if br_mode != 'weekly' %}disabled{% endif %}>
+                                            <option value="0" {% if br_wd == 0 %}selected{% endif %}>Montag</option>
+                                            <option value="1" {% if br_wd == 1 %}selected{% endif %}>Dienstag</option>
+                                            <option value="2" {% if br_wd == 2 %}selected{% endif %}>Mittwoch</option>
+                                            <option value="3" {% if br_wd == 3 %}selected{% endif %}>Donnerstag</option>
+                                            <option value="4" {% if br_wd == 4 %}selected{% endif %}>Freitag</option>
+                                            <option value="5" {% if br_wd == 5 %}selected{% endif %}>Samstag</option>
+                                            <option value="6" {% if br_wd == 6 %}selected{% endif %}>Sonntag</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group" id="browser-restart-time-wrap-{{ d.id }}"
+                                         style="min-width:0; {% if br_mode == 'interval' %}display:none;{% endif %}">
+                                        <label>Uhrzeit</label>
+                                        <input type="time" name="browser_restart_time" id="browser-restart-time-inp-{{ d.id }}"
+                                               value="{{ br_time }}" {% if br_mode not in ('daily', 'weekly') %}disabled{% endif %}>
+                                    </div>
+                                    <div class="form-group" id="browser-restart-interval-wrap-{{ d.id }}"
+                                         style="min-width:0; {% if br_mode != 'interval' %}display:none;{% endif %}">
+                                        <label>Neustart-Intervall</label>
+                                        <select name="browser_restart_interval" id="browser-restart-interval-sel-{{ d.id }}" {% if br_mode != 'interval' %}disabled{% endif %}>
+                                            <option value="6"   {% if br_int == 6   %}selected{% endif %}>Alle 6 Stunden</option>
+                                            <option value="12"  {% if br_int == 12  %}selected{% endif %}>Alle 12 Stunden</option>
+                                            <option value="24"  {% if br_int == 24  %}selected{% endif %}>Alle 24 Stunden</option>
+                                            <option value="48"  {% if br_int == 48  %}selected{% endif %}>Alle 48 Stunden</option>
+                                            <option value="72"  {% if br_int == 72  %}selected{% endif %}>Alle 72 Stunden</option>
+                                            <option value="168" {% if br_int == 168 %}selected{% endif %}>Alle 7 Tage (168 h)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="settings-subcard-footer">
+                                <button type="submit" class="btn-success" style="height:38px;">Einstellungen speichern</button>
+                                <small style="color:#888;">Eine Auflösungsänderung rendert alle PDFs automatisch neu.</small>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title">Kiosk-URL &amp; Wartung</div>
+                        <div class="kiosk-url-bar" style="margin-top:0; padding-top:0; border-top:none;">
+                            <span>Kiosk-URL: <code>{{ url_for('display_by_slug', slug=d.slug) }}</code></span>
+                            <button type="button" class="power-refresh-btn"
+                                    data-kiosk-path="{{ url_for('display_by_slug', slug=d.slug) }}"
+                                    onclick="copyKioskUrl(this, this.dataset.kioskPath)">
+                                📋 URL kopieren
+                            </button>
+                        </div>
+                        <div class="layout-maintenance-bar">
+                            <div class="maintenance-actions">
+                                <span class="maintenance-label">Wartung:</span>
+                                <form method="POST" action="{{ url_for('regenerate_renders', display_id=d.id) }}"
+                                      onsubmit="return confirm('Alle PDFs für dieses Display neu rendern?');">
+                                    <button type="submit" class="btn-outline">↻ PDFs neu rendern</button>
+                                </form>
+                                <button type="button" class="btn-outline"
+                                        onclick="triggerManualScreenWash({{ d.id }}, this)"
+                                        title="Startet den ~6-sekündigen Screen-Wash einmalig sofort auf dem Display">
+                                    Screen-Wash testen
+                                </button>
+                                <button type="button" class="btn-outline"
+                                        onclick="triggerManualBrowserRestart({{ d.id }}, this)"
+                                        title="Startet Firefox auf dem Kiosk-Display mit frischem RAM-Profil neu (erfordert firefox-kiosk.sh)">
+                                    ↻ Browser neu starten
+                                </button>
+                                {% if displays|length > 1 %}
+                                <form method="POST" action="{{ url_for('delete_display_route', display_id=d.id) }}"
+                                      onsubmit="return confirm('Display &quot;{{ d.name }}&quot; wirklich löschen?');">
+                                    <button type="submit" class="btn-outline-danger">Display löschen</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <small id="screen-wash-msg-{{ d.id }}" style="display:none;margin-top:8px;font-size:12px;color:#28a745;"></small>
+                    </div>
+                </div>
+
+                <!-- Layout & appearance drawer (hidden by default) -->
+                <div class="display-settings-drawer" id="display-layout-{{ d.id }}" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                        <h3 style="margin-bottom:0;">Layout &amp; Darstellung für „{{ d.name }}“</h3>
+                        <button type="button" class="drawer-close-btn" onclick="toggleDisplayLayout({{ d.id }})">✕ Schließen</button>
+                    </div>
+
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title">Zonen-Aufteilung</div>
+                        <form id="layout-form-{{ d.id }}" method="POST" action="{{ url_for('update_display_layout', display_id=d.id) }}">
+                            <div class="layout-preset-grid" data-layout-grid="{{ d.id }}">
+                                {% for key, preset in layout_presets.items() %}
+                                <label class="layout-preset-card {{ 'is-selected' if (d.layout_preset or 'fullscreen') == key else '' }}">
+                                    <input type="radio" name="layout_preset" value="{{ key }}"
+                                           {% if (d.layout_preset or 'fullscreen') == key %}checked{% endif %}
+                                           onchange="selectLayoutPresetCard(this)">
+                                    <span class="layout-preset-thumb">
+                                        {% for geo in preset.preview %}
+                                        <span style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};"></span>
+                                        {% endfor %}
+                                    </span>
+                                    <span class="layout-preset-name">{{ preset.label }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                            <div class="settings-subcard-footer">
+                                <button type="submit" style="height:38px;">Layout anwenden</button>
+                                <small style="color:#888;">Bestimmt die Anzahl und Anordnung der Inhaltsbereiche auf diesem Display.</small>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title">Darstellung, Kopfzeile &amp; Ticker</div>
+                        <form method="POST" action="{{ url_for('update_display_settings', display_id=d.id) }}" enctype="multipart/form-data">
+                            <input type="hidden" name="settings_section" value="appearance">
+                            <div class="form-row" style="margin-bottom:0;">
+                                <div class="form-group">
+                                    <label>Hintergrund</label>
+                                    <div class="color-picker-wrap">
+                                        <input type="color" name="background_color" value="{{ d.background_color }}" required
+                                               title="Hintergrundfarbe wählen"
+                                               oninput="document.getElementById('bg-hex-{{ d.id }}').textContent = this.value.toUpperCase()">
+                                        <span class="color-hex-label" id="bg-hex-{{ d.id }}">{{ d.background_color|upper }}</span>
+                                        <label class="ambient-check-label" title="Zeigt bei Fotos einen weichgezeichneten Hintergrund statt der festen Farbe">
+                                            <input type="checkbox" name="ambient_bg" {% if d.ambient_bg %}checked{% endif %}>
+                                            Dynamisch (Foto)
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Fortschrittsanzeige</label>
+                                    <select name="progress_indicator" required>
+                                        <option value="progress"  {% if d.progress_indicator == 'progress'  %}selected{% endif %}>Fortschrittsbalken</option>
+                                        <option value="subtle"    {% if d.progress_indicator == 'subtle'    %}selected{% endif %}>Dezenter Balken</option>
+                                        <option value="countdown" {% if d.progress_indicator == 'countdown' %}selected{% endif %}>Countdown</option>
+                                        <option value="none"      {% if d.progress_indicator == 'none'      %}selected{% endif %}>Keine</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="chrome-settings-section">
+                                <div class="chrome-settings-heading">Kopfzeile &amp; Tickerbalken</div>
+                                <div class="chrome-cards-grid">
+                                    <div class="chrome-card">
+                                        <div class="chrome-toggle-row">
+                                            <label class="chrome-check-label">
+                                                <input type="checkbox" name="header_enabled" id="header-enabled-{{ d.id }}"
+                                                       {% if d.header_enabled %}checked{% endif %}
+                                                       onchange="toggleHeaderFields({{ d.id }}, this.checked)">
+                                                Kopfzeile oben anzeigen
+                                            </label>
+                                            <label class="chrome-check-label" id="header-clock-wrap-{{ d.id }}"
+                                                   style="{% if not d.header_enabled %}opacity:0.5;{% endif %}">
+                                                <input type="checkbox" name="header_show_clock" id="header-clock-{{ d.id }}"
+                                                       {% if d.header_show_clock %}checked{% endif %}
+                                                       {% if not d.header_enabled %}disabled{% endif %}>
+                                                Datum &amp; Uhrzeit
+                                            </label>
+                                        </div>
+                                        <input type="text" name="header_title" id="header-title-{{ d.id }}"
+                                               value="{{ d.header_title or '' }}" maxlength="160"
+                                               placeholder="Optionaler Titel links (leer = kein Titel)"
+                                               style="{% if not d.header_enabled %}opacity:0.5;{% endif %}"
+                                               {% if not d.header_enabled %}disabled{% endif %}>
+                                        <div class="header-logo-setting" id="header-logo-wrap-{{ d.id }}"
+                                             style="margin-top:0; {% if not d.header_enabled %}opacity:0.5;{% endif %}">
+                                            <div class="header-logo-setting-title">Grafisches Logo (erstes Element links in der Kopfzeile)</div>
+                                            {% if d.header_logo %}
+                                            <div class="header-logo-preview-row">
+                                                <div class="header-logo-thumb">
+                                                    <img src="{{ url_for('serve_upload', filename=d.header_logo) }}" alt="Kopfzeilen-Logo">
+                                                </div>
+                                                <label class="header-logo-remove-label">
+                                                    <input type="checkbox" name="remove_header_logo" value="1"
+                                                           id="header-logo-remove-{{ d.id }}"
+                                                           {% if not d.header_enabled %}disabled{% endif %}>
+                                                    Logo entfernen
+                                                </label>
+                                            </div>
+                                            {% endif %}
+                                            <div class="header-logo-file-row">
+                                                <input type="file" name="header_logo" id="header-logo-file-{{ d.id }}"
+                                                       accept=".png,.jpg,.jpeg,.webp,.gif,.svg,image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                                                       {% if not d.header_enabled %}disabled{% endif %}>
+                                                <span class="header-logo-hint">
+                                                    {% if d.header_logo %}Neue Datei wählen, um das aktuelle Logo zu ersetzen · {% endif %}PNG, SVG, JPG, WebP oder GIF (max. 5 MB)
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="chrome-card">
+                                        <div class="chrome-toggle-row">
+                                            <label class="chrome-check-label">
+                                                <input type="checkbox" name="ticker_enabled" id="ticker-enabled-{{ d.id }}"
+                                                       {% if d.ticker_enabled %}checked{% endif %}
+                                                       onchange="toggleTickerFields({{ d.id }}, this.checked)">
+                                                Tickerbalken unten anzeigen
+                                            </label>
+                                        </div>
+                                        {% set ts = d.ticker_speed or 60 %}
+                                        <select name="ticker_speed" id="ticker-speed-{{ d.id }}"
+                                                style="{% if not d.ticker_enabled %}opacity:0.5;{% endif %}"
+                                                {% if not d.ticker_enabled %}disabled{% endif %}>
+                                            <option value="40" {% if ts == 40 %}selected{% endif %}>Geschwindigkeit: Langsam</option>
+                                            <option value="60" {% if ts == 60 %}selected{% endif %}>Geschwindigkeit: Normal</option>
+                                            <option value="90" {% if ts == 90 %}selected{% endif %}>Geschwindigkeit: Schnell</option>
+                                        </select>
+                                        <div class="chrome-card-hint">
+                                            Bei aktiviertem Tickerbalken erscheint das Eingabefeld für den Lauftext direkt unter den Zonen auf der Display-Karte.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="settings-subcard-footer">
+                                <button type="submit" class="btn-success" style="height:38px;">Darstellung speichern</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Schedule drawer (hidden by default) -->
+                <div class="display-settings-drawer" id="display-schedule-{{ d.id }}" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+                        <h3 style="margin-bottom:0;">Anzeigeplan für „{{ d.name }}“</h3>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <a href="{{ url_for('display_by_slug', slug=d.slug, preview_weekday=today_weekday) }}"
+                               target="_blank"
+                               class="drawer-close-btn"
+                               style="text-decoration: none;"
+                               title="Durchschaltbare Wochenvorschau (Mo–So) in neuem Tab öffnen">📅 Wochenvorschau öffnen ↗</a>
+                            <button type="button" class="drawer-close-btn" onclick="toggleDisplaySchedule({{ d.id }})">✕ Schließen</button>
+                        </div>
+                    </div>
+                    <form method="POST" action="{{ url_for('update_display_schedule_route', display_id=d.id) }}">
+                        <div class="schedule-grid">
+                            {% for wd in range(7) %}
+                            {% set assigned_uid = sched.get(wd, 0) %}
+                            <div class="schedule-day-row {{ 'is-today' if wd == today_weekday else '' }}">
+                                <label style="margin-bottom: 4px; font-weight: 600;">
+                                    {{ weekdays[wd] }}{% if wd == today_weekday %} <span style="color:#667eea;font-size:11px;">(Heute)</span>{% endif %}
+                                </label>
+                                <select name="weekday_{{ wd }}" style="padding: 6px 8px; font-size: 13px;">
+                                    <option value="0" {% if assigned_uid == 0 %}selected{% endif %}>Administrator (Standard)</option>
+                                    {% for u in users %}
+                                    <option value="{{ u.id }}" {% if assigned_uid == u.id %}selected{% endif %}>{{ u.display_name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <button type="submit" class="btn-success">Anzeigeplan speichern</button>
+                            <small style="color:#888;">Nicht freigegebene Zonen und leere Nutzer-Playlists werden automatisch vom Administrator bespielt.</small>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- CEC Power schedule drawer (hidden by default) -->
+                <div class="display-settings-drawer" id="display-power-{{ d.id }}" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap;">
+                        <h3 style="margin-bottom:0;">Ein- und Ausschaltzeiten (HDMI-CEC) für „{{ d.name }}“</h3>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <small style="color:#777;">Server-Uhrzeit: <strong>{{ server_time_str }}</strong></small>
+                            <button type="button" class="drawer-close-btn" onclick="toggleDisplayPower({{ d.id }})">✕ Schließen</button>
+                        </div>
+                    </div>
+
+                    {% if not cec_available %}
+                    <div class="cec-event-box is-error" style="margin-top:0; margin-bottom:12px;">
+                        Hinweis: <code>cec-ctl</code> (<code>v4l-utils</code>) wurde auf diesem System nicht gefunden. Zeitpläne können gespeichert werden, die CEC-Ausführung erfolgt erst auf einem System mit installierten <code>v4l-utils</code>.
+                    </div>
+                    {% endif %}
+
+                    <form method="POST" action="{{ url_for('update_display_power_schedule_route', display_id=d.id) }}" id="power-form-{{ d.id }}" class="{{ 'is-cec-disabled' if not d.cec_device else '' }}">
+                        {% set pnext_drawer = display_power_next.get(d.id, {}) %}
+                        {% set is_power_paused = pnext_drawer.get('paused', False) %}
+                        {% set is_pause_scheduled = pnext_drawer.get('pause_scheduled', False) %}
+                        {% set active_pause_from_iso = pnext_drawer.get('paused_from', '') %}
+                        {% set active_pause_from_fmt = pnext_drawer.get('paused_from_formatted', '') %}
+                        {% set active_pause_iso = pnext_drawer.get('paused_until', '') %}
+                        {% set active_pause_fmt = pnext_drawer.get('paused_until_formatted', '') %}
+                        {% set has_any_pause = is_power_paused or is_pause_scheduled %}
+
+                        <div class="power-top-grid">
+                            <div class="power-config-card">
+                                <div>
+                                    <div class="power-card-title" style="margin-bottom:8px;">HDMI-Ausgang (Raspberry Pi CEC)</div>
+                                    <select name="cec_device" onchange="updatePowerCecEnabledUI({{ d.id }}, this.value)">
+                                        <option value="" {% if not d.cec_device %}selected{% endif %}>Deaktiviert (kein CEC)</option>
+                                        {% for opt in cec_device_options %}
+                                            {% set owner = cec_device_owners.get(opt.device) %}
+                                            {% set used_by_other = owner and owner.id != d.id %}
+                                            {% set probe_info = cec_device_probe.get(opt.device) %}
+                                            <option value="{{ opt.device }}"
+                                                    {% if d.cec_device == opt.device %}selected{% endif %}
+                                                    {% if used_by_other %}disabled{% endif %}>
+                                                {{ opt.label }}{% if used_by_other %} – bereits zugewiesen an „{{ owner.name }}“{% elif probe_info %} – {{ probe_info.status_text }}{% endif %}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                {% if d.cec_device %}
+                                <div class="power-manual-bar">
+                                    <span class="power-manual-label">Manueller Test ({{ d.cec_device }}):</span>
+                                    <button type="submit" form="power-action-on-{{ d.id }}" class="btn-sm btn-info">▶ Einschalten</button>
+                                    <button type="submit" form="power-action-off-{{ d.id }}" class="btn-sm btn-secondary">⏹ Ausschalten</button>
+                                </div>
+                                {% endif %}
+                            </div>
+
+                            <div class="power-pause-box {{ 'is-paused' if has_any_pause else '' }}" id="power-pause-box-{{ d.id }}">
+                                <div>
+                                    <div class="power-card-title" style="margin-bottom:8px;">
+                                        ⏸ Ferien- &amp; Schließzeiten-Pause (einschl.)
+                                    </div>
+                                    <div class="power-pause-row">
+                                        <label class="power-pause-field" for="power-pause-from-{{ d.id }}">
+                                            <span>Von</span>
+                                            <input type="date"
+                                                   id="power-pause-from-{{ d.id }}"
+                                                   name="power_schedule_paused_from"
+                                                   value="{{ active_pause_from_iso }}"
+                                                   data-today="{{ today_iso }}"
+                                                   onchange="updatePowerPauseUI({{ d.id }})"
+                                                   oninput="updatePowerPauseUI({{ d.id }})">
+                                        </label>
+                                        <span class="power-day-sep">–</span>
+                                        <label class="power-pause-field" for="power-pause-{{ d.id }}">
+                                            <span>Bis</span>
+                                            <input type="date"
+                                                   id="power-pause-{{ d.id }}"
+                                                   name="power_schedule_paused_until"
+                                                   value="{{ active_pause_iso }}"
+                                                   min="{{ active_pause_from_iso or today_iso }}"
+                                                   onchange="updatePowerPauseUI({{ d.id }})"
+                                                   oninput="updatePowerPauseUI({{ d.id }})">
+                                        </label>
+                                        <button type="button"
+                                                id="power-pause-clear-{{ d.id }}"
+                                                class="power-quick-btn is-danger"
+                                                style="{% if not (active_pause_from_iso or active_pause_iso) %}display:none;{% endif %}"
+                                                onclick="clearPowerPause({{ d.id }})">
+                                            ✕ Aufheben
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="power-pause-hint">
+                                    {% if is_power_paused %}
+                                        <strong>Aktiv pausiert{% if active_pause_from_fmt %}: {{ active_pause_from_fmt }} – {{ active_pause_fmt }}{% else %} bis einschl. {{ active_pause_fmt }}{% endif %}.</strong> Am Folgetag läuft der Plan automatisch weiter.
+                                    {% elif is_pause_scheduled %}
+                                        <strong>Pause geplant: {{ active_pause_from_fmt }} – {{ active_pause_fmt }}.</strong> Während dieses Zeitraums werden keine Schaltzeiten ausgeführt.
+                                    {% else %}
+                                        Leer lassen für regulären Betrieb. Im gewählten Zeitraum (beide Tage inkl.) werden keine Schaltzeiten ausgeführt.
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        {% set active_days_ns = namespace(count=0) %}
+                        {% for wd in range(7) %}
+                            {% set dp_cnt = psched.get(wd, {}) %}
+                            {% if dp_cnt.get('power_on_time') or dp_cnt.get('power_off_time') %}
+                                {% set active_days_ns.count = active_days_ns.count + 1 %}
+                            {% endif %}
+                        {% endfor %}
+                        <div class="power-week-card">
+                            <div class="power-week-header">
+                                <div class="power-week-title-wrap">
+                                    <span class="power-card-title">Wochenzeitplan</span>
+                                    <span class="power-week-count" id="power-active-count-{{ d.id }}">{{ active_days_ns.count }} / 7 Tage aktiv</span>
+                                </div>
+                                <div class="power-week-actions">
+                                    <button type="button" class="power-quick-btn" onclick="applyWorkweekPowerPreset({{ d.id }}, '07:00', '18:00')" title="Montag bis Freitag auf 07:00–18:00 setzen">Mo–Fr 07:00–18:00</button>
+                                    <button type="button" class="power-quick-btn" onclick="copyMondayPowerTimes({{ d.id }}, 4)" title="Zeiten von Montag auf Dienstag bis Freitag kopieren">Mo → Di–Fr</button>
+                                    <button type="button" class="power-quick-btn" onclick="copyMondayPowerTimes({{ d.id }}, 6)" title="Zeiten von Montag auf alle Tage kopieren">Mo → Alle</button>
+                                    <button type="button" class="power-quick-btn is-danger" onclick="clearAllPowerTimes({{ d.id }})" title="Alle Schaltzeiten leeren">Alle leeren</button>
+                                </div>
+                            </div>
+                            <div class="power-week-list">
+                                {% for wd in range(7) %}
+                                {% set day_power = psched.get(wd, {}) %}
+                                {% set p_on = day_power.power_on_time or '' %}
+                                {% set p_off = day_power.power_off_time or '' %}
+                                {% set day_active = (p_on != '') or (p_off != '') %}
+                                <div class="power-day-row {{ 'is-today' if wd == today_weekday else '' }} {{ 'is-weekend-start' if wd == 5 else '' }} {{ 'is-inactive' if not day_active else '' }}"
+                                     data-power-day-row="{{ wd }}">
+                                    <label class="power-day-name">
+                                        <input type="checkbox"
+                                               class="power-day-toggle"
+                                               data-wd="{{ wd }}"
+                                               {% if day_active %}checked{% endif %}
+                                               onchange="togglePowerDay({{ d.id }}, {{ wd }}, this.checked)">
+                                        <span>{{ weekdays[wd] }}</span>
+                                        {% if wd == today_weekday %}<span class="power-day-today-tag">Heute</span>{% endif %}
+                                    </label>
+                                    <div class="power-day-inputs">
+                                        <label>
+                                            <span>Ein</span>
+                                            <input type="time" name="power_on_{{ wd }}" value="{{ p_on }}"
+                                                   oninput="onPowerTimeChanged({{ d.id }}, {{ wd }})"
+                                                   onchange="onPowerTimeChanged({{ d.id }}, {{ wd }})">
+                                        </label>
+                                        <span class="power-day-sep">–</span>
+                                        <label>
+                                            <span>Aus</span>
+                                            <input type="time" name="power_off_{{ wd }}" value="{{ p_off }}"
+                                                   oninput="onPowerTimeChanged({{ d.id }}, {{ wd }})"
+                                                   onchange="onPowerTimeChanged({{ d.id }}, {{ wd }})">
+                                        </label>
+                                    </div>
+                                    <span class="power-day-duration" id="power-dur-{{ d.id }}-{{ wd }}">
+                                        {% if not day_active %}Inaktiv{% elif p_on and p_off %}Aktiv{% elif p_on %}Nur Ein{% else %}Nur Aus{% endif %}
+                                    </span>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="settings-subcard-footer" style="margin-top:0; padding-top:10px;">
+                            <button type="submit" class="btn-success">CEC-Zeitplan speichern</button>
+                            <small style="color:#888;">Inaktive Tage führen keine Aktion aus. Nach einem Neustart innerhalb aktiver Zeiten wird das Display automatisch wieder eingeschaltet.</small>
+                        </div>
+                    </form>
+
+                    {% if d.cec_device %}
+                    <form id="power-action-on-{{ d.id }}" method="POST" action="{{ url_for('trigger_display_power_action_route', display_id=d.id) }}" style="display:none;">
+                        <input type="hidden" name="action" value="on">
+                    </form>
+                    <form id="power-action-off-{{ d.id }}" method="POST" action="{{ url_for('trigger_display_power_action_route', display_id=d.id) }}" style="display:none;">
+                        <input type="hidden" name="action" value="off">
+                    </form>
+                    {% endif %}
+
+                    {% if cec_event %}
+                    <div class="cec-event-box {{ 'is-error' if not cec_event.ok else '' }}">
+                        <strong>Letzte CEC-Aktion ({{ cec_event.time }}):</strong> {{ cec_event.message }}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+            </div>
+            <div class="display-card display-playlist-card">
+                {% set pl = display_playlists.get(d.id, []) %}
+                {% set psched_ns = namespace(has_schedule=false) %}
+                {% for wd in range(7) %}
+                    {% set dp = psched.get(wd, {}) %}
+                    {% if dp.get('power_on_time') or dp.get('power_off_time') %}
+                        {% set psched_ns.has_schedule = true %}
+                    {% endif %}
+                {% endfor %}
+                <div class="display-card-status {{ 'is-user-view' if (is_admin and view_user_id > 0) else '' }}">
+                    {% if is_admin %}
+                        <div class="playlist-context-main">
+                            {% if users %}
+                            <form method="GET" action="{{ url_for('admin') }}" class="playlist-context-main">
+                                <label for="view-user-select-{{ d.id }}" class="playlist-context-label">
+                                    <span>{{ '👤' if view_user_id > 0 else '🛡' }}</span>
+                                    <span>Angezeigte Playlist:</span>
+                                </label>
+                                <select id="view-user-select-{{ d.id }}" name="view_user" class="playlist-view-select" onchange="this.form.submit()">
+                                    <option value="0" {% if view_user_id == 0 %}selected{% endif %}>🛡 Administrator (Standard &amp; Fallback)</option>
+                                    {% for u in users %}
+                                    <option value="{{ u.id }}" {% if view_user_id == u.id %}selected{% endif %}>👤 {{ u.display_name }} (@{{ u.username }})</option>
+                                    {% endfor %}
+                                </select>
+                            </form>
+                            {% else %}
+                            <span class="playlist-context-label">
+                                <span>🛡</span>
+                                <span>Angezeigte Playlist:</span>
+                            </span>
+                            <span class="playlist-context-static">Administrator (Standard &amp; Fallback)</span>
+                            {% endif %}
+                            <div class="playlist-week-strip" aria-label="Aktive Wochentage">
+                                <span class="pws-label">Aktiv:</span>
+                                {% for wd in range(7) %}
+                                    {% set dp = psched.get(wd, {}) %}
+                                    {% set is_day_powered = (not psched_ns.has_schedule) or dp.get('power_on_time') %}
+                                    {% set day_uid = sched.get(wd, 0) %}
+                                    {% set day_label = users_by_id[day_uid].display_name if day_uid in users_by_id else 'Administrator (Standard)' %}
+                                    {% set is_day_active = is_day_powered and (day_uid == view_user_id) %}
+                                    {% set is_today = (wd == today_weekday) %}
+                                    {% if not loop.first %}<span class="pws-sep{{ ' is-off' if not is_day_powered else '' }}">·</span>{% endif %}
+                                    {% if is_day_powered %}
+                                    <a href="{{ url_for('admin', view_user=day_uid) }}"
+                                       class="pws-day{{ ' is-active' if is_day_active else '' }}{{ ' is-today' if is_today else '' }}"
+                                       title="{{ weekdays[wd] }}{{ ' (Heute)' if is_today else '' }}: {{ day_label }}{{ ' (aktuell angezeigt)' if is_day_active else ' – klicken zum Wechseln' }}">{{ weekdays_short[wd] }}</a>
+                                    {% else %}
+                                    <span class="pws-day is-off{{ ' is-today' if is_today else '' }}"
+                                          title="{{ weekdays[wd] }}{{ ' (Heute)' if is_today else '' }}: Display laut Schaltplan aus">{{ weekdays_short[wd] }}</span>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% set today_uid = sched.get(today_weekday, 0) %}
+                        {% if view_user_id != today_uid %}
+                        {% set today_owner_label = users_by_id[today_uid].display_name if today_uid in users_by_id else 'Administrator' %}
+                        <a href="{{ url_for('admin', view_user=today_uid) }}"
+                           class="playlist-today-link"
+                           title="Zur heute ({{ weekdays[today_weekday] }}) geplanten Playlist ({{ today_owner_label }}) wechseln">zur heutigen Playlist wechseln →</a>
+                        {% endif %}
+                    {% else %}
+                        {% set my_days = user_display_weekdays.get(d.id, []) %}
+                        <div class="playlist-context-main">
+                            <span class="playlist-context-label">
+                                <span>👤</span>
+                                <span>Angezeigte Playlist:</span>
+                            </span>
+                            <span class="playlist-context-static">{{ current_user.display_name }}</span>
+                            <div class="playlist-week-strip" aria-label="Aktive Wochentage">
+                                <span class="pws-label">Aktiv:</span>
+                                {% for wd in range(7) %}
+                                    {% set dp = psched.get(wd, {}) %}
+                                    {% set is_day_powered = (not psched_ns.has_schedule) or dp.get('power_on_time') %}
+                                    {% set is_day_active = is_day_powered and (wd in my_days) %}
+                                    {% set is_today = (wd == today_weekday) %}
+                                    {% if not loop.first %}<span class="pws-sep{{ ' is-off' if not is_day_powered else '' }}">·</span>{% endif %}
+                                    <span class="pws-day{{ ' is-active' if is_day_active else (' is-off' if not is_day_powered else '') }}{{ ' is-today' if is_today else '' }}"
+                                          title="{{ weekdays[wd] }}{{ ' (Heute)' if is_today else '' }}: {{ 'Ihre Playlist aktiv' if is_day_active else ('Display laut Schaltplan aus' if not is_day_powered else 'Andere Playlist geplant') }}">{{ weekdays_short[wd] }}</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+
+                {% if not is_multizone %}
+                {% if 0 in permitted_zones %}
+                <!-- Playlist column (Vollbild) -->
+                {% set pl_total_dur = pl | map(attribute='duration') | sum %}
+                <div class="zone-panels">
+                    <div class="zone-panel" id="zone-panel-{{ d.id }}-0">
+                        <div class="zone-panel-header">
+                            <div class="zone-panel-title">
+                                <span>Vollbild</span>
+                                {% if is_admin and users %}
+                                <span class="zone-owner-pill {{ 'is-user' if view_user_id > 0 else '' }}">{{ '👤 ' if view_user_id > 0 else '🛡 ' }}{{ active_view_label }}</span>
+                                {% endif %}
+                            </div>
+                            <div class="zone-header-right">
+                                <span class="zone-summary" data-summary-display="{{ d.id }}" data-empty-label="{{ 'Leer · Admin-Fallback aktiv' if target_user_id > 0 else 'Leer · Neueste automatisch' }}">
+                                    {% if pl %}
+                                        {{ pl|length }} {{ 'Eintrag' if pl|length == 1 else 'Einträge' }} · {{ pl_total_dur }} s gesamt
+                                    {% else %}
+                                        {{ 'Leer · Admin-Fallback aktiv' if target_user_id > 0 else 'Leer · Neueste automatisch' }}
+                                    {% endif %}
+                                </span>
+                                <button type="button" class="zone-add-trigger-btn"
+                                        onclick="openPlaylistPicker('display', {{ d.id }}, 'Vollbild', {{ d.cycle_interval }})">
+                                    {{ '+ weiteren Inhalt hinzufügen' if pl else '+ ersten Inhalt hinzufügen' }}
+                                </button>
+                            </div>
+                        </div>
+                        <div class="zone-panel-body">
+                            <div class="zone-panel-empty-bar playlist-empty-{{ d.id }}" {% if pl %}style="display:none;"{% endif %}>
+                                <p class="zone-panel-empty">
+                                    {% if target_user_id > 0 %}
+                                    Ohne eigene Inhalte werden hier automatisch die Standardinhalte des Administrators angezeigt.
+                                    <button type="button" class="zone-empty-inline-link"
+                                            onclick="openPlaylistPicker('display', {{ d.id }}, 'Vollbild', {{ d.cycle_interval }})">Jetzt einen Inhalt hinzufügen →</button>
+                                    {% else %}
+                                    Leer — neuester Inhalt wird automatisch angezeigt.
+                                    {% endif %}
+                                </p>
+                            </div>
+                            <table class="playlist-table" {% if not pl %}style="display:none;"{% endif %}>
+                                <tbody class="playlist-sortable" data-display="{{ d.id }}">
+                                {% for pi in pl %}
+                                {% set pi_thumb = media_thumbnails.get(pi.media_id) %}
+                                <tr data-id="{{ pi.id }}" data-media-id="{{ pi.media_id }}">
+                                    <td class="drag-handle" title="Ziehen zum Sortieren">☰</td>
+                                    <td class="pl-name-cell" title="{{ pi.original_name }}">
+                                        <div class="pl-item-main">
+                                            <button type="button" class="pl-thumb" onclick="openMediaPreview({{ pi.media_id }})" title="Vorschau anzeigen">
+                                                {% if pi_thumb %}
+                                                    <img src="{{ pi_thumb }}" alt="" loading="lazy">
+                                                {% elif pi.content_type == 'video' %}🎬
+                                                {% elif pi.content_type == 'url' %}🌐
+                                                {% else %}📄{% endif %}
+                                            </button>
+                                            <div class="pl-item-info">
+                                                <div class="pl-item-title-row">
+                                                    <span class="badge badge-{{ pi.content_type }}" style="font-size:10px;">{{ type_labels.get(pi.content_type, pi.content_type) }}</span>
+                                                    <span class="pl-name-text">{{ pi.original_name }}</span>
+                                                </div>
+                                                {% if pi.content_type == 'pdf' %}
+                                                    {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
+                                                    {% if page_count > 1 %}
+                                                    <span class="pl-item-sub per-unit-info" data-count="{{ page_count }}" data-plural="Seiten" data-singular="Seite">{% if pi.spread_mode == 'first_page' %}1 von {{ page_count }} Seiten · {{ pi.duration }}s{% else %}{{ page_count }} Seiten · ~{{ (pi.duration // page_count) }}s/Seite{% endif %}</span>
+                                                    {% endif %}
+                                                {% elif pi.content_type == 'gallery' %}
+                                                    {% set img_count = gallery_image_counts.get(pi.media_id, 0) %}
+                                                    {% if img_count > 0 %}
+                                                    <span class="pl-item-sub per-unit-info" data-count="{{ img_count }}" data-plural="Bilder" data-singular="Bild">{{ img_count }} Bilder · ~{{ (pi.duration // img_count) }}s/Bild</span>
+                                                    {% endif %}
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="dur-cell">
+                                        <div class="dur-row">
+                                            {% if pi.content_type == 'pdf' %}
+                                                {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
+                                                {% if page_count > 1 %}
+                                                <select class="spread-select" data-display="{{ d.id }}" data-item="{{ pi.id }}" title="PDF-Seitenansicht">
+                                                    <option value="none"       {% if pi.spread_mode == 'none'       %}selected{% endif %}>Einzelseiten</option>
+                                                    <option value="first_page" {% if pi.spread_mode == 'first_page' %}selected{% endif %}>Nur 1. Seite</option>
+                                                    <option value="paired"     {% if pi.spread_mode == 'paired'     %}selected{% endif %}>Doppelseiten (1+2, 3+4…)</option>
+                                                    <option value="book"       {% if pi.spread_mode == 'book'       %}selected{% endif %}>Buchansicht (1, 2+3…)</option>
+                                                </select>
+                                                {% endif %}
+                                            {% endif %}
+                                            <span class="dur-input-group" title="Anzeigedauer in Sekunden">
+                                                <input type="number" class="dur-input" data-display="{{ d.id }}" data-item="{{ pi.id }}"
+                                                       value="{{ pi.duration }}" min="1" aria-label="Anzeigedauer in Sekunden">
+                                                <span class="dur-unit">s</span>
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td class="pl-actions-cell">
+                                        <button type="button" class="pl-icon-btn is-preview" onclick="openMediaPreview({{ pi.media_id }})" title="Vorschau anzeigen">👁</button>
+                                        <button type="button" class="pl-icon-btn is-remove remove-item"
+                                                data-display="{{ d.id }}" data-item="{{ pi.id }}" title="Aus Playlist entfernen">✕</button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="zone-panels">
+                    <div class="zone-panel zone-locked">
+                        <span class="zone-num-badge">1</span>
+                        <span><strong>Vollbild-Bereich</strong> &mdash; 🔒 Wird vom Administrator verwaltet</span>
+                        {% if is_admin %}
+                        <a href="{{ url_for('admin', view_user=0) }}" class="zone-locked-action" title="Zur Administrator-Ansicht wechseln, um diese Playlist zu bearbeiten">Admin-Playlist bearbeiten →</a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+                {% endif %}
+
+                {% if d.layout_preset and d.layout_preset != 'fullscreen' %}
+                {% set zones = display_zones.get(d.id, []) %}
+                {% set preset_info = layout_presets.get(d.layout_preset, {}) %}
+                <div class="zone-panels">
+                    {% for zone in zones %}
+                    {% set zone_label = preset_info.zone_labels[zone.zone_index] if zone.zone_index < (preset_info.zone_labels|length) else ('Zone ' ~ (zone.zone_index + 1)) %}
+                    {% if zone.zone_index in permitted_zones %}
+                    {% set zpl = zone_playlists.get(zone.id, []) %}
+                    {% set zpl_total_dur = zpl | map(attribute='duration') | sum %}
+                    <div class="zone-panel" id="zone-panel-{{ d.id }}-{{ zone.zone_index }}">
+                        <div class="zone-panel-header">
+                            <div class="zone-panel-title">
+                                {% if preset_info.preview %}
+                                <span class="zone-mini-layout" title="Position von Zone {{ zone.zone_index + 1 }} im Layout">
+                                    {% for geo in preset_info.preview %}
+                                    <span class="zml-cell {{ 'is-active' if loop.index0 == zone.zone_index else '' }}"
+                                          style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};"></span>
+                                    {% endfor %}
+                                </span>
+                                {% endif %}
+                                <span class="zone-num-badge">{{ zone.zone_index + 1 }}</span>
+                                <span>{{ zone_label }}</span>
+                                {% if is_admin and users %}
+                                <span class="zone-owner-pill {{ 'is-user' if view_user_id > 0 else '' }}">{{ '👤 ' if view_user_id > 0 else '🛡 ' }}{{ active_view_label }}</span>
+                                {% endif %}
+                            </div>
+                            <div class="zone-header-right">
+                                <span class="zone-summary" data-summary-zone="{{ zone.id }}" data-empty-label="{{ 'Leer · Admin-Fallback aktiv' if target_user_id > 0 else 'Leer · Neueste automatisch' }}">
+                                    {% if zpl %}
+                                        {{ zpl|length }} {{ 'Eintrag' if zpl|length == 1 else 'Einträge' }} · {{ zpl_total_dur }} s gesamt
+                                    {% else %}
+                                        {{ 'Leer · Admin-Fallback aktiv' if target_user_id > 0 else 'Leer · Neueste automatisch' }}
+                                    {% endif %}
+                                </span>
+                                <button type="button" class="zone-add-trigger-btn"
+                                        data-picker-label="{{ zone_label }}"
+                                        onclick="openPlaylistPicker('zone', {{ zone.id }}, this.dataset.pickerLabel, {{ d.cycle_interval }})">
+                                    {{ '+ weiteren Inhalt hinzufügen' if zpl else '+ ersten Inhalt hinzufügen' }}
+                                </button>
+                            </div>
+                        </div>
+                        <div class="zone-panel-body">
+                            <div class="zone-panel-empty-bar zone-playlist-empty-{{ zone.id }}" {% if zpl %}style="display:none;"{% endif %}>
+                                <p class="zone-panel-empty">
+                                    {% if target_user_id > 0 %}
+                                    Ohne eigene Inhalte werden in dieser Spalte automatisch die Standardinhalte des Administrators angezeigt.
+                                    <button type="button" class="zone-empty-inline-link"
+                                            data-picker-label="{{ zone_label }}"
+                                            onclick="openPlaylistPicker('zone', {{ zone.id }}, this.dataset.pickerLabel, {{ d.cycle_interval }})">Jetzt einen Inhalt hinzufügen →</button>
+                                    {% else %}
+                                    Leer — neuester Inhalt wird automatisch angezeigt.
+                                    {% endif %}
+                                </p>
+                            </div>
+                            <table class="playlist-table" {% if not zpl %}style="display:none;"{% endif %}>
+                                <tbody class="zone-playlist-sortable" data-zone="{{ zone.id }}">
+                                {% for pi in zpl %}
+                                {% set pi_thumb = media_thumbnails.get(pi.media_id) %}
+                                <tr data-id="{{ pi.id }}" data-media-id="{{ pi.media_id }}">
+                                    <td class="drag-handle" title="Ziehen zum Sortieren">☰</td>
+                                    <td class="pl-name-cell" title="{{ pi.original_name }}">
+                                        <div class="pl-item-main">
+                                            <button type="button" class="pl-thumb" onclick="openMediaPreview({{ pi.media_id }})" title="Vorschau anzeigen">
+                                                {% if pi_thumb %}
+                                                    <img src="{{ pi_thumb }}" alt="" loading="lazy">
+                                                {% elif pi.content_type == 'video' %}🎬
+                                                {% elif pi.content_type == 'url' %}🌐
+                                                {% else %}📄{% endif %}
+                                            </button>
+                                            <div class="pl-item-info">
+                                                <div class="pl-item-title-row">
+                                                    <span class="badge badge-{{ pi.content_type }}" style="font-size:10px;">{{ type_labels.get(pi.content_type, pi.content_type) }}</span>
+                                                    <span class="pl-name-text">{{ pi.original_name }}</span>
+                                                </div>
+                                                {% if pi.content_type == 'pdf' %}
+                                                    {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
+                                                    {% if page_count > 1 %}
+                                                    <span class="pl-item-sub per-unit-info" data-count="{{ page_count }}" data-plural="Seiten" data-singular="Seite">{% if pi.spread_mode == 'first_page' %}1 von {{ page_count }} Seiten · {{ pi.duration }}s{% else %}{{ page_count }} Seiten · ~{{ (pi.duration // page_count) }}s/Seite{% endif %}</span>
+                                                    {% endif %}
+                                                {% elif pi.content_type == 'gallery' %}
+                                                    {% set img_count = gallery_image_counts.get(pi.media_id, 0) %}
+                                                    {% if img_count > 0 %}
+                                                    <span class="pl-item-sub per-unit-info" data-count="{{ img_count }}" data-plural="Bilder" data-singular="Bild">{{ img_count }} Bilder · ~{{ (pi.duration // img_count) }}s/Bild</span>
+                                                    {% endif %}
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="dur-cell">
+                                        <div class="dur-row">
+                                            {% if pi.content_type == 'pdf' %}
+                                                {% set page_count = pdf_page_counts.get(d.id, {}).get(pi.media_id, 0) %}
+                                                {% if page_count > 1 %}
+                                                <select class="zone-spread-select" data-zone="{{ zone.id }}" data-item="{{ pi.id }}" title="PDF-Seitenansicht">
+                                                    <option value="none"       {% if pi.spread_mode == 'none'       %}selected{% endif %}>Einzelseiten</option>
+                                                    <option value="first_page" {% if pi.spread_mode == 'first_page' %}selected{% endif %}>Nur 1. Seite</option>
+                                                    <option value="paired"     {% if pi.spread_mode == 'paired'     %}selected{% endif %}>Doppelseiten (1+2, 3+4…)</option>
+                                                    <option value="book"       {% if pi.spread_mode == 'book'       %}selected{% endif %}>Buchansicht (1, 2+3…)</option>
+                                                </select>
+                                                {% endif %}
+                                            {% endif %}
+                                            <span class="dur-input-group" title="Anzeigedauer in Sekunden">
+                                                <input type="number" class="dur-input zone-dur-input" data-zone="{{ zone.id }}" data-item="{{ pi.id }}"
+                                                       value="{{ pi.duration }}" min="1" aria-label="Anzeigedauer in Sekunden">
+                                                <span class="dur-unit">s</span>
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td class="pl-actions-cell">
+                                        <button type="button" class="pl-icon-btn is-preview" onclick="openMediaPreview({{ pi.media_id }})" title="Vorschau anzeigen">👁</button>
+                                        <button type="button" class="pl-icon-btn is-remove zone-remove-item"
+                                                data-zone="{{ zone.id }}" data-item="{{ pi.id }}" title="Aus Playlist entfernen">✕</button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="zone-panel zone-locked">
+                        {% if preset_info.preview %}
+                        <span class="zone-mini-layout" title="Position von Zone {{ zone.zone_index + 1 }} im Layout">
+                            {% for geo in preset_info.preview %}
+                            <span class="zml-cell {{ 'is-active' if loop.index0 == zone.zone_index else '' }}"
+                                  style="top:{{ geo.top }};left:{{ geo.left }};width:{{ geo.width }};height:{{ geo.height }};{{ 'background:#adb5bd;' if loop.index0 == zone.zone_index else '' }}"></span>
+                            {% endfor %}
+                        </span>
+                        {% endif %}
+                        <span class="zone-num-badge">{{ zone.zone_index + 1 }}</span>
+                        <span><strong style="color:#495057;">{{ zone_label }}</strong> &mdash; 🔒 Wird vom Administrator verwaltet</span>
+                        {% if is_admin %}
+                        <a href="{{ url_for('admin', view_user=0) }}" class="zone-locked-action" title="Zur Administrator-Ansicht wechseln, um diese Playlist zu bearbeiten">Admin-Playlist bearbeiten →</a>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% if d.ticker_enabled %}
+                {% set cur_ticker = display_tickers.get(d.id, '') %}
+                {% set adm_ticker = display_admin_tickers.get(d.id, '') %}
+                <div class="ticker-editor-wrap">
+                    <div class="zone-panel ticker-panel">
+                        <div class="zone-panel-header">
+                            <div class="zone-panel-title">
+                                <span>Tickerbalken (Lauftext)</span>
+                                {% if target_user_id == 0 %}
+                                <span class="ticker-badge is-admin-override" title="Admin-Ticker hat immer Vorrang vor Benutzer-Tickern">🛡 Admin (Vorrang)</span>
+                                {% elif adm_ticker %}
+                                <span class="ticker-badge is-admin-override" title="Der Administrator hat aktuell einen eigenen Ticker gesetzt">🛡 Admin-Ticker aktiv</span>
+                                {% elif cur_ticker %}
+                                <span class="ticker-badge">● Aktiv</span>
+                                {% endif %}
+                            </div>
+                            {% if is_admin and target_user_id > 0 and adm_ticker %}
+                            <a href="{{ url_for('admin', view_user=0) }}" class="zone-locked-action" title="Zur Administrator-Ansicht wechseln, um den Admin-Ticker zu bearbeiten">Admin-Ticker bearbeiten →</a>
+                            {% endif %}
+                        </div>
+                        <div class="zone-panel-body" style="padding: 10px 14px;">
+                            {% if target_user_id > 0 and adm_ticker %}
+                            <div class="ticker-override-notice">
+                                <span><strong>Hinweis:</strong> Aktuell ist ein Admin-Ticker aktiv und hat Vorrang: „{{ adm_ticker[:120] }}{% if adm_ticker|length > 120 %}…{% endif %}“</span>
+                            </div>
+                            {% endif %}
+                            <form method="POST" action="{{ url_for('update_display_ticker_route', display_id=d.id) }}" id="ticker-form-{{ d.id }}">
+                                <input type="hidden" name="user_id" value="{{ target_user_id }}">
+                                <textarea name="ticker_text" id="ticker-input-{{ d.id }}" class="ticker-textarea" rows="2" maxlength="1000"
+                                          placeholder="Meldungen für den Lauftext eingeben – eine Meldung pro Zeile (wird automatisch mit +++ getrennt)">{{ cur_ticker }}</textarea>
+                                <div class="ticker-actions-row">
+                                    <span class="ticker-hint">
+                                        {% if target_user_id == 0 %}
+                                        Admin-Inhalte haben Vorrang. Leer lassen, damit der Ticker des heute geplanten Benutzers läuft.
+                                        {% else %}
+                                        Wird an deinen geplanten Tagen angezeigt, sofern kein Admin-Ticker aktiv ist.
+                                        {% endif %}
+                                    </span>
+                                    <span class="ticker-btn-group">
+                                        {% if cur_ticker %}
+                                        <button type="button" class="btn-outline" style="height:32px;padding:0 10px;font-size:12px;"
+                                                onclick="document.getElementById('ticker-input-{{ d.id }}').value=''; document.getElementById('ticker-form-{{ d.id }}').submit();">Leeren</button>
+                                        {% endif %}
+                                        <button type="submit" style="height:32px;padding:0 14px;font-size:13px;">Ticker speichern</button>
+                                    </span>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+            </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    </div>{# end tab-displays #}

@@ -1,0 +1,126 @@
+    <div id="tab-logs" style="display:none">
+    <!-- ===== LOGS (ADMIN ONLY) ===== -->
+    <div class="section">
+        {% set init_buf = log_status.buffered_count if log_status else 0 %}
+        <div class="logs-header-bar">
+            <div class="logs-header-left">
+                <h2 style="margin: 0;">Aktivitätsprotokoll (Logs)</h2>
+                <span id="logs-ram-pill"
+                      class="logs-ram-pill{{ ' has-pending' if init_buf > 0 else '' }}"
+                      title="{% if log_status and log_status.last_flush_at %}Letzter SD-Schreibvorgang: {{ log_status.last_flush_at }}{% else %}Noch kein Schreibvorgang seit Serverstart{% endif %}">
+                    <span class="ram-dot" aria-hidden="true"></span>
+                    <span id="logs-ram-pill-text">{% if init_buf > 0 %}RAM-Puffer: {{ init_buf }} wartend{% else %}Alles gespeichert{% endif %}</span>
+                </span>
+            </div>
+            <div class="logs-header-actions">
+                <button type="button" id="logs-flush-btn"
+                        class="btn-logs-action{{ ' is-highlight' if init_buf > 0 else '' }}"
+                        onclick="flushLogsNow()"
+                        title="Wartende RAM-Puffer-Einträge sofort auf die SD-Karte schreiben">💾 Jetzt speichern</button>
+                <button type="button" class="btn-logs-action" onclick="refreshAdminLogs()" title="Einträge neu laden">↻ Aktualisieren</button>
+                <button type="button" id="logs-settings-toggle" class="btn-logs-action"
+                        onclick="toggleLogsSettingsDrawer()" aria-expanded="false" aria-controls="logs-settings-drawer">⚙ Einstellungen ▾</button>
+            </div>
+        </div>
+
+        <div id="logs-settings-drawer" class="logs-settings-card" style="display: none;">
+            <form id="logs-settings-form" method="POST" action="{{ url_for('update_log_settings') }}" class="logs-settings-form" onsubmit="return saveLogSettings(event);">
+                <div class="logs-settings-field">
+                    <label for="log-retention-days">Aufbewahrungszeitraum (Tage)</label>
+                    <input type="number" id="log-retention-days" name="log_retention_days"
+                           min="1" max="365" value="{{ log_status.retention_days if log_status else 30 }}" required style="width: 96px;">
+                </div>
+                <div class="logs-settings-field">
+                    <label for="log-flush-interval">SD-Karten-Schreibintervall (Polling)</label>
+                    <select id="log-flush-interval" name="log_flush_interval_sec">
+                        {% set cur_flush = log_status.flush_interval_sec if log_status else 60 %}
+                        <option value="30" {% if cur_flush == 30 %}selected{% endif %}>Alle 30 Sekunden</option>
+                        <option value="60" {% if cur_flush == 60 %}selected{% endif %}>Alle 60 Sekunden (Standard)</option>
+                        <option value="300" {% if cur_flush == 300 %}selected{% endif %}>Alle 5 Minuten</option>
+                        <option value="900" {% if cur_flush == 900 %}selected{% endif %}>Alle 15 Minuten</option>
+                        <option value="1800" {% if cur_flush == 1800 %}selected{% endif %}>Alle 30 Minuten</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-sm btn-primary">Einstellungen speichern</button>
+                <span id="logs-settings-feedback" style="font-size: 12.5px; color: #16a34a;"></span>
+            </form>
+
+            <div class="logs-buffer-bar">
+                <div id="logs-buffer-status">
+                    RAM-Puffer: <strong>{{ init_buf }}</strong> Einträge wartend
+                    {% if log_status and log_status.last_flush_at %}
+                    · Letzter SD-Schreibvorgang: <strong>{{ log_status.last_flush_at }}</strong>
+                    {% else %}
+                    · Noch kein Schreibvorgang seit Serverstart
+                    {% endif %}
+                </div>
+                <div class="logs-buffer-actions">
+                    <button type="button" class="btn-sm btn-danger" onclick="clearLogsNow()">🗑 Logs leeren</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="logs-card">
+            <div class="logs-filter-bar">
+                <div class="logs-search-wrap">
+                    <input type="text" id="logs-filter-q" placeholder="Suchen (Akteur, Ziel, Details, IP)…"
+                           oninput="onLogsSearchInput()"
+                           onkeydown="if(event.key==='Enter'){event.preventDefault(); loadAdminLogs(1);}">
+                    <button type="button" id="logs-search-clear" class="logs-search-clear"
+                            onclick="clearLogsSearch()" title="Suche leeren" aria-label="Suche leeren">✕</button>
+                </div>
+                <select id="logs-filter-category" onchange="loadAdminLogs(1)" aria-label="Kategorie filtern">
+                    <option value="">Alle Kategorien</option>
+                    {% for key, label in log_categories.items() %}
+                    <option value="{{ key }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <select id="logs-filter-days" onchange="loadAdminLogs(1)" aria-label="Zeitraum filtern">
+                    <option value="">Gesamter Zeitraum</option>
+                    <option value="today">Heute</option>
+                    <option value="7">Letzte 7 Tage</option>
+                    <option value="30">Letzte 30 Tage</option>
+                </select>
+                <div class="logs-level-chips" role="group" aria-label="Nach Typ filtern">
+                    <button type="button" class="logs-level-chip is-active" data-log-level="" onclick="setLogLevelFilter('')">Alle</button>
+                    <button type="button" class="logs-level-chip" data-log-level="info" onclick="setLogLevelFilter('info')">Info</button>
+                    <button type="button" class="logs-level-chip" data-log-level="warning" onclick="setLogLevelFilter('warning')">⚠ Warnung</button>
+                    <button type="button" class="logs-level-chip" data-log-level="error" onclick="setLogLevelFilter('error')">✕ Fehler</button>
+                </div>
+                <input type="hidden" id="logs-filter-level" value="">
+                <button type="button" id="logs-filter-reset-btn" class="btn-logs-reset" onclick="resetLogFilters()" disabled>✕ Zurücksetzen</button>
+            </div>
+
+            <div class="logs-table-wrap">
+                <table class="logs-table">
+                    <thead>
+                        <tr>
+                            <th>Uhrzeit</th>
+                            <th>Kategorie</th>
+                            <th>Akteur</th>
+                            <th>Aktion &amp; Details</th>
+                            <th class="col-ip">IP</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logs-table-body">
+                        <tr><td colspan="5" style="text-align:center; padding: 24px; color: #888;">Logs werden geladen…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="logs-pagination">
+                <span id="logs-count-info">0 Einträge</span>
+                <div class="logs-pagination-controls">
+                    <select id="logs-per-page" class="logs-per-page-select" onchange="loadAdminLogs(1)" aria-label="Einträge pro Seite">
+                        <option value="25">25 / Seite</option>
+                        <option value="50" selected>50 / Seite</option>
+                        <option value="100">100 / Seite</option>
+                    </select>
+                    <button type="button" class="btn-sm btn-secondary" id="logs-prev-btn" onclick="stepLogsPage(-1)" disabled>← Zurück</button>
+                    <span id="logs-page-info">Seite 1 / 1</span>
+                    <button type="button" class="btn-sm btn-secondary" id="logs-next-btn" onclick="stepLogsPage(1)" disabled>Weiter →</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>{# end tab-logs #}
