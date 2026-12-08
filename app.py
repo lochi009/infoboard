@@ -721,11 +721,22 @@ def _stitch_spread(left_path, right_path, output_path):
     """Stitch two page images side-by-side. right_path may be None (lone page on left)."""
     left = PilImage.open(left_path).convert('RGB')
     w, h = left.size
-    canvas = PilImage.new('RGB', (w * 2, h), (255, 255, 255))
-    canvas.paste(left, (0, 0))
+    # Trim 1px pdftoppm anti-aliasing edge at the inner seam (right of left page, left of right page)
+    trim = 1 if w > 2 else 0
+    if trim:
+        left = left.crop((0, 0, w - trim, h))
+    lw = left.size[0]
     if right_path:
         right = PilImage.open(right_path).convert('RGB')
-        canvas.paste(right, (w, 0))
+        rw, rh = right.size
+        if trim and rw > 2:
+            right = right.crop((trim, 0, rw, rh))
+        canvas = PilImage.new('RGB', (lw + right.size[0], max(h, rh)), (255, 255, 255))
+        canvas.paste(left, (0, 0))
+        canvas.paste(right, (lw, 0))
+    else:
+        canvas = PilImage.new('RGB', (lw * 2, h), (255, 255, 255))
+        canvas.paste(left, (0, 0))
     if _RENDER_FORMAT == 'jpeg':
         canvas.save(output_path, 'JPEG', quality=_RENDER_QUALITY, optimize=True)
     else:
