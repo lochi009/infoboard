@@ -57,14 +57,22 @@ python3 app.py  # Reinitializes database via models.init_db()
 
 ### Application Structure
 
-- **`app.py`**: Main Flask application, routes, background PDF rendering, website proxy, authentication, and API endpoints.
-- **`models.py`**: SQLite database schema initialization (`init_db`) and CRUD operations with `get_db()` context manager.
-- **`migrate.py` & `migrations/`**: Numbered migration scripts (`0001_...` through `0014_power_schedule_pause_from.py`) applied during updates via `./update.sh`.
+- **`app.py`**: Slim WSGI entry point (~65 lines) wiring `core.py`, `services/`, and `routes/`, with backwards-compatible re-exports and Waitress startup.
+- **`core.py`**: Shared Flask `app`, `LoginManager`, `User`, `@admin_required`, media/playlist permission helpers, `LAYOUT_PRESETS`, `cec_scheduler`, and admin preview slot builder.
+- **`services/`**: Cohesive service modules:
+  - `services/activity_log.py`: SD-card-friendly RAM-buffered `ActivityLogWriter`.
+  - `services/heartbeat.py`: In-memory kiosk display heartbeat tracking.
+  - `services/pdf_renderer.py`: Server-side `pdftoppm` + Pillow rendering and on-demand spread generation.
+  - `services/youtube.py`: YouTube URL detection and embed parameter parsing.
+- **`routes/`**: Modular route files registering onto `app` while preserving all Flask endpoint names (`public.py`, `auth.py`, `admin_dashboard.py`, `displays.py`, `playlists.py`, `media.py`, `users.py`, `logs.py`).
+- **`models.py`**: SQLite database schema initialization (`init_db`, single source of truth with all current columns in `CREATE TABLE`) and CRUD operations with `get_db()` context manager. Supports `INFOBOARD_DB` env override for isolated tests.
+- **`migrate.py` & `migrations/`**: Numbered migration scripts (`0001_...` through `0015_browser_restart.py`). Fresh installs record baseline automatically in `init_db()`; existing databases apply pending migrations automatically via `migrate.apply_migrations()`.
 - **`cec_control.py`**: HDMI-CEC display power control (`cec-ctl` from `v4l-utils`) and background scheduler with startup recovery and Von–Bis holiday/closure pause (`power_schedule_paused_from` / `power_schedule_paused_until`).
-- **`config.py`**: Loads configuration from `config.json`.
-- **`templates/admin.html`**: Role-aware management UI (displays, playlists, media library, user & schedule management).
+- **`config.py`**: Loads configuration from `config.json` (supports `INFOBOARD_CONFIG` env override).
+- **`templates/admin.html` + `templates/partials/` + `static/css/admin.css` + `static/js/admin.js`**: Modular role-aware management UI with separate cache-busted CSS/JS (`?v={{ app_version }}`), `window.INFOBOARD_ADMIN` bootstrap config, and per-tab Jinja partials (`admin_tab_displays.html`, `admin_tab_content.html`, `admin_tab_users.html`, `admin_tab_logs.html`, `admin_modals.html`).
 - **`templates/display.html`**: Fullscreen kiosk display client polling `/api/display/<slug>/zone/<zi>/current` every 10 seconds.
 - **`templates/login.html`**: Login form for both Administrator and standard users.
+- **`tests/` & `pytest.ini`**: Automated `pytest` test suite (49 tests covering auth/isolation, display API & scheduling, HDMI-CEC schedules/pauses, models/migrations, and admin routes). Run with `pytest -v` (or `.venv/Scripts/python.exe -m pytest -v`).
 
 ### Key Components
 
