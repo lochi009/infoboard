@@ -98,9 +98,9 @@
         .form-group { flex: 1; min-width: 140px; }
         .form-group-sm { min-width: 80px; max-width: 120px; }
         label { display: block; margin-bottom: 5px; color: #555; font-weight: 500; font-size: 13px; }
-        input[type="text"], input[type="password"], input[type="number"], input[type="url"], input[type="color"], input[type="date"], select {
+        input[type="text"], input[type="password"], input[type="number"], input[type="url"], input[type="color"], input[type="date"], input[type="time"], select {
             width: 100%; padding: 9px 10px; border: 1px solid #ddd;
-            border-radius: 5px; font-size: 14px;
+            border-radius: 5px; font-size: 14px; font-family: inherit;
         }
         input[type="file"] { width: 100%; padding: 8px; border: 1px solid #ddd;
                              border-radius: 5px; font-size: 14px; }
@@ -263,6 +263,11 @@
             letter-spacing: 0.04em; margin-bottom: 12px;
         }
         .display-settings-drawer .form-row { margin-bottom: 12px; }
+        .display-settings-drawer input[type="time"],
+        .display-settings-drawer select {
+            height: 38px;
+            box-sizing: border-box;
+        }
         .settings-subcard {
             background: #fff;
             border: 1px solid #dde3ec;
@@ -5273,36 +5278,39 @@
                                         <option value="interval" {% if br_mode == 'interval' %}selected{% endif %}>Nach Laufzeit (Stunden)</option>
                                     </select>
                                 </div>
-                                <div class="form-group form-group-sm" id="browser-restart-weekday-wrap-{{ d.id }}"
-                                     style="{% if br_mode != 'weekly' %}display:none;{% endif %}">
-                                    <label>Wochentag</label>
-                                    <select name="browser_restart_weekday" id="browser-restart-weekday-sel-{{ d.id }}" {% if br_mode != 'weekly' %}disabled{% endif %}>
-                                        <option value="0" {% if br_wd == 0 %}selected{% endif %}>Montag</option>
-                                        <option value="1" {% if br_wd == 1 %}selected{% endif %}>Dienstag</option>
-                                        <option value="2" {% if br_wd == 2 %}selected{% endif %}>Mittwoch</option>
-                                        <option value="3" {% if br_wd == 3 %}selected{% endif %}>Donnerstag</option>
-                                        <option value="4" {% if br_wd == 4 %}selected{% endif %}>Freitag</option>
-                                        <option value="5" {% if br_wd == 5 %}selected{% endif %}>Samstag</option>
-                                        <option value="6" {% if br_wd == 6 %}selected{% endif %}>Sonntag</option>
-                                    </select>
-                                </div>
-                                <div class="form-group form-group-sm" id="browser-restart-time-wrap-{{ d.id }}"
-                                     style="{% if br_mode not in ('daily', 'weekly') %}display:none;{% endif %}">
-                                    <label>Uhrzeit</label>
-                                    <input type="time" name="browser_restart_time" id="browser-restart-time-inp-{{ d.id }}"
-                                           value="{{ br_time }}" {% if br_mode not in ('daily', 'weekly') %}disabled{% endif %}>
-                                </div>
-                                <div class="form-group" id="browser-restart-interval-wrap-{{ d.id }}"
-                                     style="{% if br_mode != 'interval' %}display:none;{% endif %}">
-                                    <label>Neustart-Intervall</label>
-                                    <select name="browser_restart_interval" id="browser-restart-interval-sel-{{ d.id }}" {% if br_mode != 'interval' %}disabled{% endif %}>
-                                        <option value="6"   {% if br_int == 6   %}selected{% endif %}>Alle 6 Stunden</option>
-                                        <option value="12"  {% if br_int == 12  %}selected{% endif %}>Alle 12 Stunden</option>
-                                        <option value="24"  {% if br_int == 24  %}selected{% endif %}>Alle 24 Stunden</option>
-                                        <option value="48"  {% if br_int == 48  %}selected{% endif %}>Alle 48 Stunden</option>
-                                        <option value="72"  {% if br_int == 72  %}selected{% endif %}>Alle 72 Stunden</option>
-                                        <option value="168" {% if br_int == 168 %}selected{% endif %}>Alle 7 Tage (168 h)</option>
-                                    </select>
+                                <div class="form-group" id="browser-restart-detail-col-{{ d.id }}"
+                                     style="display:flex; gap:10px; align-items:flex-end; {% if br_mode == 'off' %}opacity:0.5;{% endif %}">
+                                    <div class="form-group" id="browser-restart-weekday-wrap-{{ d.id }}"
+                                         style="min-width:0; {% if br_mode != 'weekly' %}display:none;{% endif %}">
+                                        <label>Wochentag</label>
+                                        <select name="browser_restart_weekday" id="browser-restart-weekday-sel-{{ d.id }}" {% if br_mode != 'weekly' %}disabled{% endif %}>
+                                            <option value="0" {% if br_wd == 0 %}selected{% endif %}>Montag</option>
+                                            <option value="1" {% if br_wd == 1 %}selected{% endif %}>Dienstag</option>
+                                            <option value="2" {% if br_wd == 2 %}selected{% endif %}>Mittwoch</option>
+                                            <option value="3" {% if br_wd == 3 %}selected{% endif %}>Donnerstag</option>
+                                            <option value="4" {% if br_wd == 4 %}selected{% endif %}>Freitag</option>
+                                            <option value="5" {% if br_wd == 5 %}selected{% endif %}>Samstag</option>
+                                            <option value="6" {% if br_wd == 6 %}selected{% endif %}>Sonntag</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group" id="browser-restart-time-wrap-{{ d.id }}"
+                                         style="min-width:0; {% if br_mode == 'interval' %}display:none;{% endif %}">
+                                        <label>Uhrzeit</label>
+                                        <input type="time" name="browser_restart_time" id="browser-restart-time-inp-{{ d.id }}"
+                                               value="{{ br_time }}" {% if br_mode not in ('daily', 'weekly') %}disabled{% endif %}>
+                                    </div>
+                                    <div class="form-group" id="browser-restart-interval-wrap-{{ d.id }}"
+                                         style="min-width:0; {% if br_mode != 'interval' %}display:none;{% endif %}">
+                                        <label>Neustart-Intervall</label>
+                                        <select name="browser_restart_interval" id="browser-restart-interval-sel-{{ d.id }}" {% if br_mode != 'interval' %}disabled{% endif %}>
+                                            <option value="6"   {% if br_int == 6   %}selected{% endif %}>Alle 6 Stunden</option>
+                                            <option value="12"  {% if br_int == 12  %}selected{% endif %}>Alle 12 Stunden</option>
+                                            <option value="24"  {% if br_int == 24  %}selected{% endif %}>Alle 24 Stunden</option>
+                                            <option value="48"  {% if br_int == 48  %}selected{% endif %}>Alle 48 Stunden</option>
+                                            <option value="72"  {% if br_int == 72  %}selected{% endif %}>Alle 72 Stunden</option>
+                                            <option value="168" {% if br_int == 168 %}selected{% endif %}>Alle 7 Tage (168 h)</option>
+                                        </select>
+                                    </div>
                                 </div>
                             </div>
                             <div class="settings-subcard-footer">
@@ -7202,23 +7210,27 @@
     }
 
     function toggleBrowserRestartFields(displayId, mode) {
+        var isOff        = (mode === 'off');
         var showWeekday  = (mode === 'weekly');
-        var showTime     = (mode === 'daily' || mode === 'weekly');
+        var showTime     = (mode !== 'interval');
+        var enableTime   = (mode === 'daily' || mode === 'weekly');
         var showInterval = (mode === 'interval');
 
-        var wdWrap  = document.getElementById('browser-restart-weekday-wrap-' + displayId);
-        var wdSel   = document.getElementById('browser-restart-weekday-sel-' + displayId);
-        var tmWrap  = document.getElementById('browser-restart-time-wrap-' + displayId);
-        var tmInp   = document.getElementById('browser-restart-time-inp-' + displayId);
-        var intWrap = document.getElementById('browser-restart-interval-wrap-' + displayId);
-        var intSel  = document.getElementById('browser-restart-interval-sel-' + displayId);
+        var detailCol = document.getElementById('browser-restart-detail-col-' + displayId);
+        var wdWrap    = document.getElementById('browser-restart-weekday-wrap-' + displayId);
+        var wdSel     = document.getElementById('browser-restart-weekday-sel-' + displayId);
+        var tmWrap    = document.getElementById('browser-restart-time-wrap-' + displayId);
+        var tmInp     = document.getElementById('browser-restart-time-inp-' + displayId);
+        var intWrap   = document.getElementById('browser-restart-interval-wrap-' + displayId);
+        var intSel    = document.getElementById('browser-restart-interval-sel-' + displayId);
 
-        if (wdWrap)  wdWrap.style.display  = showWeekday ? '' : 'none';
-        if (wdSel)   wdSel.disabled        = !showWeekday;
-        if (tmWrap)  tmWrap.style.display  = showTime ? '' : 'none';
-        if (tmInp)   tmInp.disabled        = !showTime;
-        if (intWrap) intWrap.style.display = showInterval ? '' : 'none';
-        if (intSel)  intSel.disabled       = !showInterval;
+        if (detailCol) detailCol.style.opacity = isOff ? '0.5' : '1';
+        if (wdWrap)    wdWrap.style.display    = showWeekday ? '' : 'none';
+        if (wdSel)     wdSel.disabled          = !showWeekday;
+        if (tmWrap)    tmWrap.style.display    = showTime ? '' : 'none';
+        if (tmInp)     tmInp.disabled          = !enableTime;
+        if (intWrap)   intWrap.style.display   = showInterval ? '' : 'none';
+        if (intSel)    intSel.disabled         = !showInterval;
     }
 
     function toggleHeaderFields(displayId, enabled) {
