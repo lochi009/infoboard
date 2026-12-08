@@ -56,8 +56,27 @@ class Config:
 
     @property
     def render_workers(self):
-        """Max parallel workers for PDF rendering. Defaults to all CPU cores."""
+        """Max parallel workers for PDF rendering. Defaults to at most 2 cores to avoid RAM/swap spikes."""
         return self.config.get('render_workers', None)
+
+    @property
+    def render_format(self):
+        """Image format for pre-rendered PDF pages ('jpeg' or 'png'). Defaults to 'jpeg' to save SD card writes."""
+        fmt = str(self.config.get('render_format', 'jpeg') or 'jpeg').strip().lower()
+        if fmt in ('jpg', 'jpeg'):
+            return 'jpeg'
+        if fmt == 'png':
+            return 'png'
+        return 'jpeg'
+
+    @property
+    def render_quality(self):
+        """JPEG quality (50-98) for pre-rendered PDF pages when render_format is 'jpeg'."""
+        try:
+            q = int(self.config.get('render_quality', 88))
+        except (TypeError, ValueError):
+            q = 88
+        return max(50, min(98, q))
 
 
 # Global config instance

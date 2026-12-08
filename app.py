@@ -25,15 +25,15 @@ from PIL import Image as PilImage
 from config import config
 from models import (
     init_db,
-    get_setting, set_setting,
+    get_setting, set_setting, set_settings_batch,
     get_all_displays, get_display, get_display_by_slug,
     create_display, update_display, delete_display,
     add_media, get_media, get_all_media, get_all_pdf_media,
     get_media_count, get_media_usage_counts, get_newest_media, update_media_name, update_media_owner, set_media_protected, delete_media,
-    add_pdf_render, get_pdf_renders, get_pdf_page_count, get_all_pdf_page_counts, delete_pdf_renders,
+    add_pdf_render, add_pdf_renders_batch, get_pdf_renders, get_pdf_page_count, get_all_pdf_page_counts, delete_pdf_renders,
     delete_pdf_renders_for_display,
-    add_pdf_spread_render, get_pdf_spread_renders,
-    delete_pdf_spread_renders, delete_pdf_spread_renders_for_display,
+    add_pdf_spread_render, add_pdf_spread_renders_batch, get_pdf_spread_renders,
+    delete_pdf_spread_renders, delete_pdf_spread_renders_by_type, delete_pdf_spread_renders_for_display,
     update_playlist_item_spread_mode, update_zone_playlist_item_spread_mode,
     cleanup_old_media,
     get_url_media_by_url,
@@ -49,9 +49,9 @@ from models import (
     get_all_users, get_user, get_user_by_username,
     create_user, update_user, delete_user,
     get_display_schedule, get_scheduled_user_for_display,
-    set_display_schedule, get_user_weekdays_for_display,
+    set_display_schedule, set_display_schedule_batch, get_user_weekdays_for_display,
     get_user_zone_permissions, has_user_zone_permission, set_user_zone_permissions,
-    get_display_by_cec_device, get_display_power_schedule, set_display_power_schedule,
+    get_display_by_cec_device, get_display_power_schedule, set_display_power_schedule, set_display_power_schedule_batch,
     get_display_ticker, set_display_ticker, get_all_display_tickers,
     insert_activity_logs_batch, get_activity_logs, get_activity_logs_count,
     purge_old_activity_logs, clear_activity_logs,
@@ -75,7 +75,7 @@ from cec_control import (
 )
 
 LOG_FLUSH_MAX_BUFFER = 200
-LOG_PURGE_INTERVAL_SEC = 3600  # Purge expired rows at most once per hour
+LOG_PURGE_INTERVAL_SEC = 86400  # Purge expired rows at most once per day
 LOG_CATEGORIES = {
     'auth': 'Anmeldung',
     'display': 'Displays',
@@ -559,7 +559,16 @@ def _dpi_for_display(width, height):
     return max(100, min(300, dpi))
 
 
-_CPU_WORKERS = max(1, config.render_workers or os.cpu_count() or 1)
+_CPU_WORKERS = max(
+    1,
+    int(config.render_workers) if config.render_workers else min(2, os.cpu_count() or 1),
+)
+_RENDER_FORMAT = config.render_format
+_RENDER_QUALITY = config.render_quality
+_RENDER_EXT = 'jpg' if _RENDER_FORMAT == 'jpeg' else 'png'
+
+_spread_locks = {}
+_spread_locks_guard = threading.Lock()
 
 
 def _pdf_page_count(filepath):
@@ -579,11 +588,15 @@ def _pdf_page_count(filepath):
 
 def _render_pdf_chunk(filepath, dpi, first_page, last_page, prefix_path):
     """Run pdftoppm for a page range. Returns sorted list of output paths."""
+    if _RENDER_FORMAT == 'jpeg':
+        fmt_args = ['-jpeg', '-jpegopt', f'quality={_RENDER_QUALITY}']
+    else:
+        fmt_args = ['-png']
     try:
         result = subprocess.run(
             ['pdftoppm', '-r', str(dpi),
              '-f', str(first_page), '-l', str(last_page),
-             '-png', filepath, prefix_path],
+             *fmt_args, filepath, prefix_path],
             capture_output=True, text=True, timeout=120
         )
     except FileNotFoundError:
@@ -593,9 +606,10 @@ def _render_pdf_chunk(filepath, dpi, first_page, last_page, prefix_path):
         )
     if result.returncode != 0:
         raise RuntimeError(f'pdftoppm Fehler: {result.stderr.strip()}')
+    ext = _RENDER_EXT
     return sorted(
-        glob_module.glob(f'{prefix_path}-*.png'),
-        key=lambda p: int(re.search(r'-(\d+)\.png$', p).group(1))
+        glob_module.glob(f'{prefix_path}-*.{ext}'),
+        key=lambda p: int(re.search(rf'-(\d+)\.{ext}$', p).group(1))
     )
 
 
@@ -612,13 +626,13 @@ def _find_same_dpi_renders(media_id, dpi, exclude_display_id):
 
 
 def render_pdf_for_display(filepath, media_id, display):
-    """Pre-render all pages of a PDF as PNGs for one display. Returns page count."""
+    """Pre-render all pages of a PDF for one display (spreads are generated on-demand). Returns page count."""
     display_id = display['id']
     render_dir = os.path.join(RENDERS_FOLDER, str(display_id))
     os.makedirs(render_dir, exist_ok=True)
 
-    # Remove stale renders for this media+display
-    old_renders = delete_pdf_renders(media_id, display_id)
+    # Remove stale single-page and spread renders for this media+display
+    old_renders = delete_pdf_renders(media_id, display_id) + delete_pdf_spread_renders(media_id, display_id)
     for fname in old_renders:
         old_path = os.path.join(render_dir, fname)
         if os.path.exists(old_path):
@@ -636,20 +650,25 @@ def render_pdf_for_display(filepath, media_id, display):
 
         def _copy_renders(records, spread_type=None):
             """Copy a list of render records to render_dir. Returns False if any file missing."""
+            if not records:
+                return True
             new_prefix = str(uuid.uuid4())
             copied = []
             for i, r in enumerate(records, 1):
                 src = os.path.join(src_dir, r['render_filename'])
                 if not os.path.exists(src):
                     return False
-                dst_fname = f'{new_prefix}-{i}.png'
+                ext = os.path.splitext(r['render_filename'])[1] or f'.{_RENDER_EXT}'
+                dst_fname = f'{new_prefix}-{i}{ext}'
                 shutil.copy2(src, os.path.join(render_dir, dst_fname))
                 copied.append((i, dst_fname))
-            for i, dst_fname in copied:
-                if spread_type:
-                    add_pdf_spread_render(media_id, display_id, spread_type, i, dst_fname)
-                else:
-                    add_pdf_render(media_id, display_id, i, dst_fname)
+            if spread_type:
+                add_pdf_spread_renders_batch(
+                    media_id, display_id,
+                    [(spread_type, i, dst_fname) for i, dst_fname in copied],
+                )
+            else:
+                add_pdf_renders_batch(media_id, display_id, copied)
             return True
 
         src_spreads_paired = get_pdf_spread_renders(media_id, src_display_id, 'paired')
@@ -691,10 +710,10 @@ def render_pdf_for_display(filepath, media_id, display):
     if not pages:
         raise RuntimeError('pdftoppm hat keine Seiten ausgegeben — ist die PDF-Datei gültig?')
 
-    for i, page_path in enumerate(pages, 1):
-        add_pdf_render(media_id, display_id, i, os.path.basename(page_path))
-
-    _render_pdf_spreads(pages, media_id, display_id, render_dir)
+    add_pdf_renders_batch(
+        media_id, display_id,
+        [(i, os.path.basename(page_path)) for i, page_path in enumerate(pages, 1)],
+    )
     return len(pages)
 
 
@@ -707,53 +726,77 @@ def _stitch_spread(left_path, right_path, output_path):
     if right_path:
         right = PilImage.open(right_path).convert('RGB')
         canvas.paste(right, (w, 0))
-    canvas.save(output_path, 'PNG')
+    if _RENDER_FORMAT == 'jpeg':
+        canvas.save(output_path, 'JPEG', quality=_RENDER_QUALITY, optimize=True)
+    else:
+        canvas.save(output_path, 'PNG')
 
 
-def _render_pdf_spreads(pages, media_id, display_id, render_dir):
-    """Generate paired and book spread renders from single-page render paths."""
-    # Delete stale spread renders for this media+display
-    old = delete_pdf_spread_renders(media_id, display_id)
-    for fname in old:
-        p = os.path.join(render_dir, fname)
-        if os.path.exists(p):
-            try:
-                os.remove(p)
-            except OSError:
-                pass
+def _ensure_pdf_spreads(media_id, display_id, spread_type):
+    """Generate spread renders of `spread_type` ('paired' or 'book') on-demand from single pages.
+    Returns list of pdf_spread_renders rows (or empty list if single pages are unavailable)."""
+    if spread_type not in ('paired', 'book'):
+        return []
 
-    n = len(pages)
-    if n == 0:
-        return
+    lock_key = (media_id, display_id, spread_type)
+    with _spread_locks_guard:
+        lock = _spread_locks.setdefault(lock_key, threading.Lock())
 
-    # Build all stitch tasks up front: (left, right, output_path, spread_type, spread_num)
-    tasks = []
-    prefix_p = str(uuid.uuid4())
-    prefix_b = str(uuid.uuid4())
+    with lock:
+        existing = get_pdf_spread_renders(media_id, display_id, spread_type)
+        render_dir = os.path.join(RENDERS_FOLDER, str(display_id))
+        if existing and all(os.path.exists(os.path.join(render_dir, r['render_filename'])) for r in existing):
+            return existing
 
-    i, num = 0, 1
-    while i < n:
-        out = os.path.join(render_dir, f'{prefix_p}-{num}.png')
-        tasks.append((pages[i], pages[i + 1] if i + 1 < n else None, out, 'paired', num))
-        num += 1
-        i += 2
+        single_renders = get_pdf_renders(media_id, display_id)
+        if not single_renders:
+            return []
 
-    tasks.append((pages[0], None, os.path.join(render_dir, f'{prefix_b}-1.png'), 'book', 1))
-    i, num = 1, 2
-    while i < n:
-        out = os.path.join(render_dir, f'{prefix_b}-{num}.png')
-        tasks.append((pages[i], pages[i + 1] if i + 1 < n else None, out, 'book', num))
-        num += 1
-        i += 2
+        pages = [os.path.join(render_dir, r['render_filename']) for r in single_renders]
+        if not all(os.path.exists(p) for p in pages):
+            return []
 
-    # Stitch all pairs in parallel (I/O-bound: PNG read/write releases GIL)
-    with ThreadPoolExecutor(max_workers=_CPU_WORKERS) as pool:
-        futures = [pool.submit(_stitch_spread, left, right, out) for left, right, out, _, _ in tasks]
-        for f in as_completed(futures):
-            f.result()  # propagate exceptions
+        os.makedirs(render_dir, exist_ok=True)
+        old = delete_pdf_spread_renders_by_type(media_id, display_id, spread_type)
+        for fname in old:
+            p = os.path.join(render_dir, fname)
+            if os.path.exists(p):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
 
-    for _, _, out, spread_type, num in tasks:
-        add_pdf_spread_render(media_id, display_id, spread_type, num, os.path.basename(out))
+        n = len(pages)
+        tasks = []
+        prefix = str(uuid.uuid4())
+        ext = _RENDER_EXT
+
+        if spread_type == 'paired':
+            i, num = 0, 1
+            while i < n:
+                out = os.path.join(render_dir, f'{prefix}-{num}.{ext}')
+                tasks.append((pages[i], pages[i + 1] if i + 1 < n else None, out, num))
+                num += 1
+                i += 2
+        else:  # 'book'
+            tasks.append((pages[0], None, os.path.join(render_dir, f'{prefix}-1.{ext}'), 1))
+            i, num = 1, 2
+            while i < n:
+                out = os.path.join(render_dir, f'{prefix}-{num}.{ext}')
+                tasks.append((pages[i], pages[i + 1] if i + 1 < n else None, out, num))
+                num += 1
+                i += 2
+
+        with ThreadPoolExecutor(max_workers=_CPU_WORKERS) as pool:
+            futures = [pool.submit(_stitch_spread, left, right, out) for left, right, out, _ in tasks]
+            for f in as_completed(futures):
+                f.result()
+
+        add_pdf_spread_renders_batch(
+            media_id, display_id,
+            [(spread_type, num, os.path.basename(out)) for _, _, out, num in tasks],
+        )
+        return get_pdf_spread_renders(media_id, display_id, spread_type)
 
 
 def render_pdf_for_all_displays(filepath, media_id):
@@ -1144,7 +1187,13 @@ def _media_to_item(media, display, spread_mode='none'):
     if media['content_type'] == 'pdf':
         if spread_mode in ('paired', 'book'):
             renders = get_pdf_spread_renders(media['id'], display['id'], spread_mode)
-            if not renders:  # fall back to single pages if spreads not yet generated
+            if not renders:
+                try:
+                    renders = _ensure_pdf_spreads(media['id'], display['id'], spread_mode)
+                except Exception as exc:
+                    print(f'[PDF] On-Demand-Spread fehlgeschlagen (media={media["id"]}, mode={spread_mode}): {exc}')
+                    renders = []
+            if not renders:  # fall back to single pages if spreads could not be generated
                 renders = get_pdf_renders(media['id'], display['id'])
         elif spread_mode == 'first_page':
             renders = get_pdf_renders(media['id'], display['id'])[:1]
@@ -2659,8 +2708,10 @@ def update_global_settings():
         for e in errors:
             flash(e, 'error')
     else:
-        set_setting('auto_cleanup_enabled', auto_cleanup_enabled)
-        set_setting('auto_cleanup_days', auto_cleanup_days)
+        set_settings_batch({
+            'auto_cleanup_enabled': auto_cleanup_enabled,
+            'auto_cleanup_days': auto_cleanup_days,
+        })
         log_action('system', 'settings_update', details=f'Auto-Cleanup: {auto_cleanup_enabled}, {auto_cleanup_days} Tage', target='Globale Einstellungen')
         flash('Einstellungen gespeichert', 'success')
 
@@ -2921,11 +2972,14 @@ def users_access(user_id):
             if w.isdigit() and 0 <= int(w) <= 6
         }
         current_sched = get_display_schedule(did)
+        sched_updates = {}
         for wd in range(7):
             if wd in checked_weekdays:
-                set_display_schedule(did, wd, user_id)
+                sched_updates[wd] = user_id
             elif current_sched.get(wd) == user_id:
-                set_display_schedule(did, wd, 0)
+                sched_updates[wd] = 0
+        if sched_updates:
+            set_display_schedule_batch(did, sched_updates)
 
     log_action('user', 'user_access_update', details='Zonen-Freigaben und Wochentage aktualisiert', target=user['display_name'])
     flash(f'Freigaben & Wochentage für "{user["display_name"]}" gespeichert', 'success')
@@ -2941,11 +2995,13 @@ def update_display_schedule_route(display_id):
         return redirect(url_for('admin'))
 
     valid_user_ids = {0} | {u['id'] for u in get_all_users()}
+    sched_updates = {}
     for wd in range(7):
         uid = request.form.get(f'weekday_{wd}', 0, type=int)
         if uid not in valid_user_ids:
             uid = 0
-        set_display_schedule(display_id, wd, uid)
+        sched_updates[wd] = uid
+    set_display_schedule_batch(display_id, sched_updates)
 
     log_action('display', 'schedule_update', details='Wochen-Anzeigeplan gespeichert', target=display['name'])
     flash(f'Wochenplan für "{display["name"]}" gespeichert', 'success')
@@ -3007,8 +3063,7 @@ def update_display_power_schedule_route(display_id):
         )
         return redirect(url_for('admin'))
 
-    for wd, (on_val, off_val) in parsed_days.items():
-        set_display_power_schedule(display_id, wd, on_val, off_val)
+    set_display_power_schedule_batch(display_id, parsed_days)
 
     cec_scheduler.refresh_power_status(display_id, cec_device)
     if is_power_schedule_paused(paused_until, paused_from=paused_from):
@@ -3317,8 +3372,10 @@ def update_log_settings():
         flash('Schreibintervall muss zwischen 10 und 3600 Sekunden liegen.', 'error')
         return redirect(url_for('admin'))
 
-    set_setting('log_retention_days', retention_days)
-    set_setting('log_flush_interval_sec', flush_interval)
+    set_settings_batch({
+        'log_retention_days': retention_days,
+        'log_flush_interval_sec': flush_interval,
+    })
     log_writer.reload_settings()
     purged = purge_old_activity_logs(retention_days)
     log_action(

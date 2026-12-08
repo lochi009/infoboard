@@ -5,5 +5,7 @@
   "port": 8080,
   "host": "0.0.0.0",
   "upload_folder": "uploads",
-  "render_workers": null
+  "render_workers": null,
+  "render_format": "jpeg",
+  "render_quality": 88
 }

@@ -488,6 +488,10 @@ class CecPowerScheduler:
         self._executed = set()  # {(display_id, action, 'YYYY-MM-DD', 'HH:MM')}
         self._last_events = {}  # {display_id: {'time': str, 'action': str, 'ok': bool, 'message': str, 'source': str}}
         self._power_statuses = {}  # {display_id: {'state': str, 'label': str, 'detail': str, 'updated_at': str}}
+        self._last_loop_error = None
+        self._last_loop_error_ts = 0.0
+        self._suppressed_loop_errors = 0
+        self._error_repeat_interval = 3600.0  # Repeat identical loop errors at most once per hour
 
     def start(self):
         with self._lock:
@@ -648,6 +652,31 @@ class CecPowerScheduler:
         while not self._stop_event.is_set():
             try:
                 self.check_once()
+                if self._last_loop_error is not None:
+                    suffix = (
+                        f' ({self._suppressed_loop_errors} weitere identische Fehler unterdrückt)'
+                        if self._suppressed_loop_errors > 0 else ''
+                    )
+                    print(f'[CEC] Zeitplan-Scheduler läuft wieder normal{suffix}')
+                    self._last_loop_error = None
+                    self._last_loop_error_ts = 0.0
+                    self._suppressed_loop_errors = 0
             except Exception as exc:
-                print(f'[CEC] Fehler im Zeitplan-Scheduler: {exc}')
+                err_msg = str(exc)
+                now_mono = time.monotonic()
+                if err_msg != self._last_loop_error:
+                    print(f'[CEC] Fehler im Zeitplan-Scheduler: {err_msg}')
+                    self._last_loop_error = err_msg
+                    self._last_loop_error_ts = now_mono
+                    self._suppressed_loop_errors = 0
+                elif (now_mono - self._last_loop_error_ts) >= self._error_repeat_interval:
+                    self._suppressed_loop_errors += 1
+                    print(
+                        f'[CEC] Fehler im Zeitplan-Scheduler besteht weiterhin '
+                        f'({self._suppressed_loop_errors}× wiederholt): {err_msg}'
+                    )
+                    self._last_loop_error_ts = now_mono
+                    self._suppressed_loop_errors = 0
+                else:
+                    self._suppressed_loop_errors += 1
             self._stop_event.wait(self._poll_interval)

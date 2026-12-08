@@ -9,8 +9,10 @@ DATABASE_PATH = 'infoboard.db'
 @contextmanager
 def get_db():
     """Context manager for database connections."""
-    conn = sqlite3.connect(DATABASE_PATH)
+    conn = sqlite3.connect(DATABASE_PATH, timeout=10.0)
     conn.row_factory = sqlite3.Row
+    conn.execute('PRAGMA synchronous=NORMAL')
+    conn.execute('PRAGMA busy_timeout=5000')
     try:
         yield conn
         conn.commit()
@@ -24,6 +26,8 @@ def get_db():
 def init_db():
     """Initialize the database with required tables and migrate legacy data."""
     with get_db() as conn:
+        # WAL mode minimizes SD card write amplification compared to rollback journals
+        conn.execute('PRAGMA journal_mode=WAL')
         conn.execute('''
             CREATE TABLE IF NOT EXISTS displays (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -387,6 +391,18 @@ def set_setting(key, value):
         )
 
 
+def set_settings_batch(settings_map):
+    """Persist multiple settings in a single SQLite transaction."""
+    if not settings_map:
+        return
+    rows = [(str(k), str(v)) for k, v in settings_map.items()]
+    with get_db() as conn:
+        conn.executemany(
+            'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
+            rows,
+        )
+
+
 # ---------- displays ----------
 
 def get_all_displays():
@@ -717,6 +733,21 @@ def add_pdf_render(media_id, display_id, page_number, render_filename):
         )
 
 
+def add_pdf_renders_batch(media_id, display_id, page_entries):
+    """Insert multiple pdf_renders rows in a single transaction.
+    `page_entries` is an iterable of (page_number, render_filename)."""
+    rows = [(media_id, display_id, page_num, fname) for page_num, fname in page_entries]
+    if not rows:
+        return
+    with get_db() as conn:
+        conn.executemany(
+            '''INSERT OR REPLACE INTO pdf_renders
+               (media_id, display_id, page_number, render_filename)
+               VALUES (?, ?, ?, ?)''',
+            rows,
+        )
+
+
 def get_pdf_renders(media_id, display_id):
     with get_db() as conn:
         return conn.execute(
@@ -763,6 +794,41 @@ def add_pdf_spread_render(media_id, display_id, spread_type, page_number, render
                VALUES (?, ?, ?, ?, ?)''',
             (media_id, display_id, spread_type, page_number, render_filename)
         )
+
+
+def add_pdf_spread_renders_batch(media_id, display_id, spread_entries):
+    """Insert multiple pdf_spread_renders rows in a single transaction.
+    `spread_entries` is an iterable of (spread_type, page_number, render_filename)."""
+    rows = [
+        (media_id, display_id, spread_type, page_num, fname)
+        for spread_type, page_num, fname in spread_entries
+    ]
+    if not rows:
+        return
+    with get_db() as conn:
+        conn.executemany(
+            '''INSERT OR REPLACE INTO pdf_spread_renders
+               (media_id, display_id, spread_type, page_number, render_filename)
+               VALUES (?, ?, ?, ?, ?)''',
+            rows,
+        )
+
+
+def delete_pdf_spread_renders_by_type(media_id, display_id, spread_type):
+    """Delete spread renders of one spread_type for a media+display pair. Returns filenames."""
+    with get_db() as conn:
+        rows = conn.execute(
+            '''SELECT render_filename FROM pdf_spread_renders
+               WHERE media_id = ? AND display_id = ? AND spread_type = ?''',
+            (media_id, display_id, spread_type)
+        ).fetchall()
+        if rows:
+            conn.execute(
+                '''DELETE FROM pdf_spread_renders
+                   WHERE media_id = ? AND display_id = ? AND spread_type = ?''',
+                (media_id, display_id, spread_type)
+            )
+        return [r['render_filename'] for r in rows]
 
 
 def get_pdf_spread_renders(media_id, display_id, spread_type):
@@ -1255,6 +1321,20 @@ def set_display_schedule(display_id, weekday, user_id):
         )
 
 
+def set_display_schedule_batch(display_id, weekday_user_map):
+    """Save multiple weekday schedule assignments for a display in one transaction."""
+    rows = [(display_id, int(wd), int(uid)) for wd, uid in weekday_user_map.items()]
+    if not rows:
+        return
+    with get_db() as conn:
+        conn.executemany(
+            '''INSERT INTO display_schedules (display_id, weekday, user_id)
+               VALUES (?, ?, ?)
+               ON CONFLICT(display_id, weekday) DO UPDATE SET user_id = excluded.user_id''',
+            rows,
+        )
+
+
 def get_user_weekdays_for_display(user_id, display_id):
     with get_db() as conn:
         rows = conn.execute(
@@ -1347,6 +1427,26 @@ def set_display_power_schedule(display_id, weekday, power_on_time, power_off_tim
                    power_on_time = excluded.power_on_time,
                    power_off_time = excluded.power_off_time''',
             (display_id, weekday, power_on_time, power_off_time)
+        )
+
+
+def set_display_power_schedule_batch(display_id, weekday_times_map):
+    """Save multiple weekday CEC power times for a display in one transaction.
+    `weekday_times_map` is {weekday: (power_on_time, power_off_time)}."""
+    rows = [
+        (display_id, int(wd), on_time, off_time)
+        for wd, (on_time, off_time) in weekday_times_map.items()
+    ]
+    if not rows:
+        return
+    with get_db() as conn:
+        conn.executemany(
+            '''INSERT INTO display_power_schedules (display_id, weekday, power_on_time, power_off_time)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(display_id, weekday) DO UPDATE SET
+                   power_on_time = excluded.power_on_time,
+                   power_off_time = excluded.power_off_time''',
+            rows,
         )
 
 
@@ -1471,11 +1571,17 @@ def get_activity_logs_count(category=None, level=None, search=None, days=None, s
 
 
 def purge_old_activity_logs(retention_days):
-    """Delete activity logs older than retention_days. Returns deleted row count."""
+    """Delete activity logs older than retention_days. Returns deleted row count.
+    Checks existence first to avoid starting a write transaction when nothing is expired."""
     from datetime import timedelta
     days = max(1, int(retention_days))
     cutoff = (datetime.now() - timedelta(days=days)).strftime('%Y-%m-%d %H:%M:%S')
     with get_db() as conn:
+        has_expired = conn.execute(
+            'SELECT 1 FROM activity_logs WHERE created_at < ? LIMIT 1', (cutoff,)
+        ).fetchone()
+        if not has_expired:
+            return 0
         cur = conn.execute('DELETE FROM activity_logs WHERE created_at < ?', (cutoff,))
         return cur.rowcount or 0
 
