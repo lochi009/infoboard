@@ -12,6 +12,13 @@
             overflow: hidden;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         }
+        body.kiosk-hide-cursor,
+        body.kiosk-hide-cursor * {
+            cursor: none !important;
+        }
+        body.kiosk-hide-cursor .zone-content iframe {
+            pointer-events: none;
+        }
 
         /* Ambient background (global, behind all zones) */
         #ambient-bg {
@@ -527,7 +534,7 @@
         }
     </style>
 </head>
-<body class="layout-{{ layout_preset }}">
+<body class="layout-{{ layout_preset }}{% if preview_user_id is none and preview_weekday is none and not preview_week %} kiosk-hide-cursor{% endif %}">
     <div id="ambient-bg">
         <img id="ambient-img" src="" alt="">
         <div id="ambient-vignette"></div>
