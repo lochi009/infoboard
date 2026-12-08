@@ -57,10 +57,13 @@ done
 
 XDG_DESKTOP_FILE="$HOME/.config/autostart/infoboard-kiosk.desktop"
 LABWC_AUTOSTART="$HOME/.config/labwc/autostart"
+LABWC_RC_XML="$HOME/.config/labwc/rc.xml"
 WAYFIRE_INI="$HOME/.config/wayfire.ini"
 
 MARKER_START="# >>> infoboard-kiosk >>>"
 MARKER_END="# <<< infoboard-kiosk <<<"
+XML_MARKER_START="<!-- >>> infoboard-kiosk-cursor >>> -->"
+XML_MARKER_END="<!-- <<< infoboard-kiosk-cursor <<< -->"
 
 remove_labwc_entry() {
     if [ -f "$LABWC_AUTOSTART" ] && grep -qF "$MARKER_START" "$LABWC_AUTOSTART"; then
@@ -87,6 +90,101 @@ PYEOF
     fi
 }
 
+remove_labwc_cursor_keybind() {
+    if [ -f "$LABWC_RC_XML" ] && grep -qF "$XML_MARKER_START" "$LABWC_RC_XML"; then
+        python3 - "$LABWC_RC_XML" "$XML_MARKER_START" "$XML_MARKER_END" << 'PYEOF'
+import sys
+path, start, end = sys.argv[1:4]
+with open(path, 'r', encoding='utf-8') as f:
+    lines = f.readlines()
+out = []
+skip = False
+for line in lines:
+    if line.strip() == start:
+        skip = True
+        continue
+    if skip and line.strip() == end:
+        skip = False
+        continue
+    if not skip:
+        out.append(line)
+with open(path, 'w', encoding='utf-8') as f:
+    f.writelines(out)
+PYEOF
+        echo -e "${GREEN}✓ Removed labwc cursor-hide keybind ($LABWC_RC_XML)${NC}"
+    fi
+}
+
+configure_labwc_cursor_hide() {
+    mkdir -p "$HOME/.config/labwc"
+
+    if ! command -v wtype >/dev/null 2>&1; then
+        if command -v apt-get >/dev/null 2>&1; then
+            echo -e "${YELLOW}Installing wtype (for Wayland/labwc cursor hiding)...${NC}"
+            if sudo apt-get update -qq && sudo apt-get install -y -qq wtype; then
+                echo -e "${GREEN}✓ Installed wtype${NC}"
+            else
+                echo -e "${YELLOW}⚠ Could not install wtype automatically. Install manually: sudo apt install -y wtype${NC}"
+            fi
+        else
+            echo -e "${YELLOW}⚠ wtype not found. Install it to auto-hide the Wayland mouse cursor.${NC}"
+        fi
+    fi
+
+    if [ ! -f "$LABWC_RC_XML" ]; then
+        if [ -f /etc/xdg/labwc/rc.xml ]; then
+            cp /etc/xdg/labwc/rc.xml "$LABWC_RC_XML"
+        else
+            cat > "$LABWC_RC_XML" << 'XMLEOF'
+<?xml version="1.0"?>
+<labwc_config>
+  <keyboard>
+    <default />
+  </keyboard>
+</labwc_config>
+XMLEOF
+        fi
+    fi
+
+    remove_labwc_cursor_keybind
+    python3 - "$LABWC_RC_XML" "$XML_MARKER_START" "$XML_MARKER_END" << 'PYEOF'
+import re, sys
+
+path, start, end = sys.argv[1:4]
+with open(path, 'r', encoding='utf-8') as f:
+    content = f.read()
+
+snippet = (
+    f"    {start}\n"
+    f"    <keybind key=\"A-W-h\">\n"
+    f"      <action name=\"HideCursor\" />\n"
+    f"      <action name=\"WarpCursor\" x=\"-1\" y=\"-1\" />\n"
+    f"    </keybind>\n"
+    f"    {end}\n"
+)
+
+if re.search(r'<keyboard\b[^>]*>', content):
+    content = re.sub(
+        r'(<keyboard\b[^>]*>\s*\n?)',
+        lambda m: m.group(1) + snippet,
+        content,
+        count=1,
+    )
+elif '</labwc_config>' in content:
+    kb_block = f"  <keyboard>\n    <default />\n{snippet}  </keyboard>\n"
+    content = content.replace('</labwc_config>', kb_block + '</labwc_config>', 1)
+else:
+    content += f"\n<labwc_config>\n  <keyboard>\n    <default />\n{snippet}  </keyboard>\n</labwc_config>\n"
+
+with open(path, 'w', encoding='utf-8') as f:
+    f.write(content)
+PYEOF
+
+    if pgrep -x labwc >/dev/null 2>&1 && command -v labwc >/dev/null 2>&1; then
+        labwc --reconfigure 2>/dev/null || true
+    fi
+}
+
 remove_wayfire_entry() {
     if [ -f "$WAYFIRE_INI" ] && grep -q '^infoboard_kiosk\s*=' "$WAYFIRE_INI"; then
         python3 - "$WAYFIRE_INI" << 'PYEOF'
@@ -109,7 +207,11 @@ if [ "$UNINSTALL" = true ]; then
         echo -e "${GREEN}✓ Removed XDG autostart entry ($XDG_DESKTOP_FILE)${NC}"
     fi
     remove_labwc_entry
+    remove_labwc_cursor_keybind
     remove_wayfire_entry
+    if pgrep -x labwc >/dev/null 2>&1 && command -v labwc >/dev/null 2>&1; then
+        labwc --reconfigure 2>/dev/null || true
+    fi
     echo -e "${GREEN}Done. Kiosk autostart disabled.${NC}"
     exit 0
 fi
@@ -152,13 +254,14 @@ fi
 if [ "$HAS_LABWC" = true ]; then
     mkdir -p "$HOME/.config/labwc"
     remove_labwc_entry
+    configure_labwc_cursor_hide
     {
         [ -f "$LABWC_AUTOSTART" ] && [ -s "$LABWC_AUTOSTART" ] && echo ""
         echo "$MARKER_START"
         echo "\"$KIOSK_SCRIPT\" \"$KIOSK_URL\" &"
         echo "$MARKER_END"
     } >> "$LABWC_AUTOSTART"
-    CONFIGURED+=("Wayland / labwc ($LABWC_AUTOSTART)")
+    CONFIGURED+=("Wayland / labwc ($LABWC_AUTOSTART + cursor-hide in $LABWC_RC_XML)")
 fi
 
 # 3. Wayland / wayfire (earlier Raspberry Pi OS Bookworm)

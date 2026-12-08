@@ -155,6 +155,17 @@ user_pref("media.autoplay.blocking_policy", 0);
 EOF
 }
 
+# Hide system mouse cursor (Wayland/labwc via wtype + HideCursor keybind, X11 via unclutter)
+hide_cursor() {
+    if [ -n "$WAYLAND_DISPLAY" ] && command -v wtype >/dev/null 2>&1; then
+        (sleep 3; wtype -M alt -M logo h -m alt -m logo >/dev/null 2>&1 || true) &
+    elif [ -z "$WAYLAND_DISPLAY" ] && [ -n "$DISPLAY" ] && command -v unclutter >/dev/null 2>&1; then
+        if ! pgrep -x unclutter >/dev/null 2>&1; then
+            unclutter -idle 0.1 -root >/dev/null 2>&1 &
+        fi
+    fi
+}
+
 # Fetch current manual restart trigger once on startup so old triggers are ignored
 LAST_MANUAL_TRIGGER="0"
 LAST_SCHEDULED_DATE=""
@@ -280,6 +291,7 @@ while true; do
         --profile "$PROFILE_DIR" \
         --kiosk "$KIOSK_URL" &
     FIREFOX_PID=$!
+    hide_cursor
 
     POLL_ELAPSED=0
     while kill -0 "$FIREFOX_PID" 2>/dev/null; do
