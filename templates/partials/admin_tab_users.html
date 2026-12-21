@@ -212,7 +212,7 @@
                         <div class="user-danger-row">
                             <span class="user-danger-text">Beim Löschen werden auch alle hochgeladenen Inhalte und Playlists dieses Benutzers entfernt.</span>
                             <form method="POST" action="{{ url_for('users_delete', user_id=u.id) }}"
-                                  onsubmit="return confirm('Benutzer &quot;{{ u.display_name }}&quot; wirklich löschen? Alle Inhalte dieses Benutzers werden ebenfalls gelöscht!');">
+                                  data-confirm="Benutzer &quot;{{ u.display_name }}&quot; wirklich löschen? Alle Inhalte dieses Benutzers werden ebenfalls gelöscht!">
                                 <button type="submit" class="btn-sm btn-danger">Benutzer löschen</button>
                             </form>
                         </div>

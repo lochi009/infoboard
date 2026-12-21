@@ -154,7 +154,7 @@
                 </div>
                 <div class="logs-buffer-actions">
                     <form method="POST" action="{{ url_for('manual_cleanup') }}"
-                          onsubmit="return confirm('Ungeschützte, ungenutzte Dateien älter als {{ auto_cleanup_days }} Tage jetzt löschen?');">
+                          data-confirm="Ungeschützte, ungenutzte Dateien älter als {{ auto_cleanup_days }} Tage jetzt löschen?">
                         <button type="submit" class="btn-sm btn-outline">Jetzt aufräumen</button>
                     </form>
                 </div>
@@ -406,7 +406,9 @@
                                     {% endif %}
                                 </button>
                                 <form method="POST" action="{{ url_for('delete_media_item', media_id=item.id) }}"
-                                      onsubmit="return confirmMediaDelete({{ item.id }}, {{ item.original_name | tojson }});">
+                                      data-media-id="{{ item.id }}"
+                                      data-media-name="{{ item.original_name }}"
+                                      onsubmit="return confirmMediaDelete(this);">
                                     <button type="submit" class="media-act-btn is-danger" title="Löschen" aria-label="Löschen">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                             <polyline points="3 6 5 6 21 6"></polyline>

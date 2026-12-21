@@ -135,3 +135,44 @@ class TestMultiUserMediaAndZoneIsolation:
         )
         assert resp_bob.status_code in (403, 404)
         assert len(models.get_playlist_items(disp['id'], user_id=alice['id'])) == 1
+
+
+class TestProxySandboxingAndSessionCookie:
+    def test_session_cookie_samesite_is_lax(self, isolated_env):
+        app = isolated_env['app_module'].app
+        assert app.config.get('SESSION_COOKIE_SAMESITE') == 'Lax'
+
+    def test_proxy_sandboxes_response_and_strips_upstream_headers(self, client, monkeypatch):
+        target_url = 'https://example.org/signage'
+        models.add_media('url', 'Signage', url=target_url, user_id=0)
+
+        class _FakeResponse:
+            status_code = 200
+            headers = {
+                'Content-Type': 'text/html; charset=utf-8',
+                'X-Frame-Options': 'DENY',
+                'Set-Cookie': 'evil=1; Path=/',
+                'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'",
+                'X-Custom-Leak': 'should-not-forward',
+            }
+            text = '<html><head><title>Hi</title></head><body>Hello</body></html>'
+            content = text.encode('utf-8')
+
+        import routes.public as public_routes
+        monkeypatch.setattr(public_routes.http_requests, 'get', lambda *a, **kw: _FakeResponse())
+
+        resp = client.get(f'/proxy?url={target_url}&scale=fit')
+        assert resp.status_code == 200
+        csp = resp.headers.get('Content-Security-Policy', '')
+        assert csp == 'sandbox allow-scripts'
+        assert 'allow-same-origin' not in csp
+        assert 'Set-Cookie' not in resp.headers
+        assert 'X-Frame-Options' not in resp.headers
+        assert 'X-Custom-Leak' not in resp.headers
+        body = resp.data.decode('utf-8')
+        assert f'<base href="{target_url}">' in body
+        assert 'scaleToFit' in body
+
+    def test_proxy_rejects_unwhitelisted_url(self, client):
+        resp = client.get('/proxy?url=https://evil.example/phish')
+        assert resp.status_code == 403

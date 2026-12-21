@@ -75,6 +75,7 @@ def _format_display_heartbeat(display_id, now=None):
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = config.secret_key
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'  # no login cookie on cross-site requests
 app.config['UPLOAD_FOLDER'] = config.upload_folder
 app.config['RENDERS_FOLDER'] = RENDERS_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024  # 500 MB

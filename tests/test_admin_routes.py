@@ -35,6 +35,30 @@ class TestAdminPanelRendering:
         assert js.status_code == 200
         assert b'window.INFOBOARD_ADMIN' in js.data
 
+    def test_confirm_dialogs_escape_quotes_without_script_injection(self, admin_client, create_test_user):
+        payload = "O'Reilly \"Infoboard\" '); alert(1); //"
+        # Create second display (so delete button renders), a user, and a media item with quotes
+        admin_client.post('/admin/display/create', data={
+            'name': payload,
+            'slug': 'quote-display',
+            'width': '1920',
+            'height': '1080',
+        })
+        create_test_user('quoteuser', 'secret123', payload)
+        models.add_media('image', payload, filename='quote.png', user_id=0)
+
+        resp = admin_client.get('/admin')
+        assert resp.status_code == 200
+        html = resp.data.decode('utf-8')
+
+        # No inline onsubmit="return confirm(...)" left in admin panel
+        assert 'onsubmit="return confirm(' not in html
+        # No broken confirmMediaDelete with raw JSON string in attribute
+        assert 'confirmMediaDelete(' not in html or 'onsubmit="return confirmMediaDelete(this);"' in html
+        assert 'data-confirm="Display &quot;O&#39;Reilly &#34;Infoboard&#34; &#39;); alert(1); //&quot; wirklich löschen?"' in html
+        assert 'data-confirm="Benutzer &quot;O&#39;Reilly &#34;Infoboard&#34; &#39;); alert(1); //&quot; wirklich löschen?' in html
+        assert 'data-media-name="O&#39;Reilly &#34;Infoboard&#34; &#39;); alert(1); //"' in html
+
 
 class TestDisplayManagement:
     def test_create_update_layout_and_delete_display(self, admin_client):

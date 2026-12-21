@@ -382,7 +382,7 @@
                             <div class="maintenance-actions">
                                 <span class="maintenance-label">Wartung:</span>
                                 <form method="POST" action="{{ url_for('regenerate_renders', display_id=d.id) }}"
-                                      onsubmit="return confirm('Alle PDFs für dieses Display neu rendern?');">
+                                      data-confirm="Alle PDFs für dieses Display neu rendern?">
                                     <button type="submit" class="btn-outline">↻ PDFs neu rendern</button>
                                 </form>
                                 <button type="button" class="btn-outline"
@@ -397,7 +397,7 @@
                                 </button>
                                 {% if displays|length > 1 %}
                                 <form method="POST" action="{{ url_for('delete_display_route', display_id=d.id) }}"
-                                      onsubmit="return confirm('Display &quot;{{ d.name }}&quot; wirklich löschen?');">
+                                      data-confirm="Display &quot;{{ d.name }}&quot; wirklich löschen?">
                                     <button type="submit" class="btn-outline-danger">Display löschen</button>
                                 </form>
                                 {% endif %}

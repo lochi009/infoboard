@@ -1,6 +1,13 @@
     var TARGET_USER_ID = window.INFOBOARD_ADMIN.targetUserId;
     var PICKER_MEDIA = window.INFOBOARD_ADMIN.pickerMedia;
 
+    // Confirm dialogs: <form data-confirm="...">. The text stays plain data, so names
+    // containing quotes can never break or inject script.
+    document.addEventListener('submit', function(e) {
+        var msg = e.target && e.target.dataset ? e.target.dataset.confirm : '';
+        if (msg && !confirm(msg)) e.preventDefault();
+    });
+
     // Tab switching
     function switchTab(name, btn) {
         ['displays', 'content', 'users', 'logs'].forEach(function(t) {
@@ -2149,7 +2156,9 @@
         });
     })();
 
-    window.confirmMediaDelete = function(mediaId, name) {
+    window.confirmMediaDelete = function(form) {
+        var mediaId = form.dataset.mediaId;
+        var name = form.dataset.mediaName || '';
         var btn = document.querySelector('[data-protect-btn="' + mediaId + '"]');
         var isProt = btn && btn.dataset.protected === '1';
         if (isProt) {
